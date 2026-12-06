@@ -1,9 +1,8 @@
 from pathlib import Path
 from json import dumps
 
-from .engine import Game
 from .maps import derive_seed, next_map
-from .rules import COLORS, Rules
+from .rules import COLORS
 
 PAGE = """<!doctype html>
 <html lang="zh-CN">
@@ -59,9 +58,8 @@ function fillCircle(x, y, radius, color) {
 function draw() {
   const map = maps[index];
   document.getElementById("details").textContent =
-    map.spawns.length + " 辆 · " + map.columns + "×" + map.rows +
-    " · 第 " + (index + 1) + "/" + maps.length + " 张 · 种子 " + map.seed +
-    (map.crate ? " · 方框为首箱选点示意" : "");
+    map.spawns.length + " 辆 · " + map.width + "×" + map.height +
+    " · 第 " + (index + 1) + "/" + maps.length + " 张 · 种子 " + map.seed;
   next.disabled = index + 1 >= maps.length;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -76,20 +74,13 @@ function draw() {
   ctx.fillRect(0, 0, map.width, map.height);
   ctx.strokeStyle = "#323240";
   ctx.lineWidth = map.wall_width;
-  ctx.lineCap = "round";
+  ctx.lineCap = "square";
   ctx.beginPath();
   for (const [x1, y1, x2, y2] of map.walls) {
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
   }
   ctx.stroke();
-  if (map.crate) {
-    ctx.strokeStyle = "#916633";
-    ctx.fillStyle = "#f8e7c9";
-    ctx.lineWidth = 2;
-    ctx.fillRect(map.crate.x - 9, map.crate.y - 9, 18, 18);
-    ctx.strokeRect(map.crate.x - 9, map.crate.y - 9, 18, 18);
-  }
   for (const [index, [x, y, angle]] of map.spawns.entries()) {
     ctx.save();
     ctx.translate(x, y);
@@ -137,10 +128,4 @@ def export_map(path, arena, seed):
 
 
 def preview_data(map_seed, arena):
-    game = Game(arena, Rules(), range(len(arena.spawns)), derive_seed(map_seed, "preview-items"))
-    game.tick = game.next_box
-    game.spawn_box(game.alive())
-    box = game.boxes[0] if game.boxes else None
-    return {**arena.public(), "columns": arena.columns, "rows": arena.rows,
-            "spawns": arena.spawns, "seed": str(map_seed), "colors": COLORS,
-            "crate": {"x": box.x, "y": box.y} if box else None}
+    return {**arena.public(), "spawns": arena.spawns, "seed": str(map_seed), "colors": COLORS}

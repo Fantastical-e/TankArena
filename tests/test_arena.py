@@ -1,238 +1,349 @@
 import unittest
-from fractions import Fraction
-from math import pi
+from itertools import combinations
+from math import hypot, pi
 from unittest.mock import Mock
 
 from tankarena.engine import Box, Game, Mine, Projectile
-from tankarena.geometry import Walls
-from tankarena.maps import MAP_SIZES, ArenaMap, distances, make_map, spawn_order, spawn_sector
+from tankarena.maps import PLAYER_COUNTS, ArenaMap, make_map, spawn_sector
 from tankarena.match import play_round, schedule
 from tankarena.protocol import Action, IDLE
-from tankarena.rules import CELL_SIZE, WALL_WIDTH, Rules
+from tankarena.rules import PROTOCOL, WALL_WIDTH, Rules
+from tankarena_sdk import Walls, reflect_velocity
+
+
+def open_arena(columns=2, rows=1, spawns=((45, 40, 0), (115, 40, pi)), inner=()):
+    width, height = 80 * columns, 80 * rows
+    walls = ((0, 0, width, 0), (0, height, width, height),
+             (0, 0, 0, height), (width, 0, width, height))
+    return ArenaMap(columns, rows, walls + inner, spawns)
+
+
+def new_game(arena=None, *, powerups=False, limit=10800):
+    return Game(arena or open_arena(), Rules(powerups_enabled=powerups, round_limit_ticks=limit), (0, 1), 10)
+
+
+def give(tank, kind, charges=1):
+    tank.item, tank.item_charges = kind, charges
 
 
 class ArenaTests(unittest.TestCase):
-    def empty_arena(self, left=(45, 40, 0), right=(115, 40, pi)):
-        return ArenaMap(2, 1, ((0, 0, 160, 0), (0, 80, 160, 80),
-                              (0, 0, 0, 80), (160, 0, 160, 80)), (left, right))
+    def test_seeded_maximum_map_for_every_roster(self):
+        for seed in (6, 61, 129, 4399):
+            arenas = [make_map(seed, seats) for seats in PLAYER_COUNTS]
+            self.assertEqual(len({arena.walls for arena in arenas}), 1)
+            for size, arena in zip(PLAYER_COUNTS, arenas):
+                self.assertEqual(arena, make_map(seed, size))
+                self.assertEqual((arena.width, arena.height), (1120, 640))
+                self.assertEqual(len(arena.spawns), size)
+                sectors = {spawn_sector(x, y, arena.width, arena.height) for x, y, _ in arena.spawns}
+                self.assertEqual(len(sectors), size)
+                graph = arena.passages()
+                seen, pending = {0}, [0]
+                while pending:
+                    for cell in graph[pending.pop()]:
+                        if cell not in seen:
+                            seen.add(cell)
+                            pending.append(cell)
+                self.assertEqual(len(seen), len(graph))
+                walls = Walls(arena.walls, WALL_WIDTH)
+                for x, y, _ in arena.spawns:
+                    self.assertGreaterEqual(len(graph[int(y // 80) * 14 + int(x // 80)]), 2)
+                    self.assertFalse(walls.contains(x, y, 12))
+                for (x, y, _), (a, b, _) in combinations(arena.spawns, 2):
+                    self.assertGreaterEqual(hypot(x - a, y - b), 160)
+                    self.assertFalse(walls.clear(x, y, a, b))
 
-    def test_seeded_maps_and_spawn_rotations(self):
-        for seats, (columns, rows) in MAP_SIZES.items():
-            for seed in (6, 61, 129, 4399):
-                with self.subTest(seats=seats, seed=seed):
-                    arena = make_map(seed, seats)
-                    self.assertEqual(arena, make_map(seed, seats))
-                    self.assertEqual((arena.columns, arena.rows), (columns, rows))
-                    self.assertEqual(len(set(arena.spawns)), seats)
-                    self.assertEqual([spawn_sector(x, y, arena.width, arena.height, seats)
-                                      for x, y, _ in arena.spawns], list(range(seats)))
-                    walls = Walls(arena.walls, WALL_WIDTH)
-                    centers = [((slot % columns + .5) * CELL_SIZE, (slot // columns + .5) * CELL_SIZE)
-                               for slot in range(columns * rows)]
-                    neighbors = [[] for _ in centers]
-                    for slot, (x, y) in enumerate(centers):
-                        if slot % columns + 1 < columns and walls.clear(x, y, *centers[slot + 1], 12):
-                            neighbors[slot].append(slot + 1)
-                            neighbors[slot + 1].append(slot)
-                        if slot + columns < len(centers) and walls.clear(x, y, *centers[slot + columns], 12):
-                            neighbors[slot].append(slot + columns)
-                            neighbors[slot + columns].append(slot)
-                    self.assertNotIn(-1, distances(neighbors, 0))
-                    for index, (x, y, _) in enumerate(arena.spawns):
-                        self.assertFalse(walls.contains(x, y, 12))
-                        slot = int(y / CELL_SIZE) * columns + int(x / CELL_SIZE)
-                        routes = distances(neighbors, slot)
-                        self.assertGreaterEqual(len(neighbors[slot]), 2)
-                        for bx, by, _ in arena.spawns[index + 1:]:
-                            self.assertGreaterEqual((x - bx) ** 2 + (y - by) ** 2, (2 * CELL_SIZE) ** 2)
-                            self.assertFalse(walls.clear(x, y, bx, by))
-                            distance = routes[int(by / CELL_SIZE) * columns + int(bx / CELL_SIZE)]
-                            self.assertIn(distance, range(3, columns + rows - 1))
-                    rotations = [spawn_order(seed, seats, i) for i in range(seats)]
-                    self.assertTrue(all(len(set(row)) == seats for row in rotations))
-                    self.assertTrue(all(len(set(col)) == seats for col in zip(*rotations)))
-        self.assertNotEqual(make_map(61, 4).walls, make_map(129, 4).walls)
-        for seats in (1, 5):
-            with self.assertRaisesRegex(ValueError, "2 to 4"):
-                make_map(61, seats)
+    def test_rounds_use_fresh_layouts_and_seeded_random_regions(self):
+        for size in PLAYER_COUNTS:
+            plans = list(schedule(4399, size, 8))
+            self.assertEqual(plans, list(schedule(4399, size, 8)))
+            self.assertEqual([plan.number for plan in plans], list(range(1, 9)))
+            self.assertEqual(len({plan.arena.walls for plan in plans}), 8)
+            self.assertEqual(len({plan.item_seed for plan in plans}), 8)
+            self.assertTrue(all(plan.arena == make_map(plan.map_seed, size) for plan in plans))
+            sectors = [spawn_sector(*p.arena.spawns[0][:2], 1120, 640) for p in plans]
+            self.assertGreater(len(set(sectors)), 1)
+            self.assertTrue(any(a != b for a, b in zip(sectors, sectors[4:])))
 
-    def test_each_round_gets_a_distinct_map_and_rotates_spawn_sectors(self):
-        for seats in MAP_SIZES:
-            plans = list(schedule(4399, seats, 2))
-            self.assertEqual(plans, list(schedule(4399, seats, 2)))
-            self.assertEqual(len({plan.arena.walls for plan in plans}), 2 * seats)
-            self.assertEqual(len({plan.map_seed for plan in plans}), 2 * seats)
-            for plan in plans:
-                self.assertEqual(plan.arena, make_map(plan.map_seed, seats))
-            for offset in (0, seats):
-                assignments = (plan.seats for plan in plans[offset:offset + seats])
-                self.assertTrue(all(len(set(sectors)) == seats for sectors in zip(*assignments)))
+    def test_flat_wall_oblique_reflection_preserves_tangential_speed(self):
+        wall = Walls([(80, 0, 80, 80)], 6)
+        hit = wall.sweep(40, 20, 100, 30, 2.5)
+        self.assertAlmostEqual(hit.fraction, 0.345)
+        self.assertEqual(hit.normals, ((-1, 0),))
+        self.assertEqual(reflect_velocity(100, 30, hit.normals), (-100, 30))
 
-    def test_corner_reflects_both_components_and_consumes_one_bounce(self):
-        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
-        bounces = []
-        result = g.trace(9, 9, -200, -200, 0.03, 2.5, 0, 12, None, [],
-                         lambda x, y: bounces.append((x, y)))
-        self.assertEqual(result.bounces, 1)
-        self.assertEqual((result.vx, result.vy), (200, 200))
-        self.assertEqual(len(bounces), 1)
-        result = g.trace(9, 9, -200, -200, 0.03, 2.5, 12, 12, None, [], lambda x, y: None)
+    def test_wall_end_hit_uses_rounded_disk_contact_normal(self):
+        wall = Walls([(80, 40, 80, 80)], 6)
+        self.assertIsNone(wall.sweep(70, 34.51, 2, 0, 2.5))
+        hit = wall.sweep(70, 35.5, 20, 0, 2.5)
+        self.assertAlmostEqual(70 + 20 * hit.fraction, 75)
+        self.assertAlmostEqual(hit.normals[0][0], -0.8)
+        self.assertAlmostEqual(hit.normals[0][1], -0.6)
+        vx, vy = reflect_velocity(200, 0, hit.normals)
+        self.assertAlmostEqual(vx, -56)
+        self.assertAlmostEqual(vy, -192)
+        self.assertAlmostEqual(hypot(vx, vy), 200)
+        self.assertIsNone(wall.sweep(75, 35.5, vx, vy, 2.5))
+
+    def test_right_angle_reflects_both_components_as_one_contact(self):
+        game = new_game()
+        result = game.trace(9, 9, -200, -200, 0.03, 2.5, 0, 12, None, [], lambda x, y: None)
+        self.assertEqual((result.bounces, result.vx, result.vy), (1, 200, 200))
+        self.assertAlmostEqual(result.x, 8)
+        self.assertAlmostEqual(result.y, 8)
+
+    def test_multiple_reflections_and_thirteenth_wall_terminate_high_speed_shot(self):
+        game = new_game(open_arena(inner=((80, 0, 80, 80),)))
+        contacts = []
+        result = game.trace(40, 40, 10000, 0, 1, 2.5, 0, 12, 0, [game.tanks[1]],
+                            lambda x, y: contacts.append((x, y)))
         self.assertTrue(result.expired)
-        self.assertEqual(result.bounces, 12)
+        self.assertEqual(result.hits, [])
+        self.assertEqual(len(contacts), 12)
+        for (x, _), expected in zip(contacts, (74.5, 5.5) * 6):
+            self.assertAlmostEqual(x, expected)
+        self.assertAlmostEqual(result.x, 74.5)
+
+    def test_wall_takes_priority_over_simultaneous_target_contact(self):
+        game = new_game(open_arena(inner=((80, 0, 80, 80),)))
+        game.tanks[1].x = 89
+        result = game.trace(70, 40, 200, 0, 0.1, 2.5, 0, 12, 0, [game.tanks[1]], lambda x, y: None)
+        self.assertEqual(result.hits, [])
+        self.assertEqual(result.bounces, 1)
 
     def test_reflected_projectile_can_hit_owner(self):
-        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
-        direct = g.trace(66, 40, -200, 0, 0.3, 2.5, 0, 12, 0, g.alive(), lambda x, y: None)
-        reflected = g.trace(66, 40, -200, 0, 0.5, 2.5, 0, 12, 0, g.alive(), lambda x, y: None)
+        game = new_game()
+        direct = game.trace(66, 40, -200, 0, 0.3, 2.5, 0, 12, 0, game.alive(), lambda x, y: None)
+        reflected = game.trace(66, 40, -200, 0, 0.5, 2.5, 0, 12, 0, game.alive(), lambda x, y: None)
         self.assertEqual(direct.hits, [])
         self.assertEqual(reflected.hits, [0])
         self.assertEqual(reflected.bounces, 1)
 
-    def test_cap_and_lifetime(self):
-        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
-        for _ in range(5):
-            self.assertTrue(g.fire(g.tanks[0], "bullet"))
-        self.assertFalse(g.fire(g.tanks[0], "bullet"))
-        for ball in g.projectiles:
-            ball.life_ticks = 1
-        g.step({})
-        self.assertEqual(g.projectiles, [])
-        self.assertTrue(g.fire(g.tanks[0], "bullet"))
+    def test_magazine_refills_after_last_shot_and_cooldown_is_shared(self):
+        game = new_game(open_arena(rows=2, spawns=((45, 40, 0), (115, 120, pi))))
+        shooter = game.tanks[0]
+        firing = {0: Action(fire=True)}
+        shots = []
+        for _ in range(49):
+            shots.extend(e["tick"] for e in game.step(firing) if e["kind"] == "shot")
+        self.assertEqual(shots, [0, 12, 24, 36, 48])
+        self.assertEqual(shooter.ammo, 0)
+        self.assertEqual(shooter.reload_at, 228)
+        self.assertEqual(game.snapshot(0)["tanks"][0]["reload_ticks"], 179)
+        for shot in game.projectiles:
+            shot.life_ticks = 1
+        game.step(firing)
+        self.assertEqual(game.projectiles, [])
+        for _ in range(178):
+            self.assertFalse(any(e["kind"] == "shot" for e in game.step(firing)))
+        self.assertEqual(game.tick, 228)
+        self.assertEqual(shooter.ammo, 5)
+        self.assertEqual(game.snapshot(0)["tanks"][0]["reload_ticks"], 0)
+        self.assertIn("shot", {event["kind"] for event in game.step(firing)})
 
-    def test_mutual_elimination_does_not_depend_on_tank_order(self):
-        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
-        g.projectiles = [
+    def test_failed_fire_preserves_ammo_and_active_limit_still_applies_after_reload(self):
+        game = new_game(open_arena(spawns=((15, 40, pi), (115, 40, pi))))
+        shooter = game.tanks[0]
+        self.assertFalse(game.fire(shooter))
+        self.assertEqual(shooter.ammo, 5)
+        shooter.angle = 0
+        game.projectiles = [Projectile(i, 0, "bullet", 80, 10, 200, 0, 1) for i in range(5)]
+        self.assertFalse(game.fire(shooter))
+        self.assertEqual(shooter.ammo, 5)
+        game.step({})
+        self.assertTrue(game.fire(shooter))
+
+    def test_tanks_pass_through_each_other_but_stop_at_walls(self):
+        game = new_game(open_arena(spawns=((78, 40, 0), (82, 40, pi))))
+        for _ in range(3):
+            game.step({0: Action(move=1), 1: Action(move=1)})
+        self.assertGreater(game.tanks[0].x, game.tanks[1].x)
+        for _ in range(55):
+            game.step({0: Action(move=1), 1: Action(move=1)})
+        self.assertAlmostEqual(game.tanks[0].x, 145)
+        self.assertAlmostEqual(game.tanks[1].x, 15)
+        self.assertTrue(all(t.state == "alive" for t in game.tanks))
+
+    def test_timeout_after_three_minutes_scores_zero(self):
+        game = new_game()
+        for _ in range(10799):
+            game.step({})
+        self.assertIsNone(game.reason)
+        game.step({})
+        self.assertEqual(game.reason, "timeout")
+        self.assertEqual(game.scores, {0: 0, 1: 0})
+
+    def test_mutual_elimination_and_all_forfeit_score_zero(self):
+        game = new_game()
+        game.projectiles = [
             Projectile(1, 0, "bullet", 98, 40, 200, 0, 20),
             Projectile(2, 1, "bullet", 62, 40, -200, 0, 20),
         ]
-        g.step({})
-        self.assertEqual(g.reason, "mutual_elimination")
-        self.assertEqual(g.scores, {0: Fraction(1, 2), 1: Fraction(1, 2)})
+        game.step({})
+        self.assertEqual(game.reason, "mutual_elimination")
+        self.assertEqual(game.scores, {0: 0, 1: 0})
+        game = new_game()
+        game.step({}, {0: "timeout", 1: "timeout"})
+        self.assertEqual(game.reason, "all_forfeit")
+        self.assertEqual(game.scores, {0: 0, 1: 0})
 
-    def test_recognizes_simultaneous_box_pickup_as_no_pickup(self):
-        g = Game(self.empty_arena((60, 40, 0), (100, 40, pi)), Rules(), (0, 1), 10)
-        g.boxes = [Box(3, "frag", 80, 40, 100)]
-        g.step({0: Action(move=1), 1: Action(move=1)})
-        self.assertEqual(len(g.boxes), 1)
-        self.assertTrue(all(t.item is None for t in g.tanks))
+    def test_last_step_kill_awards_only_survivor(self):
+        game = new_game(limit=1)
+        game.projectiles = [Projectile(1, 0, "bullet", 98, 40, 200, 0, 20)]
+        game.step({})
+        self.assertEqual(game.reason, "last_survivor")
+        self.assertEqual(game.scores, {0: 1, 1: 0})
 
-    def test_powerup_timing_and_round_timeout(self):
-        g = Game(self.empty_arena(), Rules(round_limit_ticks=2), (0, 1), 10)
-        g.tanks[0].item = "mine"
-        g.step({0: Action(use_item=True)})
-        self.assertIsNone(g.tanks[0].item)
-        self.assertEqual(g.mines[0].arm_at, 60)
-        g.step({})
-        self.assertEqual(g.reason, "timeout")
-        self.assertEqual(g.scores, {0: Fraction(1, 2), 1: Fraction(1, 2)})
+    def test_crates_delayed_disabled_by_default_and_skip_mine_zone(self):
+        arena = open_arena(3, 1, ((40, 40, 0), (200, 40, pi)))
+        game = new_game(arena)
+        game.tick = game.next_box
+        game.step({})
+        self.assertEqual(game.boxes, [])
+        game = new_game(arena, powerups=True)
+        first = game.next_box
+        self.assertIn(first, range(2700, 3601))
+        game.tick = first - 1
+        game.step({})
+        self.assertEqual(game.boxes, [])
+        game.step({})
+        self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
+        self.assertIn(game.next_box - first, range(3000, 3901))
+        self.assertEqual(game.boxes[0].expire_at, first + 900)
+        game.tick = game.next_box
+        game.mines = [Mine(10, 0, 120, 40, first, game.tick + 1)]
+        game.step({})
+        self.assertEqual(game.boxes, [])
 
-    def test_pickup_and_laser_use_the_shared_cooldown(self):
-        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
-        g.boxes = [Box(3, "laser", 45, 40, 100)]
-        events = g.step({0: Action(fire=True, use_item=True)})
-        self.assertEqual(g.tanks[0].laser_at, g.rules.powerups.laser_charge_ticks)
-        self.assertIsNone(g.tanks[0].item)
-        self.assertEqual(g.tanks[1].state, "alive")
-        self.assertIn("pickup", {event["kind"] for event in events})
-        self.assertIn("laser_charging", {event["kind"] for event in events})
-        self.assertEqual(g.snapshot(1)["tanks"][0]["laser_charge_ticks"], 59)
-        for _ in range(60):
-            events = g.step({0: Action(fire=True)})
-            self.assertNotIn("shot", {event["kind"] for event in events})
-        self.assertEqual(g.tanks[1].state, "eliminated")
-        self.assertIn("laser", {event["kind"] for event in events})
-        self.assertEqual(g.tanks[0].ready_at, 72)
+    def test_box_pickup_tie_and_instant_laser_priority(self):
+        game = new_game(open_arena(spawns=((60, 40, 0), (100, 40, pi))), powerups=True)
+        game.boxes = [Box(3, "laser", 80, 40, 100)]
+        game.step({0: Action(move=1), 1: Action(move=1)})
+        self.assertEqual(len(game.boxes), 1)
+        game.boxes[0].x = game.tanks[0].x
+        events = game.step({0: Action(fire=True, use_item=True)})
+        self.assertIn("laser", {e["kind"] for e in events})
+        self.assertNotIn("shot", {e["kind"] for e in events})
+        self.assertEqual(game.tanks[0].ammo, 5)
+        self.assertEqual(game.tanks[0].ready_at, 13)
+        self.assertEqual(game.scores, {0: 1, 1: 0})
 
-    def test_frag_fuse_bursts_and_hits_outside_the_shell_line(self):
-        g = Game(self.empty_arena((45, 40, 0), (103, 59, pi)), Rules(), (0, 1), 10)
-        g.projectiles = [Projectile(1, 0, "frag", 90, 40, 200, 0, 1)]
-        events = g.step({})
-        burst = next(event for event in events if event["kind"] == "frag")
-        self.assertEqual(len(burst["ends"]), 12)
-        self.assertEqual(g.tanks[1].state, "eliminated")
-        self.assertEqual(g.projectiles, [])
+    def test_laser_travels_past_old_range_and_completes_twelve_reflections(self):
+        game = new_game(open_arena(14, 8), powerups=True)
+        self.assertTrue(game.fire_laser(game.tanks[0], []))
+        ray = game.events[-1]["points"]
+        self.assertEqual(len(ray), 14)
+        self.assertAlmostEqual(ray[1][0], 1117)
+        self.assertAlmostEqual(ray[-1][0], 1117)
+        self.assertGreater(abs(ray[1][0] - ray[0][0]), 480)
 
-    def test_second_item_press_detonates_a_flying_frag_shell(self):
-        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
-        g.tanks[0].item = "frag"
-        g.step({0: Action(use_item=True)})
-        self.assertEqual(len(g.projectiles), 1)
-        g.step({})
-        events = g.step({0: Action(use_item=True)})
-        self.assertEqual(g.projectiles, [])
-        self.assertIn("detonated", {event.get("cause") for event in events})
+    def test_shield_blocks_one_hit_and_second_same_step_is_lethal(self):
+        for count in (1, 2):
+            game = new_game(powerups=True)
+            give(game.tanks[1], "shield")
+            game.projectiles = [Projectile(i, 0, "bullet", 98, 40, 200, 0, 20) for i in range(count)]
+            events = game.step({1: Action(use_item=True)})
+            self.assertEqual(sum(e["kind"] == "shield_blocked" for e in events), 1)
+            self.assertEqual(game.tanks[1].state, "alive" if count == 1 else "eliminated")
+            self.assertEqual(game.tanks[1].shield_until, 0)
 
-    def test_homing_turns_around_a_wall_without_targeting_owner(self):
-        arena = ArenaMap(3, 2, ((0, 0, 240, 0), (0, 160, 240, 160),
-                                 (0, 0, 0, 160), (240, 0, 240, 160),
-                                 (80, 0, 80, 80)),
-                         ((40, 40, 0), (200, 40, pi)))
-        g = Game(arena, Rules(), (0, 1), 10)
-        g.projectiles = [Projectile(3, 0, "homing", 40, 43, 0, 200, 300)]
-        saw_lower_corridor = False
-        for _ in range(180):
-            g.step({})
-            if g.projectiles:
-                shell = g.projectiles[0]
-                saw_lower_corridor |= shell.y > 85
-                self.assertFalse(g.walls.contains(shell.x, shell.y, 2.5))
-            if g.reason is not None:
-                break
-        self.assertTrue(saw_lower_corridor)
-        self.assertEqual(g.tanks[0].state, "alive")
-        self.assertEqual(g.tanks[1].state, "eliminated")
+    def test_shield_expires_after_eight_seconds(self):
+        game = new_game(powerups=True)
+        give(game.tanks[1], "shield")
+        game.step({1: Action(use_item=True)})
+        self.assertEqual(game.snapshot(0)["tanks"][1]["shield_ticks"], 479)
+        game.tick = 480
+        game.projectiles = [Projectile(1, 0, "bullet", 98, 40, 200, 0, 20)]
+        game.step({})
+        self.assertEqual(game.tanks[1].state, "eliminated")
 
-    def test_crate_uses_path_distance_with_bounded_fallback(self):
-        for columns, expected in ((10, {3, 4, 5, 6}), (6, {2, 3}), (4, set())):
-            with self.subTest(columns=columns):
-                width = columns * CELL_SIZE
-                arena = ArenaMap(columns, 1, ((0, 0, width, 0), (0, 80, width, 80),
-                                               (0, 0, 0, 80), (width, 0, width, 80)),
-                                 ((40, 40, 0), (width - 40, 40, pi)))
-                chosen = set()
-                for seed in range(12):
-                    g = Game(arena, Rules(), (0, 1), seed)
-                    g.tick = 119
-                    g.spawn_box(g.alive())
-                    self.assertEqual(g.boxes, [])
-                    g.tick = 120
-                    g.spawn_box(g.alive())
-                    chosen.update(arena.cell_at(box.x, box.y) for box in g.boxes)
-                self.assertEqual(chosen, expected)
+    def test_mine_crate_three_placements_hidden_and_self_triggered(self):
+        game = new_game(open_arena(4, 1, ((100, 40, 0), (280, 40, pi))), powerups=True)
+        game.boxes = [Box(99, "mine", 100, 40, 100)]
+        for index in range(3):
+            game.step({0: Action(move=1, use_item=True)})
+            self.assertEqual(game.tanks[0].item_charges, 2 - index)
+            for _ in range(11):
+                game.step({0: Action(move=1)})
+        self.assertIsNone(game.tanks[0].item)
+        self.assertEqual(len(game.snapshot(1)["mines"]), 3)
+        give(game.tanks[0], "mine", 3)
+        game.step({0: Action(use_item=True)})
+        self.assertEqual(game.tanks[0].item_charges, 3)
+        game.tick = 84
+        self.assertEqual(len(game.snapshot(1)["mines"]), 0)
+        self.assertEqual(len(game.snapshot(0)["mines"]), 3)
+        game.tanks[0].x = game.mines[0].x
+        game.step({})
+        self.assertEqual(game.tanks[0].state, "eliminated")
 
-    def test_crate_does_not_spawn_in_a_mine_blast(self):
-        arena = ArenaMap(5, 1, ((0, 0, 400, 0), (0, 80, 400, 80),
-                                (0, 0, 0, 80), (400, 0, 400, 80)),
-                         ((40, 40, 0), (360, 40, pi)))
-        g = Game(arena, Rules(), (0, 1), 10)
-        g.tick = 120
-        g.mines = [Mine(9, 0, 200, 40, 60, 900)]
-        g.spawn_box(g.alive())
-        self.assertEqual(g.boxes, [])
+    def test_guided_and_tank_control_are_independent_and_guided_expires(self):
+        arena = open_arena(4, 2, ((45, 40, 0), (280, 120, pi)), ((80, 0, 80, 80),))
+        game = new_game(arena, powerups=True)
+        give(game.tanks[0], "guided")
+        game.step({0: Action(move=-1, use_item=True, missile_move=1)})
+        shot = game.projectiles[0]
+        self.assertEqual(shot.life_ticks, 359)
+        self.assertEqual(game.snapshot(0)["guided_projectile"]["id"], shot.id)
+        self.assertIsNone(game.snapshot(1)["guided_projectile"])
+        self.assertLess(game.tanks[0].x, 45)
+        self.assertGreater(shot.x, 60)
+        for _ in range(15):
+            game.step({0: Action(missile_move=1)})
+        self.assertAlmostEqual(shot.x, 74.5)
+        self.assertEqual(shot.vx, 0)
+        game.step({0: Action(missile_move=-1, missile_turn=1)})
+        self.assertLess(shot.x, 74.5)
+        self.assertGreater(shot.angle, 0)
+        for _ in range(shot.life_ticks):
+            game.step({})
+        self.assertFalse(game.projectiles)
+        self.assertEqual(game.tanks[0].state, "alive")
+
+    def test_guided_can_hit_an_opponent_even_when_stationary(self):
+        game = new_game(powerups=True)
+        game.projectiles = [Projectile(3, 0, "guided", 110, 40, 0, 0, 5, angle=0)]
+        game.step({})
+        self.assertEqual(game.scores, {0: 1, 1: 0})
+
+    def test_decision_intervals_are_independent_and_actions_remain_held(self):
+        bots = [self.mock_bot(3, move=1), self.mock_bot(2)]
+        record = play_round(next(schedule(41, 2, 1)), Rules(round_limit_ticks=7), bots)
+        sent = [[call.args[0] for call in bot.send.call_args_list if call.args[0]["type"] == "observation"]
+                for bot in bots]
+        self.assertEqual([[o["tick"] for o in observations] for observations in sent], [[0, 3, 6], [0, 2, 4, 6]])
+        start = sent[0][0]["tanks"][0]
+        after_two_ticks = sent[1][1]["tanks"][0]
+        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 3.2)
+        self.assertEqual(record["result"]["reason"], "timeout")
+        self.assertEqual(record["result"]["scores"], [[0, 1], [0, 1]])
 
     def test_invalid_bot_forfeits_and_results_are_compact(self):
-        bots = [Mock(), Mock()]
-
-        def bad(request, timeout, tick=None):
-            if tick is None:
-                return {"type": "ready", "protocol": 1}, None
-            return {**IDLE.message(tick), "move": 2}, None
-
-        def good(request, timeout, tick=None):
-            return ({"type": "ready", "protocol": 1} if tick is None
-                    else IDLE.message(tick)), None
-
-        for bot, reply in zip(bots, (bad, good)):
-            bot.send.return_value = None
-            bot.receive.side_effect = reply
-        rules = Rules()
-        plan = next(schedule(41, 2, 1))
-        battle = play_round(plan, rules, bots)
+        bots = [self.mock_bot(1, move=2), self.mock_bot(7)]
+        battle = play_round(next(schedule(41, 2, 1)), Rules(round_limit_ticks=7), bots)
         self.assertEqual(battle["result"]["scores"], [[0, 1], [1, 1]])
         self.assertEqual(battle["result"]["states"], ["forfeit", "alive"])
         self.assertEqual(battle["forfeits"], {0: "invalid_action"})
         self.assertNotIn("actions", battle)
         self.assertNotIn("events", battle)
+
+    def test_action_rejects_boolean_and_excessive_hold(self):
+        for hold in (True, 0, 8):
+            with self.assertRaisesRegex(ValueError, "hold_ticks"):
+                Action.parse({**IDLE.message(5), "hold_ticks": hold}, 5, 7)
+
+    @staticmethod
+    def mock_bot(hold, move=0):
+        bot = Mock(disconnected=False)
+        bot.send.return_value = None
+
+        def reply(request, timeout, tick=None):
+            if tick is None:
+                return {"type": "ready", "protocol": PROTOCOL}, None
+            return Action(move=move, hold_ticks=min(hold, 7 - tick)).message(tick), None
+
+        bot.receive.side_effect = reply
+        return bot
 
 
 if __name__ == "__main__":

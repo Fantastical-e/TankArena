@@ -5,6 +5,7 @@ from tankarena_sdk import serve
 
 def build_strategy(initial, rng):
     turn = rng.choice((-1, 1))
+    hold = rng.randrange(4, 9)
     maneuver_at = 35
 
     def decide(observation):
@@ -15,8 +16,11 @@ def build_strategy(initial, rng):
         return {
             "move": 1,
             "turn": turn,
-            "fire": observation["tick"] % 45 == 0,
-            "use_item": observation["tick"] % 24 == 0,
+            "fire": True,
+            "use_item": (observation["tick"] // hold) % 2 == 0,
+            "hold_ticks": min(hold, observation["time_left_ticks"]),
+            "missile_move": 1,
+            "missile_turn": turn,
         }
 
     return decide

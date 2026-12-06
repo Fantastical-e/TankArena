@@ -1,13 +1,14 @@
-from collections import deque
 from dataclasses import dataclass
 from hashlib import blake2b
 from math import pi
 from random import Random
 
-from .geometry import Walls
+from tankarena_geometry import Walls
+
 from .rules import CELL_SIZE, WALL_WIDTH
 
-MAP_SIZES = {2: (10, 6), 3: (12, 7), 4: (14, 8)}
+PLAYER_COUNTS = (2, 3, 4)
+MAP_SIZE = (14, 8)
 LOOP_CHANCE = 0.22
 CELLS_PER_ROOM = 45
 
@@ -41,11 +42,6 @@ class ArenaMap:
     def center(self, cell):
         return ((cell % self.columns + 0.5) * CELL_SIZE, (cell // self.columns + 0.5) * CELL_SIZE)
 
-    def cell_at(self, x, y):
-        column = max(0, min(self.columns - 1, int(x // CELL_SIZE)))
-        row = max(0, min(self.rows - 1, int(y // CELL_SIZE)))
-        return row * self.columns + column
-
     def passages(self):
         geometry = Walls(self.walls, WALL_WIDTH)
         neighbors = [[] for _ in range(self.columns * self.rows)]
@@ -57,17 +53,17 @@ class ArenaMap:
 
 
 def make_map(seed, players):
-    if players not in MAP_SIZES:
+    if players not in PLAYER_COUNTS:
         raise ValueError("a map supports 2 to 4 tanks")
-    cols, rows = MAP_SIZES[players]
+    cols, rows = MAP_SIZE
     for attempt in range(80):
         maze_rng = Random(derive_seed(seed, f"maze:{attempt}"))
         spawn_rng = Random(derive_seed(seed, f"spawn:{attempt}"))
         edges, closed = carve(cols, rows, maze_rng)
         walls = wall_segments(cols, rows, closed)
-        spawns = pick_spawns(cols, rows, edges, walls, players, spawn_rng)
+        spawns = pick_spawns(cols, rows, edges, walls, spawn_rng)
         if spawns is not None:
-            return ArenaMap(cols, rows, walls, spawns)
+            return ArenaMap(cols, rows, walls, spawns[:players])
     raise ValueError("could not generate a map with valid spawns for this roster")
 
 
@@ -166,51 +162,35 @@ def wall_segments(cols, rows, closed):
     return tuple(walls)
 
 
-def distances(neighbors, start):
-    result = [-1] * len(neighbors)
-    result[start] = 0
-    queue = deque([start])
-    while queue:
-        cell = queue.popleft()
-        for neighbor in neighbors[cell]:
-            if result[neighbor] == -1:
-                result[neighbor] = result[cell] + 1
-                queue.append(neighbor)
-    return result
-
-
-def pick_spawns(cols, rows, neighbors, walls, players, rng):
+def pick_spawns(cols, rows, neighbors, walls, rng):
     centers = [((cell % cols + 0.5) * CELL_SIZE, (cell // cols + 0.5) * CELL_SIZE)
                for cell in range(cols * rows)]
-    sectors = [spawn_sector(x, y, cols * CELL_SIZE, rows * CELL_SIZE, players) for x, y in centers]
-    order = [cell for cell, exits in enumerate(neighbors) if len(exits) >= 2]
-    rng.shuffle(order)
+    sectors = [[] for _ in range(4)]
+    for cell, (x, y) in enumerate(centers):
+        if len(neighbors[cell]) >= 2:
+            sectors[spawn_sector(x, y, cols * CELL_SIZE, rows * CELL_SIZE)].append(cell)
+    rng.shuffle(sectors)
+    for sector in sectors:
+        rng.shuffle(sector)
     geometry = Walls(walls, WALL_WIDTH)
-    max_route = cols + rows - 2
-    cache = {}
-    for start in order[:min(len(order), 16)]:
-        selected = [start]
-        candidates = order.copy()
-        nearest = [float("inf")] * len(centers)
-        while len(selected) < players:
-            source = selected[-1]
-            if source not in cache:
-                cache[source] = distances(neighbors, source)
-            steps = cache[source]
-            candidates = [cell for cell in candidates
-                          if 3 <= steps[cell] <= max_route
-                          and sectors[cell] != sectors[source]
-                          and spawn_separated(centers[source], centers[cell])
-                          and not geometry.clear(*centers[source], *centers[cell])]
-            if not candidates:
-                break
-            for cell in candidates:
-                nearest[cell] = min(nearest[cell], steps[cell])
-            selected.append(max(candidates, key=nearest.__getitem__))
-        if len(selected) == players:
-            return tuple((*centers[cell], heading(cell, rng.choice(neighbors[cell]), cols))
-                         for cell in sorted(selected, key=sectors.__getitem__))
-    return None
+
+    def choose(selected):
+        if len(selected) == len(sectors):
+            return selected
+        for cell in sectors[len(selected)]:
+            point = centers[cell]
+            if all(spawn_separated(point, centers[other])
+                   and not geometry.clear(*point, *centers[other]) for other in selected):
+                found = choose((*selected, cell))
+                if found is not None:
+                    return found
+        return None
+
+    selected = choose(())
+    if selected is None:
+        return None
+    return tuple((*centers[cell], heading(cell, rng.choice(neighbors[cell]), cols))
+                 for cell in selected)
 
 
 def spawn_separated(a, b):
@@ -218,17 +198,9 @@ def spawn_separated(a, b):
     return dx * dx + dy * dy >= (2 * CELL_SIZE) ** 2
 
 
-def spawn_sector(x, y, width, height, players):
-    if players == 4:
-        return 2 * int(y >= height / 2) + int(x >= width / 2)
-    return min(players - 1, int(players * x / width))
+def spawn_sector(x, y, width, height):
+    return 2 * int(y >= height / 2) + int(x >= width / 2)
 
 
 def heading(cell, neighbor, cols):
     return {1: 0.0, cols: pi / 2, -1: pi, -cols: 3 * pi / 2}[neighbor - cell]
-
-
-def spawn_order(seed, players, round_index):
-    order = list(range(players))
-    Random(derive_seed(seed, "seat-order")).shuffle(order)
-    return tuple(order[(seat + round_index) % players] for seat in range(players))

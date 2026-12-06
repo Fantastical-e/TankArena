@@ -8,7 +8,7 @@ import os
 
 from . import __version__
 from .engine import Game
-from .maps import MAP_SIZES, ArenaMap, derive_seed, next_map, spawn_order
+from .maps import PLAYER_COUNTS, ArenaMap, derive_seed, next_map
 from .protocol import Action, IDLE
 from .rules import PROTOCOL, RULESET
 from .runner import isolated_bot, require_isolation, stage_strategy, trusted_bot
@@ -20,31 +20,25 @@ FAILURE_LIMIT = 3
 
 @dataclass(frozen=True)
 class RoundPlan:
-    group: int
-    rotation: int
+    number: int
     arena: ArenaMap
     map_seed: int
     item_seed: int
-    seats: tuple
     bot_seeds: tuple
 
     @property
     def identifier(self):
-        return f"{self.map_seed}-{self.rotation + 1}"
+        return f"{self.map_seed}-{self.number}"
 
 
-def schedule(seed, size, groups):
+def schedule(seed, size, rounds):
     used_maps = set()
-    for index in range(groups):
-        group_seed = derive_seed(seed, f"group:{index}")
-        item_seed = derive_seed(group_seed, "items")
-        for rotation in range(size):
-            map_seed, arena = next_map(derive_seed(group_seed, f"map:{rotation}"), size, used_maps)
-            seats = spawn_order(group_seed, size, rotation)
-            # The provided seeds are independent of the arena and loot generators.
-            bot_seeds = tuple(derive_seed(group_seed, f"bot:{rotation}:{i}") % (2 ** 53)
-                              for i in range(size))
-            yield RoundPlan(index + 1, rotation, arena, map_seed, item_seed, seats, bot_seeds)
+    for number in range(1, rounds + 1):
+        round_seed = derive_seed(seed, f"round:{number}")
+        map_seed, arena = next_map(derive_seed(round_seed, "map"), size, used_maps)
+        item_seed = derive_seed(round_seed, "items")
+        bot_seeds = tuple(derive_seed(round_seed, f"bot:{i}") % (2 ** 53) for i in range(size))
+        yield RoundPlan(number, arena, map_seed, item_seed, bot_seeds)
 
 
 def ready(bot, request, timeout):
@@ -58,8 +52,9 @@ def ready(bot, request, timeout):
 
 
 def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT):
-    game = Game(plan.arena, rules, plan.seats, plan.item_seed)
+    game = Game(plan.arena, rules, range(len(bots)), plan.item_seed)
     failures = [0] * len(bots)
+    due_at = [0] * len(bots)
     penalties = {}
     pending = {}
     held = {}
@@ -74,28 +69,31 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT):
         if error is not None:
             pending[seat] = error
     while game.reason is None:
-        forfeits = {}
-        if game.tick % rules.decision_step == 0:
-            held = {}
-            forfeits, pending = pending, {}
-            requests = {}
-            for tank in game.alive():
-                if tank.id not in forfeits:
-                    requests[tank.id] = bots[tank.id].send(game.snapshot(tank.id))
-            for seat, request in requests.items():
-                message, error = bots[seat].receive(request, timeout, game.tick)
-                action = IDLE
-                if error is None:
-                    try:
-                        action = Action.parse(message, game.tick)
-                    except ValueError:
-                        error = "invalid_action"
-                failures[seat] = failures[seat] + 1 if error else 0
-                if error == "process_exit" or failures[seat] >= FAILURE_LIMIT:
-                    forfeits[seat] = error
-                else:
-                    held[seat] = action
-            penalties.update(forfeits)
+        forfeits, pending = pending, {}
+        requests = {}
+        for tank in game.alive():
+            seat = tank.id
+            if seat in forfeits:
+                continue
+            if bots[seat].disconnected:
+                forfeits[seat] = bots[seat].failure()
+            elif game.tick == due_at[seat]:
+                requests[seat] = bots[seat].send(game.snapshot(seat))
+        for seat, request in requests.items():
+            message, error = bots[seat].receive(request, timeout, game.tick)
+            action = IDLE
+            if error is None:
+                try:
+                    action = Action.parse(message, game.tick, rules.round_limit_ticks - game.tick)
+                except ValueError:
+                    error = "invalid_action"
+            failures[seat] = failures[seat] + 1 if error else 0
+            if error == "process_exit" or failures[seat] >= FAILURE_LIMIT:
+                forfeits[seat] = error
+            else:
+                held[seat] = action
+                due_at[seat] = game.tick + action.hold_ticks
+        penalties.update(forfeits)
         game.step(held, forfeits)
     ending = []
     for seat, bot in enumerate(bots):
@@ -109,8 +107,7 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT):
         if ticket is not None:
             ticket.sent.wait(0.05)
     return {
-        "group": plan.group, "rotation": plan.rotation + 1,
-        "map_seed": plan.map_seed, "item_seed": plan.item_seed, "seats": plan.seats,
+        "round": plan.number, "map_seed": plan.map_seed, "item_seed": plan.item_seed,
         "spawns": plan.arena.spawns, "forfeits": penalties, "result": result(game),
     }
 
@@ -130,17 +127,17 @@ def tally(rounds, seats):
     return [[score.numerator, score.denominator] for score in totals]
 
 
-def run_match(entries, seed, rules, groups, *, trusted, image=None):
-    if len(entries) not in MAP_SIZES or len({e.name.casefold() for e in entries}) != len(entries):
+def run_match(entries, seed, rules, round_count, *, trusted, image=None):
+    if len(entries) not in PLAYER_COUNTS or len({e.name.casefold() for e in entries}) != len(entries):
         raise ValueError("enter 2 to 4 strategies with distinct names")
-    if groups < 1:
-        raise ValueError("groups must be positive")
+    if round_count < 1:
+        raise ValueError("rounds must be positive")
     if not trusted:
         require_isolation(image)
     rounds = []
     with ExitStack() as staging:
         sources = [e.directory if trusted else staging.enter_context(stage_strategy(e)) for e in entries]
-        for plan in schedule(seed, len(entries), groups):
+        for plan in schedule(seed, len(entries), round_count):
             with ExitStack() as running:
                 bots = []
                 for source in sources:

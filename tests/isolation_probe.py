@@ -14,7 +14,7 @@ PROBE = '''
 from pathlib import Path
 from socket import if_nameindex
 import os
-from tankarena_sdk import serve
+from tankarena_sdk import Walls, reflect_velocity, serve
 
 def build_strategy(init, rng):
     root = Path(__file__).parent
@@ -26,6 +26,8 @@ def build_strategy(init, rng):
     assert "GITHUB_TOKEN" not in os.environ and "GH_TOKEN" not in os.environ
     assert os.getuid() != 0
     assert {name for index, name in if_nameindex()} <= {"lo"}
+    wall = Walls([(3, -5, 3, 5)], 2).sweep(0, 0, 5, 1)
+    assert reflect_velocity(5, 1, wall.normals) == (-5, 1)
     try:
         (root / "write-check.txt").touch()
     except OSError:
@@ -34,7 +36,8 @@ def build_strategy(init, rng):
         raise AssertionError("strategy directory must be read-only")
 
     def decide(observation):
-        return {"move": 0, "turn": 0, "fire": False, "use_item": False}
+        return {"move": 0, "turn": 0, "fire": False, "use_item": False,
+                "hold_ticks": min(5, observation["time_left_ticks"])}
     return decide
 
 serve(build_strategy)
@@ -60,13 +63,14 @@ def main(image):
         directory = Path(workspace)
         entries = [entry(directory, name) for name in ("alpha", "bravo")]
         with patch("tankarena.runner.DEVNULL", sys.stderr):
-            summary = run_match(entries, 42, Rules(round_limit_ticks=24), 1, trusted=False, image=image)
+            summary = run_match(entries, 42, Rules(round_limit_ticks=24), 2, trusted=False, image=image)
         assert summary["status"] == "isolated_match"
         assert len(summary["rounds"]) == 2
+        assert summary["totals"] == [[0, 1], [0, 1]]
         for battle in summary["rounds"]:
             assert battle["result"]["reason"] == "timeout", battle["forfeits"]
             assert battle["result"]["states"] == ["alive", "alive"]
-    print("Two isolated strategy checkouts verified across a complete spawn rotation.")
+    print("Two isolated strategy checkouts and shared geometry verified across two fresh rounds.")
 
 
 if __name__ == "__main__":

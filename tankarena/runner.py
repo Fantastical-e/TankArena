@@ -19,6 +19,7 @@ import sys
 from .protocol import MAX_ACTION_BYTES
 
 SDK = Path(__file__).resolve().parent.parent / "tankarena_sdk.py"
+SDK_GEOMETRY = SDK.with_name("tankarena_geometry.py")
 SAFE_SUFFIXES = {".py", ".json", ".txt", ".csv"}
 MAX_STRATEGY_BYTES = 8 * 1024 * 1024
 LAUNCH = "import runpy, sys; sys.path[:0] = sys.argv[1:3]; runpy.run_path(sys.argv[3], run_name='__main__')"
@@ -99,6 +100,10 @@ class BotProcess:
         except Full:
             return None
         return request
+
+    @property
+    def disconnected(self):
+        return self.broken.is_set()
 
     def receive(self, request, timeout, tick=None):
         if request is None:
@@ -229,7 +234,7 @@ def stage_strategy(entry):
 
 
 def isolated_bot(directory, image):
-    sources = (str(directory), str(SDK))
+    sources = (str(directory), str(SDK), str(SDK_GEOMETRY))
     if any("," in source for source in sources):
         raise ValueError("sandbox input paths cannot contain commas")
     container = f"tankarena-{uuid4().hex}"
@@ -241,6 +246,7 @@ def isolated_bot(directory, image):
         "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=8m",
         "--mount", f"type=bind,src={sources[0]},dst=/strategy,readonly",
         "--mount", f"type=bind,src={sources[1]},dst=/tankarena_sdk.py,readonly",
+        "--mount", f"type=bind,src={sources[2]},dst=/tankarena_geometry.py,readonly",
         image, "python", "-I", "-B", "-u", "-c", LAUNCH, "/", "/strategy", "/strategy/bot.py",
     ]
     return BotProcess(command, container=container)

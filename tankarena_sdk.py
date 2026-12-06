@@ -1,10 +1,12 @@
-"""Public protocol helper. Copy this single file next to your bot for development."""
+"""Public strategy interface and the referee's continuous wall queries."""
 
 import json
 import sys
 from random import Random
 
-PROTOCOL = 1
+from tankarena_geometry import WallHit, Walls, reflect_velocity, sweep_circle
+
+PROTOCOL = 2
 
 
 def serve(build_strategy):
@@ -21,5 +23,6 @@ def serve(build_strategy):
         if observation["type"] != "observation":
             raise ValueError("unexpected message from referee")
         action = decide(observation)
-        print(json.dumps({**action, "type": "action", "tick": observation["tick"]},
+        print(json.dumps({"hold_ticks": 1, "missile_move": 0, "missile_turn": 0,
+                          **action, "type": "action", "tick": observation["tick"]},
                          separators=(",", ":"), allow_nan=False), flush=True)
