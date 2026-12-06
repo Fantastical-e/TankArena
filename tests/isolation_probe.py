@@ -3,6 +3,7 @@
 from pathlib import Path
 from subprocess import check_output, run
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import sys
 
 from tankarena.match import replay_round, run_match
@@ -58,7 +59,8 @@ def main(image):
     with TemporaryDirectory() as workspace:
         directory = Path(workspace)
         entries = [entry(directory, name) for name in ("alpha", "bravo")]
-        recording = run_match(entries, 42, Rules(round_limit_ticks=24), 1, trusted=False, image=image)
+        with patch("tankarena.runner.DEVNULL", sys.stderr):
+            recording = run_match(entries, 42, Rules(round_limit_ticks=24), 1, trusted=False, image=image)
         assert recording["status"] == "isolated_match"
         assert len(recording["rounds"]) == 2
         for index, battle in enumerate(recording["rounds"]):
