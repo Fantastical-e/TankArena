@@ -24,6 +24,10 @@ MAX_STRATEGY_BYTES = 8 * 1024 * 1024
 LAUNCH = "import runpy, sys; sys.path[:0] = sys.argv[1:3]; runpy.run_path(sys.argv[3], run_name='__main__')"
 
 
+class SandboxError(ValueError):
+    """The host failed to start or inspect a sandbox."""
+
+
 @dataclass(frozen=True)
 class Entry:
     name: str
@@ -98,15 +102,15 @@ class BotProcess:
 
     def receive(self, request, timeout, tick=None):
         if request is None:
-            return None, "process_exit" if self.broken.is_set() else "timeout"
+            return None, self.failure()
         if not request.sent.wait(timeout) or request.at is None:
-            return None, "process_exit" if self.broken.is_set() else "timeout"
+            return None, self.failure()
         deadline = request.at + timeout
         while True:
             try:
                 at, line = self.outbox.get(timeout=max(0.0, deadline - monotonic()))
             except Empty:
-                return None, "process_exit" if self.broken.is_set() else "timeout"
+                return None, self.failure()
             if at > deadline:
                 return None, "timeout"
             try:
@@ -121,6 +125,19 @@ class BotProcess:
             if tick is not None and type(message.get("tick")) is int and message["tick"] < tick:
                 continue
             return message, None
+
+    def failure(self):
+        if not self.broken.is_set():
+            return "timeout"
+        if self.container:
+            status = run(["docker", "inspect", "--format", "{{json .State}}", self.container],
+                         capture_output=True, text=True, check=False, timeout=5)
+            if status.returncode:
+                raise SandboxError("cannot inspect the failed strategy sandbox")
+            state = json.loads(status.stdout)
+            if state["Error"] or state["StartedAt"].startswith("0001-"):
+                raise SandboxError("strategy sandbox failed to start on the referee host")
+        return "process_exit"
 
     def close(self):
         self.broken.set()
@@ -217,7 +234,7 @@ def isolated_bot(directory, image):
         raise ValueError("sandbox input paths cannot contain commas")
     container = f"tankarena-{uuid4().hex}"
     command = [
-        "docker", "run", "--rm", "-i", "--name", container, "--runtime", "runsc", "--pull", "never",
+        "docker", "run", "-i", "--name", container, "--runtime", "runsc", "--pull", "never",
         "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--user", "65534:65534", "--memory", "128m", "--memory-swap", "128m",
         "--pids-limit", "24", "--cpus", "1", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=8m",
