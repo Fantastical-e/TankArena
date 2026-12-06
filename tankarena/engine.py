@@ -109,17 +109,15 @@ class Game:
     def active_for(self, owner):
         return sum(shot.owner_id == owner for shot in self.projectiles)
 
-    def snapshot(self, self_id=None, *, spectator=False):
+    def snapshot(self, self_id):
         tanks = []
         for tank in self.tanks:
-            if tank.state != "alive" and not spectator:
+            if tank.state != "alive":
                 continue
             data = {key: getattr(tank, key) for key in ("id", "x", "y", "angle", "vx", "vy")}
-            if spectator or tank.id == self_id:
+            if tank.id == self_id:
                 data.update(cooldown_ticks=max(0, tank.ready_at - self.tick),
                             active_projectiles=self.active_for(tank.id), item=tank.item)
-            if spectator:
-                data["state"] = tank.state
             tanks.append(data)
         return {
             "type": "observation", "tick": self.tick,

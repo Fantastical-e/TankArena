@@ -1,16 +1,13 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 1
-RULESET = "0.4"
+RULESET = "0.5"
 TICKS = 60
 DECISION_STEP = 3
 ROUND_TICKS = 3600
 CELL_SIZE = 80
 WALL_WIDTH = 6
-COLORS = (
-    "#e34849", "#2baa65", "#387de0", "#d69d19", "#9360c7", "#1d9eab",
-    "#e17a39", "#d3528c", "#737d31", "#38587e", "#97573c", "#527d74",
-)
+COLORS = ("#e34849", "#2baa65", "#387de0", "#b678e1")
 
 
 @dataclass(frozen=True)

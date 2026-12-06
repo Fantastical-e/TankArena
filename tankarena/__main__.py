@@ -5,12 +5,11 @@ from subprocess import SubprocessError
 from webbrowser import open as open_browser
 import sys
 
-from .match import load_recording, run_match, save_recording, verify_recording
+from .map_preview import export_map
+from .maps import MAP_SIZES, make_map
+from .match import run_match, save_result
 from .rules import Rules
 from .runner import Entry
-from .viewer import export_view
-
-PUBLIC_FIXTURE = Path(__file__).resolve().parent.parent / "examples"
 
 
 def parse_entry(value):
@@ -26,71 +25,53 @@ def parse_entry(value):
     return Entry(name.strip(), directory, commit)
 
 
-def setup_simulation(command):
-    command.add_argument("--seed", type=int, help="match seed (recorded and printed)")
-    command.add_argument("--no-powerups", action="store_true")
-    command.add_argument("--out", type=Path, default=Path("out/match.json"))
-    command.add_argument("--html", type=Path, help="optional self-contained spectator replay")
-    command.add_argument("--open", action="store_true", help="open the spectator replay in a browser")
-
-
 def play(args):
-    demo = args.command == "demo"
-    entries = ([Entry(name, PUBLIC_FIXTURE) for name in ("红队", "绿队", "蓝队", "金队")]
-               if demo else [parse_entry(value) for value in args.bot])
+    entries = [parse_entry(value) for value in args.bot]
     seed = args.seed if args.seed is not None else randbits(53)
-    recording = run_match(entries, seed, Rules(powerups_enabled=not args.no_powerups),
-                          1 if demo else args.groups, trusted=demo or args.trusted_local,
-                          image=None if demo else args.image, single=demo)
-    save_recording(args.out, recording)
-    print(f"seed {seed} | {len(recording['rounds'])} rounds | {recording['status']}")
-    for entry, (numerator, denominator) in zip(entries, recording["totals"]):
+    summary = run_match(entries, seed, Rules(powerups_enabled=not args.no_powerups),
+                        args.groups, trusted=args.trusted_local, image=args.image)
+    save_result(args.out, summary)
+    print(f"seed {seed} | {len(summary['rounds'])} rounds | {summary['status']}")
+    for entry, (numerator, denominator) in zip(entries, summary["totals"]):
         amount = str(numerator) if denominator == 1 else f"{numerator}/{denominator}"
         print(f"  {entry.name}: {amount}")
-    print(f"Recording: {args.out.resolve()}")
-    if args.html or args.open:
-        render(args.html or args.out.with_suffix(".html"), recording, 0, args.open)
+    print(f"Results: {args.out.resolve()}")
 
 
-def render(path, recording, selected, open_view):
-    if not 0 <= selected < len(recording["rounds"]):
-        raise ValueError(f"round must be between 1 and {len(recording['rounds'])}")
-    export_view(path, recording, selected)
-    print(f"Replay: {path.resolve()}")
-    if open_view:
-        open_browser(path.resolve().as_uri())
+def preview(args):
+    seed = args.seed if args.seed is not None else randbits(53)
+    arena = make_map(seed, args.players)
+    export_map(args.out, arena, seed)
+    print(f"seed {seed} | {arena.columns}x{arena.rows} | {args.players} tanks")
+    print(f"Map: {args.out.resolve()}")
+    if args.open:
+        open_browser(args.out.resolve().as_uri())
 
 
 def main(argv=None):
-    parser = ArgumentParser(prog="tankarena", description="Run or inspect an offline TankArena match.")
+    parser = ArgumentParser(prog="tankarena", description="Preview a TankArena map or run a match.")
     commands = parser.add_subparsers(dest="command", required=True)
-    demo = commands.add_parser("demo", help="run four built-in demonstration bots")
-    setup_simulation(demo)
+    map_command = commands.add_parser("map", help="draw a static map and its spawn locations")
+    map_command.add_argument("--players", type=int, choices=tuple(MAP_SIZES), default=4)
+    map_command.add_argument("--seed", type=int)
+    map_command.add_argument("--out", type=Path, default=Path("out/map.html"))
+    map_command.add_argument("--open", action="store_true", help="open the map in a browser")
+    map_command.set_defaults(run=preview)
+
     match = commands.add_parser("match", help="run a complete spawn rotation")
-    setup_simulation(match)
+    match.add_argument("--seed", type=int)
+    match.add_argument("--no-powerups", action="store_true")
+    match.add_argument("--out", type=Path, default=Path("out/result.json"))
     match.add_argument("--bot", action="append", required=True, metavar="NAME=PATH[@COMMIT]")
     match.add_argument("--groups", type=int, default=1)
     match.add_argument("--trusted-local", action="store_true",
                        help="only run code you trust, directly on this computer")
     match.add_argument("--image", help="preloaded image reference with sha256 digest for gVisor")
-    replay = commands.add_parser("replay", help="verify a recording and optionally export a viewer")
-    replay.add_argument("recording", type=Path)
-    replay.add_argument("--verify", action="store_true")
-    replay.add_argument("--round", type=int, default=1)
-    replay.add_argument("--html", type=Path)
-    replay.add_argument("--open", action="store_true")
+    match.set_defaults(run=play)
     args = parser.parse_args(argv)
     try:
-        if args.command in ("demo", "match"):
-            play(args)
-        else:
-            recording = load_recording(args.recording)
-            if args.verify or not (args.html or args.open):
-                verify_recording(recording)
-                print(f"Verified {len(recording['rounds'])} rounds")
-            if args.html or args.open:
-                render(args.html or args.recording.with_suffix(".html"), recording, args.round - 1, args.open)
-    except (ValueError, OSError, IndexError, KeyError, SubprocessError) as exc:
+        args.run(args)
+    except (ValueError, OSError, SubprocessError) as exc:
         print(f"tankarena: {exc}", file=sys.stderr)
         return 1
     return 0

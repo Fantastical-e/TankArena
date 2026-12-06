@@ -5,10 +5,10 @@ from unittest.mock import Mock
 
 from tankarena.engine import Box, Game, Projectile
 from tankarena.geometry import Walls
-from tankarena.maps import ArenaMap, make_map, spawn_order
-from tankarena.match import play_round, replay_round, schedule
+from tankarena.maps import MAP_SIZES, ArenaMap, distances, make_map, spawn_order
+from tankarena.match import play_round, schedule
 from tankarena.protocol import Action, IDLE
-from tankarena.rules import Rules
+from tankarena.rules import CELL_SIZE, WALL_WIDTH, Rules
 
 
 class ArenaTests(unittest.TestCase):
@@ -17,19 +17,45 @@ class ArenaTests(unittest.TestCase):
                               (0, 0, 0, 80), (160, 0, 160, 80)), (left, right))
 
     def test_seeded_maps_and_spawn_rotations(self):
-        for seats in (2, 4, 8, 12):
-            with self.subTest(seats=seats):
-                arena = make_map(61, seats)
-                self.assertEqual(arena, make_map(61, seats))
-                self.assertEqual(len(set(arena.spawns)), seats)
-                walls = Walls(arena.walls, 6)
-                for index, (x, y, _) in enumerate(arena.spawns):
-                    self.assertFalse(walls.contains(x, y, 12))
-                    for bx, by, _ in arena.spawns[index + 1:]:
-                        self.assertFalse(walls.clear(x, y, bx, by))
-                rotations = [spawn_order(91, seats, i) for i in range(seats)]
-                self.assertTrue(all(len(set(row)) == seats for row in rotations))
-                self.assertTrue(all(len(set(col)) == seats for col in zip(*rotations)))
+        for seats, (columns, rows) in MAP_SIZES.items():
+            for seed in (6, 61, 129, 4399):
+                with self.subTest(seats=seats, seed=seed):
+                    arena = make_map(seed, seats)
+                    self.assertEqual(arena, make_map(seed, seats))
+                    self.assertEqual((arena.columns, arena.rows), (columns, rows))
+                    self.assertEqual(len(set(arena.spawns)), seats)
+                    if seats == 4:
+                        self.assertEqual(len({(x >= arena.width / 2, y >= arena.height / 2)
+                                              for x, y, _ in arena.spawns}), 4)
+                    walls = Walls(arena.walls, WALL_WIDTH)
+                    centers = [((slot % columns + .5) * CELL_SIZE, (slot // columns + .5) * CELL_SIZE)
+                               for slot in range(columns * rows)]
+                    neighbors = [[] for _ in centers]
+                    for slot, (x, y) in enumerate(centers):
+                        if slot % columns + 1 < columns and walls.clear(x, y, *centers[slot + 1], 12):
+                            neighbors[slot].append(slot + 1)
+                            neighbors[slot + 1].append(slot)
+                        if slot + columns < len(centers) and walls.clear(x, y, *centers[slot + columns], 12):
+                            neighbors[slot].append(slot + columns)
+                            neighbors[slot + columns].append(slot)
+                    self.assertNotIn(-1, distances(neighbors, 0))
+                    for index, (x, y, _) in enumerate(arena.spawns):
+                        self.assertFalse(walls.contains(x, y, 12))
+                        slot = int(y / CELL_SIZE) * columns + int(x / CELL_SIZE)
+                        routes = distances(neighbors, slot)
+                        self.assertGreaterEqual(len(neighbors[slot]), 2)
+                        for bx, by, _ in arena.spawns[index + 1:]:
+                            self.assertGreaterEqual((x - bx) ** 2 + (y - by) ** 2, (2 * CELL_SIZE) ** 2)
+                            self.assertFalse(walls.clear(x, y, bx, by))
+                            distance = routes[int(by / CELL_SIZE) * columns + int(bx / CELL_SIZE)]
+                            self.assertIn(distance, range(3, columns + rows - 1))
+                    rotations = [spawn_order(seed, seats, i) for i in range(seats)]
+                    self.assertTrue(all(len(set(row)) == seats for row in rotations))
+                    self.assertTrue(all(len(set(col)) == seats for col in zip(*rotations)))
+        self.assertNotEqual(make_map(61, 4).walls, make_map(129, 4).walls)
+        for seats in (1, 5):
+            with self.assertRaisesRegex(ValueError, "2 to 4"):
+                make_map(61, seats)
 
     def test_corner_reflects_both_components_and_consumes_one_bounce(self):
         g = Game(self.empty_arena(), Rules(), (0, 1), 10)
@@ -109,7 +135,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(g.tanks[1].state, "eliminated")
         self.assertEqual(g.projectiles, [])
 
-    def test_invalid_bot_forfeits_and_recording_replays(self):
+    def test_invalid_bot_forfeits_and_results_are_compact(self):
         bots = [Mock(), Mock()]
 
         def bad(request, timeout, tick=None):
@@ -129,11 +155,9 @@ class ArenaTests(unittest.TestCase):
         battle = play_round(plan, rules, bots)
         self.assertEqual(battle["result"]["scores"], [[0, 1], [1, 1]])
         self.assertEqual(battle["result"]["states"], ["forfeit", "alive"])
-        recording = {"rules": rules.public(), "rounds": [battle]}
-        replay_round(recording, 0)
-        battle["events"][0]["kind"] = "rewritten"
-        with self.assertRaises(ValueError):
-            replay_round(recording, 0)
+        self.assertEqual(battle["forfeits"], {0: "invalid_action"})
+        self.assertNotIn("actions", battle)
+        self.assertNotIn("events", battle)
 
 
 if __name__ == "__main__":

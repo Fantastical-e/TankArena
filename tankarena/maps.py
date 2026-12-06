@@ -1,11 +1,13 @@
 from collections import deque
 from dataclasses import dataclass
 from hashlib import blake2b
-from math import ceil, pi, sqrt
+from math import ceil, pi
 from random import Random
 
 from .geometry import Walls
 from .rules import CELL_SIZE, WALL_WIDTH
+
+MAP_SIZES = {2: (10, 6), 3: (12, 7), 4: (14, 8)}
 
 
 def derive_seed(seed, label):
@@ -34,27 +36,12 @@ class ArenaMap:
             "wall_width": WALL_WIDTH, "walls": self.walls,
         }
 
-    def record(self):
-        return {
-            "columns": self.columns, "rows": self.rows, "walls": self.walls,
-            "spawns": self.spawns,
-        }
-
-    @classmethod
-    def restore(cls, data):
-        return cls(int(data["columns"]), int(data["rows"]),
-                   tuple(map(tuple, data["walls"])), tuple(map(tuple, data["spawns"])))
-
 
 def make_map(seed, players):
-    if players < 2:
-        raise ValueError("a match needs at least two players")
-    cols = 9 if players <= 4 else max(9, ceil(sqrt(players * 16 * 9 / 7)))
-    rows = 7 if players <= 4 else max(7, ceil(sqrt(players * 16 * 7 / 9)))
+    if players not in MAP_SIZES:
+        raise ValueError("a map supports 2 to 4 tanks")
+    cols, rows = MAP_SIZES[players]
     for attempt in range(80):
-        if attempt and attempt % 16 == 0:
-            cols += 2
-            rows += 1
         maze_rng = Random(derive_seed(seed, f"maze:{attempt}"))
         spawn_rng = Random(derive_seed(seed, f"spawn:{attempt}"))
         edges, closed = carve(cols, rows, maze_rng)
@@ -130,9 +117,11 @@ def distances(neighbors, start):
 def pick_spawns(cols, rows, neighbors, walls, players, rng):
     centers = [((cell % cols + 0.5) * CELL_SIZE, (cell // cols + 0.5) * CELL_SIZE)
                for cell in range(cols * rows)]
-    order = list(range(len(centers)))
+    quadrants = [(x >= cols * CELL_SIZE / 2, y >= rows * CELL_SIZE / 2) for x, y in centers]
+    order = [cell for cell, exits in enumerate(neighbors) if len(exits) >= 2]
     rng.shuffle(order)
     geometry = Walls(walls, WALL_WIDTH)
+    max_route = cols + rows - 2
     cache = {}
     for start in order[:min(len(order), 16)]:
         selected = [start]
@@ -144,7 +133,10 @@ def pick_spawns(cols, rows, neighbors, walls, players, rng):
                 cache[source] = distances(neighbors, source)
             steps = cache[source]
             candidates = [cell for cell in candidates
-                          if steps[cell] >= 3 and not geometry.clear(*centers[source], *centers[cell])]
+                          if 3 <= steps[cell] <= max_route
+                          and (players < 4 or quadrants[cell] != quadrants[source])
+                          and spawn_separated(centers[source], centers[cell])
+                          and not geometry.clear(*centers[source], *centers[cell])]
             if not candidates:
                 break
             for cell in candidates:
@@ -154,6 +146,11 @@ def pick_spawns(cols, rows, neighbors, walls, players, rng):
             return tuple((*centers[cell], heading(cell, rng.choice(neighbors[cell]), cols))
                          for cell in selected)
     return None
+
+
+def spawn_separated(a, b):
+    dx, dy = a[0] - b[0], a[1] - b[1]
+    return dx * dx + dy * dy >= (2 * CELL_SIZE) ** 2
 
 
 def heading(cell, neighbor, cols):

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import sys
 
-from tankarena.match import replay_round, run_match
+from tankarena.match import run_match
 from tankarena.rules import Rules
 from tankarena.runner import Entry
 
@@ -60,13 +60,12 @@ def main(image):
         directory = Path(workspace)
         entries = [entry(directory, name) for name in ("alpha", "bravo")]
         with patch("tankarena.runner.DEVNULL", sys.stderr):
-            recording = run_match(entries, 42, Rules(round_limit_ticks=24), 1, trusted=False, image=image)
-        assert recording["status"] == "isolated_match"
-        assert len(recording["rounds"]) == 2
-        for index, battle in enumerate(recording["rounds"]):
-            assert battle["result"]["reason"] == "timeout", battle["events"]
+            summary = run_match(entries, 42, Rules(round_limit_ticks=24), 1, trusted=False, image=image)
+        assert summary["status"] == "isolated_match"
+        assert len(summary["rounds"]) == 2
+        for battle in summary["rounds"]:
+            assert battle["result"]["reason"] == "timeout", battle["forfeits"]
             assert battle["result"]["states"] == ["alive", "alive"]
-            replay_round(recording, index)
     print("Two isolated strategy checkouts verified across a complete spawn rotation.")
 
 

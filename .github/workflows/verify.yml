@@ -16,11 +16,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify rules and local replay
+      - name: Verify map and referee rules
         run: |
           python3 -m unittest discover -s tests -v
-          python3 -m tankarena demo --seed 4399 --out out/replay.json
-          python3 -m tankarena replay out/replay.json --verify
+          python3 -m tankarena map --players 4 --seed 4399 --out out/map.html
       - name: Install gVisor
         run: |
           cd "$RUNNER_TEMP"
