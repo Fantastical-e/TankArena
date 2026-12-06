@@ -20,8 +20,8 @@
 
 - `arena` 包含 `width`、`height`、`cell_size`、`wall_width`、`walls`。每段墙为 `[x1, y1, x2, y2]` 的中心线，仿真按统一墙厚处理。
 - `rules` 包含 `ticks_per_second`、`decision_step`、`round_limit_ticks`、`powerups_enabled`，以及 `tank`、`bullet`、`powerups` 三个参数对象。`tank` 提供 `radius`、`muzzle_offset`、`forward_speed`、`reverse_speed`、`turn_speed` 和 `cooldown_ticks`。`bullet` 提供 `radius`、`speed`、`life_ticks`、`max_bounces` 和 `max_active_per_tank`。`powerups` 提供道具有效参数和刷新约束，按 SDK 分发的协议版本固定。
-- 每辆 `tanks` 元素含 `id`、`x`、`y`、`angle`、`vx`、`vy`。己方另含 `cooldown_ticks`、`active_projectiles` 和 `item`。无道具时 `item` 为 `null`。
-- 每个 `projectiles` 元素含 `id`、`owner_id`、`kind`、`x`、`y`、`vx`、`vy`、`bounces` 和 `life_ticks`。每个 `boxes` 元素含 `id`、`kind`、`x`、`y`、`life_ticks`。每个 `mines` 元素含 `id`、`owner_id`、`x`、`y`、`arm_ticks`、`life_ticks`。类型标识为 `bullet`、`frag`、`laser`、`mine`，对应飞行实体和道具使用场景。
+- 每辆 `tanks` 元素含 `id`、`x`、`y`、`angle`、`vx`、`vy` 和激光充能剩余步数 `laser_charge_ticks`。己方另含 `cooldown_ticks`、`active_projectiles` 和 `item`。充能期间己方的 `cooldown_ticks` 包括剩余充能和发射后冷却。无道具时 `item` 为 `null`，槽内道具依次用 `laser`、`frag`、`mine`、`homing` 标识。
+- 每个 `projectiles` 元素含 `id`、`owner_id`、`kind`、`x`、`y`、`vx`、`vy`、`bounces` 和 `life_ticks`，其中 `kind` 为 `bullet`、`frag` 或 `homing`。寻路弹在 `life_ticks` 降到 `rules.powerups.homing_chase_ticks` 时进入追踪阶段。每个 `boxes` 元素含 `id`、`kind`、`x`、`y`、`life_ticks`，`kind` 对应槽内道具。每个 `mines` 元素含 `id`、`owner_id`、`x`、`y`、`arm_ticks`、`life_ticks`。
 - 裁判提供全图观测。策略可保留本局先前状态、自行估算路线和弹道。正式计分以裁判判定为准。`end.reason` 为 `last_survivor`、`timeout`、`mutual_elimination` 或 `all_forfeit`，`self_state` 为 `alive`、`eliminated` 或 `forfeit`。
 
 ### 动作示例
@@ -30,7 +30,7 @@
 {"type":"action","tick":0,"move":1,"turn":-1,"fire":true,"use_item":false}
 ~~~
 
-`move` 为 `-1` 后退、`0` 停止、`1` 前进。`turn` 为 `-1` 左转、`0` 保持、`1` 右转。`fire` 与 `use_item` 是布尔值。裁判检查消息的类型、字段和值域，动作必须严格对应当前观测步。动作保持 3 步。道具仅在松开到按下的变化时尝试一次，普通火力可按冷却持续开火。
+`move` 为 `-1` 后退、`0` 停止、`1` 前进。`turn` 为 `-1` 左转、`0` 保持、`1` 右转。`fire` 与 `use_item` 是布尔值。裁判检查消息的类型、字段和值域，动作必须严格对应当前观测步。动作保持 3 步。道具仅在松开到按下的变化时尝试一次，若自己的破片母弹仍在场则优先引爆母弹。普通火力可按冷却持续开火。
 
 ## 时间预算与验收
 

@@ -1,7 +1,9 @@
 from pathlib import Path
 from json import dumps
 
-from .rules import COLORS
+from .engine import Game
+from .maps import derive_seed, next_map
+from .rules import COLORS, Rules
 
 PAGE = """<!doctype html>
 <html lang="zh-CN">
@@ -20,22 +22,32 @@ header { display: flex; justify-content: space-between; align-items: baseline;
 h1, p { margin: 0 }
 h1 { font-size: 17px }
 p { color: #52525b }
+button { font: inherit; padding: 4px 9px; background: #fff; color: #30303c;
+         border: 1px solid #b7b6ae; border-radius: 4px }
+button:not(:disabled) { cursor: pointer }
+button:disabled { opacity: .45 }
 canvas { display: block; width: 100%; height: min(88vh, 920px) }
 </style>
 </head>
 <body>
 <main>
-<header><h1>TankArena 地图预览</h1><p id="details"></p></header>
+<header><h1>TankArena 地图预览</h1><p id="details"></p><button id="next">下一张地图</button></header>
 <canvas aria-label="浅灰迷宫和坦克出生位"></canvas>
 </main>
 <script id="map" type="application/json">__MAP__</script>
 <script>
 "use strict";
-const map = JSON.parse(document.getElementById("map").textContent);
+const maps = JSON.parse(document.getElementById("map").textContent);
+let index = 0;
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
-document.getElementById("details").textContent =
-  map.spawns.length + " 辆坦克 · " + map.columns + " × " + map.rows + " 格 · 种子 " + map.seed;
+const next = document.getElementById("next");
+next.onclick = () => {
+  if (index + 1 < maps.length) {
+    index += 1;
+    draw();
+  }
+};
 
 function fillCircle(x, y, radius, color) {
   ctx.fillStyle = color;
@@ -45,6 +57,12 @@ function fillCircle(x, y, radius, color) {
 }
 
 function draw() {
+  const map = maps[index];
+  document.getElementById("details").textContent =
+    map.spawns.length + " 辆 · " + map.columns + "×" + map.rows +
+    " · 第 " + (index + 1) + "/" + maps.length + " 张 · 种子 " + map.seed +
+    (map.crate ? " · 方框为首箱选点示意" : "");
+  next.disabled = index + 1 >= maps.length;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   const ratio = window.devicePixelRatio || 1;
@@ -65,6 +83,13 @@ function draw() {
     ctx.lineTo(x2, y2);
   }
   ctx.stroke();
+  if (map.crate) {
+    ctx.strokeStyle = "#916633";
+    ctx.fillStyle = "#f8e7c9";
+    ctx.lineWidth = 2;
+    ctx.fillRect(map.crate.x - 9, map.crate.y - 9, 18, 18);
+    ctx.strokeRect(map.crate.x - 9, map.crate.y - 9, 18, 18);
+  }
   for (const [index, [x, y, angle]] of map.spawns.entries()) {
     ctx.save();
     ctx.translate(x, y);
@@ -99,9 +124,23 @@ draw();
 
 
 def export_map(path, arena, seed):
-    payload = {**arena.public(), "columns": arena.columns, "rows": arena.rows,
-               "spawns": arena.spawns, "seed": str(seed), "colors": COLORS}
+    players = len(arena.spawns)
+    seen = {arena.walls}
+    variants = [(seed, arena)]
+    variants.extend(next_map(derive_seed(seed, f"preview:{i}"), players, seen)
+                    for i in range(1, players))
+    payload = [preview_data(map_seed, maze) for map_seed, maze in variants]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(PAGE.replace("__MAP__", dumps(payload, separators=(",", ":"))),
                     encoding="utf-8")
+
+
+def preview_data(map_seed, arena):
+    game = Game(arena, Rules(), range(len(arena.spawns)), derive_seed(map_seed, "preview-items"))
+    game.tick = game.next_box
+    game.spawn_box(game.alive())
+    box = game.boxes[0] if game.boxes else None
+    return {**arena.public(), "columns": arena.columns, "rows": arena.rows,
+            "spawns": arena.spawns, "seed": str(map_seed), "colors": COLORS,
+            "crate": {"x": box.x, "y": box.y} if box else None}

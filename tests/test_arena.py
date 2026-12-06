@@ -3,9 +3,9 @@ from fractions import Fraction
 from math import pi
 from unittest.mock import Mock
 
-from tankarena.engine import Box, Game, Projectile
+from tankarena.engine import Box, Game, Mine, Projectile
 from tankarena.geometry import Walls
-from tankarena.maps import MAP_SIZES, ArenaMap, distances, make_map, spawn_order
+from tankarena.maps import MAP_SIZES, ArenaMap, distances, make_map, spawn_order, spawn_sector
 from tankarena.match import play_round, schedule
 from tankarena.protocol import Action, IDLE
 from tankarena.rules import CELL_SIZE, WALL_WIDTH, Rules
@@ -24,9 +24,8 @@ class ArenaTests(unittest.TestCase):
                     self.assertEqual(arena, make_map(seed, seats))
                     self.assertEqual((arena.columns, arena.rows), (columns, rows))
                     self.assertEqual(len(set(arena.spawns)), seats)
-                    if seats == 4:
-                        self.assertEqual(len({(x >= arena.width / 2, y >= arena.height / 2)
-                                              for x, y, _ in arena.spawns}), 4)
+                    self.assertEqual([spawn_sector(x, y, arena.width, arena.height, seats)
+                                      for x, y, _ in arena.spawns], list(range(seats)))
                     walls = Walls(arena.walls, WALL_WIDTH)
                     centers = [((slot % columns + .5) * CELL_SIZE, (slot // columns + .5) * CELL_SIZE)
                                for slot in range(columns * rows)]
@@ -56,6 +55,18 @@ class ArenaTests(unittest.TestCase):
         for seats in (1, 5):
             with self.assertRaisesRegex(ValueError, "2 to 4"):
                 make_map(61, seats)
+
+    def test_each_round_gets_a_distinct_map_and_rotates_spawn_sectors(self):
+        for seats in MAP_SIZES:
+            plans = list(schedule(4399, seats, 2))
+            self.assertEqual(plans, list(schedule(4399, seats, 2)))
+            self.assertEqual(len({plan.arena.walls for plan in plans}), 2 * seats)
+            self.assertEqual(len({plan.map_seed for plan in plans}), 2 * seats)
+            for plan in plans:
+                self.assertEqual(plan.arena, make_map(plan.map_seed, seats))
+            for offset in (0, seats):
+                assignments = (plan.seats for plan in plans[offset:offset + seats])
+                self.assertTrue(all(len(set(sectors)) == seats for sectors in zip(*assignments)))
 
     def test_corner_reflects_both_components_and_consumes_one_bounce(self):
         g = Game(self.empty_arena(), Rules(), (0, 1), 10)
@@ -119,21 +130,85 @@ class ArenaTests(unittest.TestCase):
         g = Game(self.empty_arena(), Rules(), (0, 1), 10)
         g.boxes = [Box(3, "laser", 45, 40, 100)]
         events = g.step({0: Action(fire=True, use_item=True)})
-        self.assertEqual(g.tanks[0].ready_at, g.rules.tank.cooldown_ticks)
+        self.assertEqual(g.tanks[0].laser_at, g.rules.powerups.laser_charge_ticks)
         self.assertIsNone(g.tanks[0].item)
-        self.assertEqual(g.tanks[1].state, "eliminated")
+        self.assertEqual(g.tanks[1].state, "alive")
         self.assertIn("pickup", {event["kind"] for event in events})
+        self.assertIn("laser_charging", {event["kind"] for event in events})
+        self.assertEqual(g.snapshot(1)["tanks"][0]["laser_charge_ticks"], 59)
+        for _ in range(60):
+            events = g.step({0: Action(fire=True)})
+            self.assertNotIn("shot", {event["kind"] for event in events})
+        self.assertEqual(g.tanks[1].state, "eliminated")
         self.assertIn("laser", {event["kind"] for event in events})
-        self.assertNotIn("shot", {event["kind"] for event in events})
+        self.assertEqual(g.tanks[0].ready_at, 72)
 
     def test_frag_fuse_bursts_and_hits_outside_the_shell_line(self):
         g = Game(self.empty_arena((45, 40, 0), (103, 59, pi)), Rules(), (0, 1), 10)
         g.projectiles = [Projectile(1, 0, "frag", 90, 40, 200, 0, 1)]
         events = g.step({})
         burst = next(event for event in events if event["kind"] == "frag")
-        self.assertEqual(len(burst["ends"]), 8)
+        self.assertEqual(len(burst["ends"]), 12)
         self.assertEqual(g.tanks[1].state, "eliminated")
         self.assertEqual(g.projectiles, [])
+
+    def test_second_item_press_detonates_a_flying_frag_shell(self):
+        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
+        g.tanks[0].item = "frag"
+        g.step({0: Action(use_item=True)})
+        self.assertEqual(len(g.projectiles), 1)
+        g.step({})
+        events = g.step({0: Action(use_item=True)})
+        self.assertEqual(g.projectiles, [])
+        self.assertIn("detonated", {event.get("cause") for event in events})
+
+    def test_homing_turns_around_a_wall_without_targeting_owner(self):
+        arena = ArenaMap(3, 2, ((0, 0, 240, 0), (0, 160, 240, 160),
+                                 (0, 0, 0, 160), (240, 0, 240, 160),
+                                 (80, 0, 80, 80)),
+                         ((40, 40, 0), (200, 40, pi)))
+        g = Game(arena, Rules(), (0, 1), 10)
+        g.projectiles = [Projectile(3, 0, "homing", 40, 43, 0, 200, 300)]
+        saw_lower_corridor = False
+        for _ in range(180):
+            g.step({})
+            if g.projectiles:
+                shell = g.projectiles[0]
+                saw_lower_corridor |= shell.y > 85
+                self.assertFalse(g.walls.contains(shell.x, shell.y, 2.5))
+            if g.reason is not None:
+                break
+        self.assertTrue(saw_lower_corridor)
+        self.assertEqual(g.tanks[0].state, "alive")
+        self.assertEqual(g.tanks[1].state, "eliminated")
+
+    def test_crate_uses_path_distance_with_bounded_fallback(self):
+        for columns, expected in ((10, {3, 4, 5, 6}), (6, {2, 3}), (4, set())):
+            with self.subTest(columns=columns):
+                width = columns * CELL_SIZE
+                arena = ArenaMap(columns, 1, ((0, 0, width, 0), (0, 80, width, 80),
+                                               (0, 0, 0, 80), (width, 0, width, 80)),
+                                 ((40, 40, 0), (width - 40, 40, pi)))
+                chosen = set()
+                for seed in range(12):
+                    g = Game(arena, Rules(), (0, 1), seed)
+                    g.tick = 119
+                    g.spawn_box(g.alive())
+                    self.assertEqual(g.boxes, [])
+                    g.tick = 120
+                    g.spawn_box(g.alive())
+                    chosen.update(arena.cell_at(box.x, box.y) for box in g.boxes)
+                self.assertEqual(chosen, expected)
+
+    def test_crate_does_not_spawn_in_a_mine_blast(self):
+        arena = ArenaMap(5, 1, ((0, 0, 400, 0), (0, 80, 400, 80),
+                                (0, 0, 0, 80), (400, 0, 400, 80)),
+                         ((40, 40, 0), (360, 40, pi)))
+        g = Game(arena, Rules(), (0, 1), 10)
+        g.tick = 120
+        g.mines = [Mine(9, 0, 200, 40, 60, 900)]
+        g.spawn_box(g.alive())
+        self.assertEqual(g.boxes, [])
 
     def test_invalid_bot_forfeits_and_results_are_compact(self):
         bots = [Mock(), Mock()]

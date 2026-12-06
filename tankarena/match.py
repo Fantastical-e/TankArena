@@ -8,7 +8,7 @@ import os
 
 from . import __version__
 from .engine import Game
-from .maps import MAP_SIZES, ArenaMap, derive_seed, make_map, spawn_order
+from .maps import MAP_SIZES, ArenaMap, derive_seed, next_map, spawn_order
 from .protocol import Action, IDLE
 from .rules import PROTOCOL, RULESET
 from .runner import isolated_bot, require_isolation, stage_strategy, trusted_bot
@@ -34,12 +34,12 @@ class RoundPlan:
 
 
 def schedule(seed, size, groups):
+    used_maps = set()
     for index in range(groups):
         group_seed = derive_seed(seed, f"group:{index}")
-        map_seed = derive_seed(group_seed, "map")
-        arena = make_map(map_seed, size)
         item_seed = derive_seed(group_seed, "items")
         for rotation in range(size):
+            map_seed, arena = next_map(derive_seed(group_seed, f"map:{rotation}"), size, used_maps)
             seats = spawn_order(group_seed, size, rotation)
             # The provided seeds are independent of the arena and loot generators.
             bot_seeds = tuple(derive_seed(group_seed, f"bot:{rotation}:{i}") % (2 ** 53)

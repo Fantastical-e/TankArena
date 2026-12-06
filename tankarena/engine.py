@@ -5,11 +5,9 @@ from math import atan2, cos, hypot, sin, tau
 from random import Random
 
 from .geometry import EPS, NUDGE, Walls, sweep_circle
-from .maps import derive_seed
+from .maps import derive_seed, distances
 from .protocol import IDLE
 from .rules import WALL_WIDTH
-
-ITEMS = ("laser", "frag", "mine")
 
 
 @dataclass
@@ -24,6 +22,7 @@ class Tank:
     ready_at: int = 0
     item: str | None = None
     item_pressed: bool = False
+    laser_at: int | None = None
 
 
 @dataclass
@@ -84,6 +83,7 @@ class Game:
         self.arena = arena
         self.rules = rules
         self.walls = Walls(arena.walls, WALL_WIDTH)
+        self.passages = arena.passages()
         self.tanks = [Tank(i, *arena.spawns[spawn]) for i, spawn in enumerate(spawns)]
         self.projectiles = []
         self.boxes = []
@@ -97,8 +97,7 @@ class Game:
         self.box_clock = Random(derive_seed(item_seed, "schedule"))
         self.box_contents = Random(derive_seed(item_seed, "contents"))
         self.box_locations = Random(derive_seed(item_seed, "sites"))
-        self.next_box = self.box_clock.randint(rules.powerups.spawn_min_ticks,
-                                               rules.powerups.spawn_max_ticks)
+        self.next_box = rules.powerups.first_box_ticks
 
     def emit(self, kind, **data):
         self.events.append({"tick": self.tick, "kind": kind, **data})
@@ -115,8 +114,11 @@ class Game:
             if tank.state != "alive":
                 continue
             data = {key: getattr(tank, key) for key in ("id", "x", "y", "angle", "vx", "vy")}
+            data["laser_charge_ticks"] = max(0, (tank.laser_at or 0) - self.tick)
             if tank.id == self_id:
-                data.update(cooldown_ticks=max(0, tank.ready_at - self.tick),
+                ready_at = (tank.ready_at if tank.laser_at is None
+                            else tank.laser_at + self.rules.tank.cooldown_ticks)
+                data.update(cooldown_ticks=max(0, ready_at - self.tick),
                             active_projectiles=self.active_for(tank.id), item=tank.item)
             tanks.append(data)
         return {
@@ -247,22 +249,33 @@ class Game:
             return
         rules = self.rules.powerups
         self.next_box += self.box_clock.randint(rules.spawn_min_ticks, rules.spawn_max_ticks)
-        kind = self.box_contents.choice(ITEMS)
+        kind = self.box_contents.choices([item for item, _ in rules.weights],
+                                         [weight for _, weight in rules.weights], k=1)[0]
         cells = list(range(self.arena.columns * self.arena.rows))
         self.box_locations.shuffle(cells)
         if len(self.boxes) >= rules.max_boxes:
             return
-        size = self.arena.width / self.arena.columns
-        for cell in cells:
-            x, y = (cell % self.arena.columns + 0.5) * size, (cell // self.arena.columns + 0.5) * size
-            if (any(hypot(t.x - x, t.y - y) < rules.spawn_clearance for t in tanks)
-                    or any(hypot(b.x - x, b.y - y) < 2 * rules.box_radius for b in self.boxes)
-                    or self.walls.contains(x, y, rules.box_radius)):
-                continue
-            box = Box(next(self.ids), kind, x, y, self.tick + rules.box_life_ticks)
-            self.boxes.append(box)
-            self.emit("box_spawned", id=box.id, item=kind, x=x, y=y)
-            return
+        distances_from_tanks = [
+            distances(self.passages, self.arena.cell_at(tank.x, tank.y)) for tank in tanks
+        ]
+        available = [(self.arena.center(cell), min(route[cell] for route in distances_from_tanks))
+                     for cell in cells if len(self.passages[cell]) >= 2]
+        available = [(point, near) for point, near in available if self.crate_clear(*point, tanks)]
+        for limit in (rules.spawn_path_cells, rules.spawn_relaxed_path_cells):
+            selected = next((point for point, near in available if near >= limit), None)
+            if selected is not None:
+                box = Box(next(self.ids), kind, *selected, self.tick + rules.box_life_ticks)
+                self.boxes.append(box)
+                self.emit("box_spawned", id=box.id, item=kind, x=box.x, y=box.y)
+                break
+
+    def crate_clear(self, x, y, tanks):
+        rules = self.rules.powerups
+        return (all(hypot(t.x - x, t.y - y) >= rules.spawn_clearance for t in tanks)
+                and all(hypot(box.x - x, box.y - y) >= 2 * rules.box_radius for box in self.boxes)
+                and all(hypot(mine.x - x, mine.y - y) > rules.mine_blast_radius
+                        or not self.walls.clear(x, y, mine.x, mine.y) for mine in self.mines)
+                and not self.walls.contains(x, y, rules.box_radius))
 
     @staticmethod
     def contact(path, x, y, radius):
@@ -307,9 +320,17 @@ class Game:
     def weapon(self, tank, action, tanks):
         pressed = action.use_item and not tank.item_pressed
         tank.item_pressed = action.use_item
+        if tank.laser_at is not None:
+            if self.tick >= tank.laser_at:
+                tank.laser_at = None
+                self.fire_laser(tank, tanks)
+                tank.ready_at = self.tick + self.rules.tank.cooldown_ticks
+            return
+        if pressed and self.detonate_frag(tank.id, tanks):
+            return
         if self.tick < tank.ready_at:
             return
-        if pressed and tank.item is not None and self.use_item(tank, tanks):
+        if pressed and tank.item is not None and self.use_item(tank):
             self.emit("used", seat=tank.id, item=tank.item)
             tank.item = None
         elif not action.fire or not self.fire(tank, "bullet"):
@@ -329,17 +350,23 @@ class Game:
         start = self.muzzle(tank, rules.radius)
         if start is None:
             return False
-        life = rules.life_ticks if kind == "bullet" else self.rules.powerups.frag_life_ticks
+        life = self.projectile_lifetime(kind)
         projectile = Projectile(next(self.ids), tank.id, kind, *start,
                                 cos(tank.angle) * rules.speed, sin(tank.angle) * rules.speed, life)
         self.projectiles.append(projectile)
         self.emit("shot", id=projectile.id, seat=tank.id, projectile=kind, x=start[0], y=start[1])
         return True
 
-    def use_item(self, tank, tanks):
+    def projectile_lifetime(self, kind):
+        powerups = self.rules.powerups
+        if kind == "homing":
+            return powerups.homing_straight_ticks + powerups.homing_chase_ticks
+        return powerups.frag_life_ticks if kind == "frag" else self.rules.bullet.life_ticks
+
+    def use_item(self, tank):
         rules = self.rules.powerups
-        if tank.item == "frag":
-            return self.fire(tank, "frag")
+        if tank.item in ("frag", "homing"):
+            return self.fire(tank, tank.item)
         if tank.item == "mine":
             if any(m.owner_id == tank.id for m in self.mines):
                 return False
@@ -352,9 +379,18 @@ class Game:
             self.mines.append(mine)
             self.emit("mine_placed", id=mine.id, seat=tank.id, x=x, y=y)
             return True
+        if tank.item != "laser" or self.muzzle(tank, 0) is None:
+            return False
+        tank.laser_at = self.tick + rules.laser_charge_ticks
+        self.emit("laser_charging", seat=tank.id, until=tank.laser_at)
+        return True
+
+    def fire_laser(self, tank, tanks):
+        rules = self.rules.powerups
         start = self.muzzle(tank, 0)
         if start is None:
-            return False
+            self.emit("laser_blocked", seat=tank.id)
+            return
         corners = [start]
 
         def bounce(x, y):
@@ -365,7 +401,15 @@ class Game:
         corners.append((result.x, result.y))
         self.mark_hits(result.hits, tank.id, "laser", result.bounces)
         self.emit("laser", seat=tank.id, points=corners)
-        return True
+
+    def detonate_frag(self, owner, tanks):
+        for shot in self.projectiles:
+            if shot.owner_id == owner and shot.kind == "frag":
+                self.projectiles.remove(shot)
+                self.fragment(owner, shot, tanks)
+                self.emit("projectile_end", id=shot.id, x=shot.x, y=shot.y, cause="detonated")
+                return True
+        return False
 
     def mark_hits(self, targets, owner, kind, bounces=0):
         for seat in targets:
@@ -373,7 +417,8 @@ class Game:
                 {"owner_id": owner, "projectile": kind, "bounces": bounces}
             )
 
-    def trace(self, x, y, vx, vy, time, radius, bounces, max_bounces, owner, tanks, on_bounce):
+    def trace(self, x, y, vx, vy, time, radius, bounces, max_bounces, owner, tanks, on_bounce,
+              *, owner_safe=False):
         hits = []
         expired = False
         while time > EPS:
@@ -382,7 +427,7 @@ class Game:
             wall_time = wall[0] if wall is not None else float("inf")
             hit_time = float("inf")
             for tank in tanks:
-                if tank.id == owner and bounces == 0:
+                if tank.id == owner and (owner_safe or bounces == 0):
                     continue
                 hit = sweep_circle(x, y, dx, dy, tank.x, tank.y,
                                    radius + self.rules.tank.radius)
@@ -423,13 +468,19 @@ class Game:
     def advance_projectiles(self, tanks):
         rules = self.rules.bullet
         active = []
+        target_routes = {}
         for shot in self.projectiles:
             def bounce(x, y):
                 self.emit("bounce", id=shot.id, seat=shot.owner_id, x=x, y=y)
 
-            result = self.trace(shot.x, shot.y, shot.vx, shot.vy, 1 / self.rules.ticks_per_second,
-                                rules.radius, shot.bounces, rules.max_bounces, shot.owner_id,
-                                tanks, bounce)
+            duration = 1 / self.rules.ticks_per_second
+            max_bounces = rules.max_bounces
+            if shot.kind == "homing" and shot.life_ticks <= self.rules.powerups.homing_chase_ticks:
+                duration = self.aim_homing(shot, tanks, target_routes, duration)
+                max_bounces = shot.bounces
+            result = self.trace(shot.x, shot.y, shot.vx, shot.vy, duration, rules.radius,
+                                shot.bounces, max_bounces, shot.owner_id, tanks, bounce,
+                                owner_safe=shot.kind == "homing")
             if result.hits or result.expired or shot.life_ticks == 1:
                 self.mark_hits(result.hits, shot.owner_id, shot.kind, result.bounces)
                 if shot.kind == "frag":
@@ -442,6 +493,36 @@ class Game:
                 shot.life_ticks -= 1
                 active.append(shot)
         self.projectiles = active
+
+    def aim_homing(self, shot, tanks, cached_routes, duration):
+        here = self.arena.cell_at(shot.x, shot.y)
+        options = []
+        for tank in tanks:
+            if tank.id == shot.owner_id:
+                continue
+            destination = self.arena.cell_at(tank.x, tank.y)
+            if destination not in cached_routes:
+                cached_routes[destination] = distances(self.passages, destination)
+            route = cached_routes[destination]
+            if route[here] >= 0:
+                options.append((route[here], hypot(tank.x - shot.x, tank.y - shot.y), tank, route))
+        if not options:
+            return duration
+        steps, _, target, route = min(options, key=lambda choice: choice[:2])
+        if steps:
+            next_cell = next(cell for cell in self.passages[here] if route[cell] == steps - 1)
+            waypoint = self.arena.center(next_cell)
+        else:
+            waypoint = (target.x, target.y)
+        if not self.walls.clear(shot.x, shot.y, *waypoint, self.rules.bullet.radius):
+            waypoint = self.arena.center(here)
+        dx, dy = waypoint[0] - shot.x, waypoint[1] - shot.y
+        distance = hypot(dx, dy)
+        if distance <= EPS:
+            return duration
+        speed = self.rules.bullet.speed
+        shot.vx, shot.vy = dx / distance * speed, dy / distance * speed
+        return min(duration, distance / speed)
 
     def fragment(self, owner, impact, tanks):
         rules = self.rules.powerups

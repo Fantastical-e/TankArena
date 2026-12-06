@@ -16,7 +16,7 @@ python -m tankarena map --players 4 --seed 4399 --open
 | 3 | 12×7 | 129 |
 | 4 | 14×8 | 4399 |
 
-`--out out/map.html` 指定保存位置。预览命令的种子直接对应地图，同一种子和人数得到同一张图。裁判使用赛事种子生成各组地图，成绩文件里的 `map_seed` 可直接用于地图预览。
+`--out out/map.html` 指定保存位置。预览的第一张图对应指定种子，点「下一张地图」可查看同人数的其他随机布局。方框标出按开局站位算出的首箱示意点。正式比赛每局生成一张不同的图，成绩文件里每局的 `map_seed` 可直接用于预览该局地形和出生分区。
 
 ## 裁判与策略接入
 
@@ -36,4 +36,4 @@ python -m tankarena match --seed 4399 \
   --out out/result.json
 ```
 
-两到四队完成一整组出生位轮换后，裁判输出成绩、地图种子和出生位结果。需要纯炮弹试赛时使用 `--no-powerups`。比赛包入口为 `bot.py`，可包含 `.py`、`.json`、`.txt`、`.csv` 文件，总解压大小不超过 8 MiB。公开陪练位于 [examples/bot.py](examples/bot.py)，用于接口验收。`--trusted-local` 会在本机直接运行策略，只用于自己信任的代码。
+两到四队完成一整组出生分区轮换后，裁判输出成绩、每局地图种子和出生分区分配。需要纯炮弹试赛时使用 `--no-powerups`。比赛包入口为 `bot.py`，可包含 `.py`、`.json`、`.txt`、`.csv` 文件，总解压大小不超过 8 MiB。公开陪练位于 [examples/bot.py](examples/bot.py)，用于接口验收。`--trusted-local` 会在本机直接运行策略，只用于自己信任的代码。
