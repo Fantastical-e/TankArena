@@ -89,6 +89,26 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(g.reason, "timeout")
         self.assertEqual(g.scores, {0: Fraction(1, 2), 1: Fraction(1, 2)})
 
+    def test_pickup_and_laser_use_the_shared_cooldown(self):
+        g = Game(self.empty_arena(), Rules(), (0, 1), 10)
+        g.boxes = [Box(3, "laser", 45, 40, 100)]
+        events = g.step({0: Action(fire=True, use_item=True)})
+        self.assertEqual(g.tanks[0].ready_at, g.rules.tank.cooldown_ticks)
+        self.assertIsNone(g.tanks[0].item)
+        self.assertEqual(g.tanks[1].state, "eliminated")
+        self.assertIn("pickup", {event["kind"] for event in events})
+        self.assertIn("laser", {event["kind"] for event in events})
+        self.assertNotIn("shot", {event["kind"] for event in events})
+
+    def test_frag_fuse_bursts_and_hits_outside_the_shell_line(self):
+        g = Game(self.empty_arena((45, 40, 0), (103, 59, pi)), Rules(), (0, 1), 10)
+        g.projectiles = [Projectile(1, 0, "frag", 90, 40, 200, 0, 1)]
+        events = g.step({})
+        burst = next(event for event in events if event["kind"] == "frag")
+        self.assertEqual(len(burst["ends"]), 8)
+        self.assertEqual(g.tanks[1].state, "eliminated")
+        self.assertEqual(g.projectiles, [])
+
     def test_invalid_bot_forfeits_and_recording_replays(self):
         bots = [Mock(), Mock()]
 
