@@ -48,8 +48,14 @@ def preview(args):
         open_browser(args.out.resolve().as_uri())
 
 
+def local_play(args):
+    from .local_play import serve
+
+    serve(args.port, seed=args.seed, rounds=args.rounds, show_browser=args.open)
+
+
 def main(argv=None):
-    parser = ArgumentParser(prog="tankarena", description="Preview a TankArena map or run a match.")
+    parser = ArgumentParser(prog="tankarena", description="Play, watch or run a TankArena match.")
     commands = parser.add_subparsers(dest="command", required=True)
     map_command = commands.add_parser("map", help="draw a static map and its spawn locations")
     map_command.add_argument("--players", type=int, choices=PLAYER_COUNTS, default=4)
@@ -57,6 +63,13 @@ def main(argv=None):
     map_command.add_argument("--out", type=Path, default=Path("out/map.html"))
     map_command.add_argument("--open", action="store_true", help="open the map in a browser")
     map_command.set_defaults(run=preview)
+
+    ui = commands.add_parser("ui", help="start the local browser menu for player and AI matches")
+    ui.add_argument("--port", type=int, default=8766)
+    ui.add_argument("--rounds", type=int, default=4)
+    ui.add_argument("--seed", type=int)
+    ui.add_argument("--open", action="store_true", help="open the menu in a browser")
+    ui.set_defaults(run=local_play)
 
     match = commands.add_parser("match", help="run a match on fresh random mazes")
     match.add_argument("--seed", type=int)

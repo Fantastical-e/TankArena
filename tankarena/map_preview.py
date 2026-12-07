@@ -1,8 +1,11 @@
+from dataclasses import asdict
 from pathlib import Path
 from json import dumps
 
 from .maps import derive_seed, next_map
-from .rules import COLORS
+from .rules import COLORS, TankRules
+
+TANK_SCRIPT = Path(__file__).with_name("tank_render.js")
 
 PAGE = """<!doctype html>
 <html lang="zh-CN">
@@ -36,6 +39,7 @@ canvas { display: block; width: 100%; height: min(88vh, 920px) }
 <script id="map" type="application/json">__MAP__</script>
 <script>
 "use strict";
+__TANK_SCRIPT__
 const maps = JSON.parse(document.getElementById("map").textContent);
 let index = 0;
 const canvas = document.querySelector("canvas");
@@ -47,13 +51,6 @@ next.onclick = () => {
     draw();
   }
 };
-
-function fillCircle(x, y, radius, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-}
 
 function draw() {
   const map = maps[index];
@@ -82,27 +79,11 @@ function draw() {
   }
   ctx.stroke();
   for (const [index, [x, y, angle]] of map.spawns.entries()) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.fillStyle = "#30313e";
-    ctx.fillRect(-13, -9, 26, 4);
-    ctx.fillRect(-13, 5, 26, 4);
-    ctx.fillRect(-12, -6, 24, 12);
-    const color = map.colors[index];
-    ctx.fillStyle = color;
-    ctx.fillRect(-10, -5, 20, 10);
-    ctx.fillRect(3, -2, 14, 4);
-    ctx.strokeStyle = "#30313e";
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(4, -2, 13, 4);
-    fillCircle(-1, 0, 6.1, "#30313e");
-    fillCircle(-1, 0, 4.9, color);
-    ctx.restore();
+    drawTank(ctx, x, y, angle, map.colors[index], map.tank);
     ctx.fillStyle = "#30313e";
     ctx.font = "bold 13px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(String(index + 1), x, y - 18);
+    ctx.fillText(String(index + 1), x, y - map.tank.radius - 8);
   }
 }
 
@@ -123,9 +104,10 @@ def export_map(path, arena, seed):
     payload = [preview_data(map_seed, maze) for map_seed, maze in variants]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(PAGE.replace("__MAP__", dumps(payload, separators=(",", ":"))),
-                    encoding="utf-8")
+    page = PAGE.replace("__MAP__", dumps(payload, separators=(",", ":")))
+    path.write_text(page.replace("__TANK_SCRIPT__", TANK_SCRIPT.read_text(encoding="utf-8")), encoding="utf-8")
 
 
 def preview_data(map_seed, arena):
-    return {**arena.public(), "spawns": arena.spawns, "seed": str(map_seed), "colors": COLORS}
+    return {**arena.public(), "spawns": arena.spawns, "seed": str(map_seed), "colors": COLORS,
+            "tank": asdict(TankRules())}

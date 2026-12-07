@@ -4,10 +4,11 @@ from math import cos, hypot, pi, sin
 from unittest.mock import Mock
 
 from tankarena.engine import Box, Game, Mine, Projectile
+from tankarena.local_play import Keyboard
 from tankarena.maps import PLAYER_COUNTS, ArenaMap, make_map, spawn_sector
 from tankarena.match import play_round, schedule
 from tankarena.protocol import Action, IDLE
-from tankarena.rules import PROTOCOL, WALL_WIDTH, Rules
+from tankarena.rules import PROTOCOL, WALL_WIDTH, Rules, TankRules
 from tankarena_sdk import Walls, reflect_velocity
 
 
@@ -18,9 +19,10 @@ def open_arena(columns=2, rows=1, spawns=((45, 40, 0), (115, 40, pi)), inner=())
     return ArenaMap(columns, rows, walls + inner, spawns)
 
 
-def new_game(arena=None, *, powerups=False, limit=10800):
+def new_game(arena=None, *, powerups=False, limit=10800, tank=TankRules(radius=12, muzzle_offset=17)):
     arena = arena or open_arena()
-    return Game(arena, Rules(powerups_enabled=powerups, round_limit_ticks=limit), range(len(arena.spawns)), 10)
+    return Game(arena, Rules(powerups_enabled=powerups, round_limit_ticks=limit, tank=tank),
+                range(len(arena.spawns)), 10)
 
 
 def give(tank, kind, charges=1):
@@ -28,6 +30,33 @@ def give(tank, kind, charges=1):
 
 
 class ArenaTests(unittest.TestCase):
+    def test_default_tank_muzzle_and_wall_clearance_match_new_size(self):
+        tank = TankRules()
+        game = new_game(open_arena(spawns=((24, 40, pi), (115, 40, pi))), tank=tank)
+        game.step({0: Action(move=1)})
+        game.step({0: Action(move=1)})
+        self.assertAlmostEqual(game.tanks[0].x, WALL_WIDTH / 2 + tank.radius)
+        self.assertIsNone(game.muzzle(game.tanks[0], game.rules.bullet.radius))
+        game.tanks[0].angle = 0
+        self.assertAlmostEqual(game.muzzle(game.tanks[0], game.rules.bullet.radius)[0], 46)
+
+    def test_player_keys_submit_ordinary_actions_and_preserve_quick_fire_taps(self):
+        driver = Keyboard()
+        driver.begin(1)
+        driver.update(1, {"KeyW", "KeyD", "KeyJ"})
+        driver.update(1, {"KeyW", "KeyD"})
+        first, _ = driver.receive(None, 0, 0)
+        second, _ = driver.receive(None, 0, 1)
+        self.assertEqual(Action.parse(first, 0, 10), Action(move=1, turn=1, fire=True))
+        self.assertEqual(Action.parse(second, 1, 9), Action(move=1, turn=1))
+        driver.begin(2)
+        driver.update(1, {"KeyS", "KeyA"})
+        third, _ = driver.receive(None, 0, 0)
+        self.assertEqual(Action.parse(third, 0, 10), IDLE)
+        driver.update(2, {"KeyS", "KeyA"})
+        fourth, _ = driver.receive(None, 0, 1)
+        self.assertEqual(Action.parse(fourth, 1, 9), Action(move=-1, turn=-1))
+
     def test_seeded_maximum_map_for_every_roster(self):
         for seed in (6, 61, 129, 4399):
             arenas = [make_map(seed, seats) for seats in PLAYER_COUNTS]
@@ -49,7 +78,7 @@ class ArenaTests(unittest.TestCase):
                 walls = Walls(arena.walls, WALL_WIDTH)
                 for x, y, _ in arena.spawns:
                     self.assertGreaterEqual(len(graph[int(y // 80) * 14 + int(x // 80)]), 2)
-                    self.assertFalse(walls.contains(x, y, 12))
+                    self.assertFalse(walls.contains(x, y, TankRules().radius))
                 for (x, y, _), (a, b, _) in combinations(arena.spawns, 2):
                     self.assertGreaterEqual(hypot(x - a, y - b), 160)
                     self.assertFalse(walls.clear(x, y, a, b))

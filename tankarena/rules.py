@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 3
-RULESET = "0.9"
+RULESET = "0.10"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
@@ -11,11 +11,13 @@ COLORS = ("#e34849", "#2baa65", "#387de0", "#b678e1")
 
 @dataclass(frozen=True)
 class TankRules:
-    radius: float = 12
-    muzzle_offset: float = 17
+    radius: float = 19
+    muzzle_offset: float = 24
     forward_speed: float = 96
     reverse_speed: float = 72
     turn_speed: float = 3
+    body_length: float = 36
+    body_width: float = 30
 
 
 @dataclass(frozen=True)

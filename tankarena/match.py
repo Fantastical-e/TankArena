@@ -51,7 +51,7 @@ def ready(bot, request, timeout):
     return None
 
 
-def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT):
+def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None):
     game = Game(plan.arena, rules, range(len(bots)), plan.item_seed)
     failures = [0] * len(bots)
     due_at = [0] * len(bots)
@@ -68,6 +68,8 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT):
         error = ready(bot, initial_requests[seat], BOOT_TIMEOUT)
         if error is not None:
             pending[seat] = error
+    if observe is not None:
+        observe(game)
     while game.reason is None:
         forfeits, pending = pending, {}
         requests = {}
@@ -95,6 +97,8 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT):
                 due_at[seat] = game.tick + action.hold_ticks
         penalties.update(forfeits)
         game.step(held, forfeits)
+        if observe is not None:
+            observe(game)
     ending = []
     for seat, bot in enumerate(bots):
         score = game.scores[seat]
