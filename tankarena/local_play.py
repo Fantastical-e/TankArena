@@ -2,7 +2,6 @@
 
 from collections import deque
 from contextlib import ExitStack
-from dataclasses import asdict
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from json import dumps, loads
@@ -16,11 +15,11 @@ from webbrowser import open as open_browser
 
 from . import __version__
 from .engine import Game
-from .local_history import LocalHistory, add_kills
+from .local_history import LocalHistory, add_kills, is_practice
 from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
 from .protocol import Action, IDLE
-from .rules import COLORS, PROTOCOL, RULESET, Rules
+from .rules import COLORS, PROTOCOL, RULESET, BulletRules, Rules
 from .runner import trusted_bot
 
 UI = Path(__file__).with_name("web")
@@ -35,12 +34,16 @@ ASSETS = {"/tank_render.js": TANK_SCRIPT, "/style.css": UI / "style.css",
           "/results.js": UI / "results.js", "/arena.js": UI / "arena.js", "/database.js": UI / "database.js"}
 
 
-def spectator_frame(game, practice_seat=None):
+def current_version(series):
+    return series["engine"] == __version__ and series["ruleset"] == RULESET
+
+
+def spectator_frame(game, player_seat=None):
     frame = game.snapshot(-1)
     frame["ammo"] = [tank.ammo if tank.state == "alive" else None for tank in game.tanks]
-    if practice_seat is not None:
-        tank = game.tanks[practice_seat]
-        frame["practice_item"] = {"kind": tank.item, "charges": tank.item_charges}
+    if player_seat is not None:
+        tank = game.tanks[player_seat]
+        frame["player_item"] = {"kind": tank.item, "charges": tank.item_charges}
     return frame
 
 
@@ -70,7 +73,6 @@ class Keyboard(Stationary):
             self.number = number
             self.keys = frozenset()
             self.triggers = dict.fromkeys(self.trigger_changes, False)
-            self.item = None
             for changes in self.trigger_changes.values():
                 changes.clear()
 
@@ -82,16 +84,6 @@ class Keyboard(Stationary):
                 if (key in self.keys) != (key in keys):
                     changes.append(key in keys)
             self.keys = keys
-
-    def grant(self, number, item):
-        with self.lock:
-            if number == self.number:
-                self.item = item
-
-    def take_grant(self):
-        with self.lock:
-            item, self.item = self.item, None
-            return item
 
     def receive(self, request, timeout, tick=None):
         if tick is None:
@@ -115,19 +107,18 @@ class RoundStopped(Exception):
 
 
 class LocalRound:
-    def __init__(self, series_id, player_seat, plan, *, practice=False):
+    def __init__(self, series_id, player_seat, plan, *, rules, practice):
         self.series_id = series_id
         self.player_seat = player_seat
         self.keyboard = Keyboard() if player_seat is not None else None
         self.token = token_urlsafe(18)
         self.stopped = Event()
         self.plan = plan
+        self.rules = rules
         self.practice = practice
 
     def run(self, send, save):
         plan = self.plan
-        rules = Rules(powerups_enabled=self.practice)
-        practice_seat = self.player_seat if self.practice else None
         deadline = monotonic()
         traces = []
         events = []
@@ -138,17 +129,12 @@ class LocalRound:
             nonlocal deadline, final_frame
             if self.stopped.is_set():
                 raise RoundStopped
-            if practice_seat is not None and game.reason is None:
-                tank = game.tanks[practice_seat]
-                item = self.keyboard.take_grant()
-                if tank.state != "alive":
-                    game.finish("practice_eliminated", [])
-                elif item is not None:
-                    game.equip_item(tank, item)
-                    game.emit("practice_item", seat=practice_seat, item=item)
+            if (self.practice and game.reason is None
+                    and game.tanks[self.player_seat].state != "alive"):
+                game.finish("practice_eliminated", [])
             if game.tick == 0:
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
-                     frame=spectator_frame(game, practice_seat), kills=kills, player_seat=self.player_seat)
+                     frame=spectator_frame(game, self.player_seat), kills=kills, player_seat=self.player_seat)
                 deadline = monotonic()
                 return
             events.extend(game.events)
@@ -156,12 +142,12 @@ class LocalRound:
             traces.extend(event for event in game.events
                           if event["kind"] in ("bounce", "shot", "projectile_end", "laser", "mine_exploded"))
             if game.reason is not None:
-                final_frame = spectator_frame(game, practice_seat)
+                final_frame = spectator_frame(game, self.player_seat)
                 return
             if game.tick % 2 == 0:
-                send("frame", frame=spectator_frame(game, practice_seat), events=traces, kills=kills)
+                send("frame", frame=spectator_frame(game, self.player_seat), events=traces, kills=kills)
                 traces.clear()
-            step_time = 1 / rules.ticks_per_second
+            step_time = 1 / self.rules.ticks_per_second
             deadline += step_time
             current = monotonic()
             if deadline < current - 2 * step_time:
@@ -181,7 +167,7 @@ class LocalRound:
                     bot = trusted_bot(EXAMPLES)
                     stack.callback(bot.close)
                 bots.append(bot)
-            record = play_round(plan, rules, bots, observe=observe)
+            record = play_round(plan, self.rules, bots, observe=observe)
         summary = save(self, record, events, kills)
         send("round_end", frame=final_frame, summary=summary, events=traces)
 
@@ -212,7 +198,7 @@ class LocalServer(ThreadingHTTPServer):
             for seat, entrant in enumerate(roster):
                 if seat != player_seat:
                     entrant["controller"] = "stationary"
-        rules = Rules(powerups_enabled=mode == "human")
+        rules = Rules(powerups_enabled=True)
         self.history.create(series_id, mode, seed, __version__, RULESET, rules.public(), roster)
         return series_id
 
@@ -221,7 +207,7 @@ class LocalServer(ThreadingHTTPServer):
             series = self.history.lookup(series_id)
             if series is None or series["settled_at"] is not None:
                 raise ValueError("这场比赛已经结算或不存在。")
-            if series["engine"] != __version__ or series["ruleset"] != RULESET:
+            if not current_version(series):
                 raise ValueError("此记录使用其他版本的裁判，请先结算再开始新赛。")
             if self.active is not None and not self.active.stopped.is_set():
                 raise ValueError("已有一局正在进行。")
@@ -229,8 +215,9 @@ class LocalServer(ThreadingHTTPServer):
             plan = plan_round(int(series["seed"]), len(NAMES), len(played) + 1, played)
             player_seat = next((seat for seat, entry in enumerate(series["roster"])
                                 if entry["kind"] == "human"), None)
-            practice = player_seat is not None and series["rules"]["powerups_enabled"]
-            self.active = LocalRound(series_id, player_seat, plan, practice=practice)
+            rules = Rules(powerups_enabled=series["rules"]["powerups_enabled"])
+            practice = is_practice(series["roster"])
+            self.active = LocalRound(series_id, player_seat, plan, rules=rules, practice=practice)
             return self.active
 
     def release_round(self, live):
@@ -287,10 +274,11 @@ class LocalHandler(BaseHTTPRequestHandler):
 
     def show_page(self, route, series_id):
         page = (UI / PAGES[route]).read_text(encoding="utf-8")
-        data = {}
-        if route == "/database":
+        if route == "/":
+            data = {"names": NAMES, "colors": COLORS}
+        elif route == "/database":
             data = {"series": self.server.history.list_series()}
-        elif route != "/":
+        else:
             series = self.server.history.lookup(series_id)
             if series is None:
                 self.send_error(404)
@@ -301,13 +289,15 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             data = {"summary": self.server.history.summary(series_id), "ruleset": series["ruleset"]}
-        if route in ("/", "/battle"):
-            rules = Rules()
-            seed = 4399 if route == "/" else int(series["seed"])
-            plan = plan_round(seed, len(NAMES), 1, set())
-            game = Game(plan.arena, rules, range(len(NAMES)), plan.item_seed)
-            data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=asdict(rules.tank),
-                        ammo_capacity=rules.bullet.magazine_size, colors=COLORS, names=NAMES, items=ITEMS)
+            if route == "/battle":
+                settings = series["rules"]
+                ammo_capacity = settings["bullet"]["magazine_size"]
+                plan = plan_round(int(series["seed"]), len(NAMES), 1, set())
+                preview_rules = Rules(bullet=BulletRules(magazine_size=ammo_capacity))
+                game = Game(plan.arena, preview_rules, range(len(NAMES)), plan.item_seed)
+                data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=settings["tank"],
+                            ammo_capacity=ammo_capacity, colors=COLORS, items=ITEMS,
+                            can_start=current_version(series))
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 
@@ -384,21 +374,12 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
                 return
             number = message.get("round")
-            item = message.get("item")
             keys = message.get("keys")
-            if live.keyboard is None or type(number) is not int:
+            if (live.keyboard is None or type(number) is not int or message.keys() != {"token", "round", "keys"}
+                    or not isinstance(keys, list) or any(not isinstance(key, str) or key not in KEYS for key in keys)):
                 self.send_error(400)
                 return
-            if item is not None:
-                if not live.practice or not isinstance(item, str) or item not in ITEMS:
-                    self.send_error(400)
-                    return
-                live.keyboard.grant(number, item)
-            else:
-                if not isinstance(keys, list) or any(not isinstance(key, str) or key not in KEYS for key in keys):
-                    self.send_error(400)
-                    return
-                live.keyboard.update(number, frozenset(keys))
+            live.keyboard.update(number, frozenset(keys))
         self.send_response(204)
         self.end_headers()
 

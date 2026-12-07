@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 3
-RULESET = "0.10"
+RULESET = "0.11"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
@@ -26,7 +26,7 @@ class BulletRules:
     speed: float = 200
     life_ticks: int = 600
     max_bounces: int = 12
-    magazine_size: int = 5
+    magazine_size: int = 8
     regen_ticks: int = TICKS
     reload_ticks: int = 3 * TICKS
 

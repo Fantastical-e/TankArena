@@ -42,6 +42,10 @@ def pack(value):
     return dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def is_practice(roster):
+    return any(entry.get("controller") == "stationary" for entry in roster)
+
+
 def add_kills(counts, events):
     for event in events:
         if event["kind"] == "eliminated":
@@ -118,16 +122,19 @@ class LocalHistory:
     def list_series(self):
         with self.connection() as db:
             rows = db.execute(
-                """SELECT s.id, s.mode, s.started_at, s.settled_at, s.rules_json, s.roster_json,
+                """SELECT s.id, s.mode, s.started_at, s.settled_at, s.roster_json,
                           COUNT(r.number) AS completed_rounds
                    FROM series s LEFT JOIN rounds r ON r.series_id = s.id
                    GROUP BY s.id ORDER BY s.started_at DESC, s.rowid DESC"""
             )
-            return [{"id": row["id"], "mode": row["mode"], "started_at": row["started_at"],
-                     "settled_at": row["settled_at"], "completed_rounds": row["completed_rounds"],
-                     "practice": row["mode"] == "human" and loads(row["rules_json"])["powerups_enabled"],
-                     "player": next((entrant["name"] for entrant in loads(row["roster_json"])
-                                     if entrant["kind"] == "human"), None)} for row in rows]
+            history = []
+            for row in rows:
+                record = dict(row)
+                roster = loads(record.pop("roster_json"))
+                record["practice"] = is_practice(roster)
+                record["player"] = next((entry["name"] for entry in roster if entry["kind"] == "human"), None)
+                history.append(record)
+            return history
 
     def export(self):
         with TemporaryDirectory() as temporary:
@@ -161,6 +168,6 @@ class LocalHistory:
             entry["rank"] = place
         return {"id": series_id, "mode": series["mode"], "seed": series["seed"],
                 "started_at": series["started_at"], "settled_at": series["settled_at"],
-                "practice": series["mode"] == "human" and series["rules"]["powerups_enabled"],
+                "practice": is_practice(series["roster"]),
                 "ticks_per_second": series["rules"]["ticks_per_second"],
                 "rounds": list(rounds.values()), "ranking": ranking}

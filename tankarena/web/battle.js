@@ -5,32 +5,22 @@ const canvas = document.querySelector("canvas");
 const next = document.querySelector("#next");
 const settle = document.querySelector("#settle");
 const status = document.querySelector("#status");
+const clockDisplay = document.querySelector("#clock");
 const completed = document.querySelector("#completed");
-const controls = document.querySelector("#controls");
-const practiceControls = document.querySelector("#practice");
-const itemSelect = document.querySelector("#practice-item");
-const equip = document.querySelector("#equip");
-const heldItem = document.querySelector("#held-item");
 const fullscreen = document.querySelector("#fullscreen");
 const keys = new Set();
-const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ"]);
+const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ", "KeyK",
+                            "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const labels = {alive:"存活", eliminated:"已淘汰", forfeit:"判负"};
 let summary = initial.summary;
 const roster = [...summary.ranking].sort((a,b) => a.seat-b.seat);
 const player = roster.find(row => row.kind === "human");
 const practice = summary.practice;
-const mode = practice ? "道具练习" : player ? "人机对战" : "全 AI 对战";
 const id = summary.id;
 const names = roster.map(row => row.name);
 const arena = createArena(canvas, {...initial,names});
 let run = null, settling = false, lastScoreboard = "";
 let inputQueue = Promise.resolve();
-controls.hidden = !player;
-practiceControls.hidden = !practice;
-if (practice) {
-  for (const code of ["KeyK", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) driverKeys.add(code);
-  for (const [kind, name] of Object.entries(initial.items)) itemSelect.add(new Option(name, kind));
-}
 
 fullscreen.hidden = !document.fullscreenEnabled;
 fullscreen.onclick = async () => {
@@ -92,7 +82,12 @@ function displayName({seat,kind,name}, color) {
   body.className = "team-body";
   body.append(icon, stats, ammo);
   card.append(header, body);
-  return {card,state,score,kills,ammoLabel,cells};
+  const heldItem = kind === "human" ? text("p", "", "held-item") : null;
+  if (heldItem) {
+    heldItem.hidden = true;
+    card.append(heldItem);
+  }
+  return {card,state,score,kills,ammoLabel,cells,heldItem};
 }
 const cards = roster.map(row => displayName(row, initial.colors[row.seat]));
 document.querySelector("#teams-left").replaceChildren(...cards.slice(0, 2).map(entry => entry.card));
@@ -119,44 +114,45 @@ function scoreboard(frame, liveKills = [], finished = false) {
       for (const [index, cell] of cells.entries()) cell.classList.toggle("loaded", index < remaining);
     }
   }
-  const progress = mode + " · 已完成 " + summary.rounds.length + " 局";
+  const progress = "已完成 " + summary.rounds.length + " 局";
   if (completed.textContent !== progress) completed.textContent = progress;
 }
-function showPracticeItem(frame) {
-  if (!practice) return;
-  equip.disabled = !run?.token || !frame?.tanks.some(tank => tank.id === player.seat);
-  const item = frame?.practice_item;
-  const label = item?.kind ? initial.items[item.kind] + " ×" + item.charges : "当前无道具";
+function showPlayerItem(frame) {
+  if (!player) return;
+  const {heldItem} = cards[player.seat];
+  const item = frame?.player_item;
+  const label = item?.kind ? initial.items[item.kind] + " ×" + item.charges : "";
   if (label !== heldItem.textContent) heldItem.textContent = label;
+  heldItem.hidden = !label;
+}
+function showClock(ticks) {
+  const message = "第 " + run.number + " 局 · " + clock(ticks);
+  if (clockDisplay.textContent !== message) clockDisplay.textContent = message;
+  clockDisplay.hidden = false;
 }
 function showReady() {
-  next.disabled = false;
+  next.disabled = next.hidden = !initial.can_start;
   next.textContent = summary.rounds.length ? "下一局" : "开始首局";
 }
-function sendInput(action) {
+function sendInput() {
   if (!run?.token || !player) return;
-  const body = JSON.stringify({token:run.token, round:run.number, ...action});
+  const body = JSON.stringify({token:run.token, round:run.number, keys:[...keys]});
   inputQueue = inputQueue.then(() => fetch("/api/input", {
     method:"POST", headers:{"Content-Type":"application/json"}, body,
   })).catch(() => {});
 }
-equip.onclick = () => {
-  sendInput({item:itemSelect.value});
-  canvas.focus({preventScroll:true});
-};
 function releaseKeys() {
   if (!keys.size) return;
   keys.clear();
-  sendInput({keys:[...keys]});
+  sendInput();
 }
 function handleKey(event, pressed) {
   if (settling || !run?.token || !player || !driverKeys.has(event.code)) return;
-  if (event.target === itemSelect) return;
   event.preventDefault();
   if (pressed === keys.has(event.code)) return;
   if (pressed) keys.add(event.code);
   else keys.delete(event.code);
-  sendInput({keys:[...keys]});
+  sendInput();
 }
 window.addEventListener("keydown", event => handleKey(event, true));
 window.addEventListener("keyup", event => handleKey(event, false));
@@ -167,7 +163,8 @@ function closeRound() {
   run?.stream.close();
   run = null;
   keys.clear();
-  showPracticeItem();
+  showPlayerItem();
+  clockDisplay.hidden = true;
 }
 async function refreshSummary() {
   try {
@@ -200,13 +197,14 @@ next.onclick = () => {
       keys.clear();
       arena.start(packet.arena, packet.frame, names);
       scoreboard(packet.frame);
-      showPracticeItem(packet.frame);
+      showPlayerItem(packet.frame);
+      status.textContent = "";
+      showClock(packet.frame.time_left_ticks);
     } else if (packet.type === "frame") {
       arena.update(packet.frame, packet.events);
       scoreboard(packet.frame, packet.kills);
-      showPracticeItem(packet.frame);
-      const message = "第 " + run.number + " 局 · 剩余 " + clock(packet.frame.time_left_ticks);
-      if (status.textContent !== message) status.textContent = message;
+      showPlayerItem(packet.frame);
+      showClock(packet.frame.time_left_ticks);
     } else if (packet.type === "round_end") {
       summary = packet.summary;
       arena.finish(packet.frame, packet.events);
@@ -254,4 +252,4 @@ settle.onclick = async () => {
 
 scoreboard();
 showReady();
-if (summary.rounds.length) status.textContent = "已恢复这场比赛，可继续下一局或结算。";
+if (!initial.can_start) status.textContent = "旧规则记录";

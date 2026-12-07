@@ -7,39 +7,26 @@
 <link rel="stylesheet" href="/style.css">
 <title>主菜单 · TankArena</title>
 </head>
-<body>
-<header class="site-header"><div class="wrap">
-<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
-<a class="button" href="/database">数据库</a>
-</div></header>
-<main class="wrap">
-<div class="menu-grid">
-<section>
-<h1>迷宫对战</h1>
-<p class="hint">选择参赛方式，每局都有一张新地图。</p>
-<div class="choices">
-<button class="choice" data-mode="ai"><span><strong>全 AI 对战</strong><small>观战四辆 AI 坦克自由混战</small></span><span aria-hidden="true">›</span></button>
-<button class="choice" data-mode="human"><span><strong>玩家加入</strong><small>三个 AI 原地待命，练习驾驶、射击和道具</small></span><span aria-hidden="true">›</span></button>
+<body class="menu-view">
+<main class="title-screen">
+<div class="title-top"><a class="title-link" href="/database">数据库 <span aria-hidden="true">↗</span></a></div>
+<div class="title-content">
+<h1 class="game-title" aria-label="TankArena"><span aria-hidden="true">TANK</span><span aria-hidden="true">ARENA</span></h1>
+<div class="title-actions">
+<button class="title-button title-primary" type="button" data-mode="ai">全 AI 对战 <span aria-hidden="true">→</span></button>
+<button class="title-button" type="button" data-mode="human">玩家练习 <span aria-hidden="true">→</span></button>
 </div>
-<p class="hint">玩家键位 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 驾驶 · <kbd>J</kbd> 开火</p>
-<p class="hint" id="error" role="status" hidden></p>
-</section>
-<div>
-<div class="arena-preview"><canvas width="1128" height="648" aria-label="迷宫和坦克比例预览"></canvas></div>
-<p class="preview-caption muted"><span>竞技场预览</span><span>1120 × 640</span></p>
-</div>
+<p class="menu-error" id="error" role="status" hidden></p>
 </div>
 </main>
 <dialog id="seat-picker" class="seat-picker" aria-labelledby="seat-title">
 <form id="seat-form">
-<h2 id="seat-title">选择要驾驶的坦克</h2>
-<p class="hint">你将驾驶所选坦克，其余三辆保持静止。</p>
+<h2 id="seat-title">选择坦克</h2>
 <div class="seat-options" id="seat-options" role="group" aria-label="参战坦克"></div>
-<p class="hint" id="seat-error" role="status" hidden></p>
+<p class="menu-error" id="seat-error" role="status" hidden></p>
 <div class="actions"><button class="button" id="cancel-seat" type="button">取消</button><button class="button primary" id="confirm-seat" disabled>确认参战</button></div>
 </form>
 </dialog>
 <script type="application/json" id="initial">__INITIAL_STATE__</script>
-<script src="/tank_render.js"></script>
 <script type="module" src="/menu.js"></script>
 </body></html>

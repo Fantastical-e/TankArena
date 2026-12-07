@@ -1,7 +1,4 @@
-import {createArena} from "/arena.js";
-
 const initial = JSON.parse(document.querySelector("#initial").textContent);
-createArena(document.querySelector("canvas"), initial);
 const choices = [...document.querySelectorAll("[data-mode]")];
 const error = document.querySelector("#error");
 const picker = document.querySelector("#seat-picker");
@@ -20,14 +17,13 @@ for (const [seat, name] of initial.names.entries()) {
   radio.name = "player_seat";
   radio.value = seat;
   radio.required = true;
-  const icon = document.createElement("canvas");
-  icon.width = 62;
-  icon.height = 72;
-  icon.setAttribute("aria-hidden", "true");
-  drawTank(icon.getContext("2d"), 31, 38, -Math.PI/2, initial.colors[seat], initial.tank);
-  const title = document.createElement("strong");
-  title.textContent = name;
-  option.append(radio, icon, title);
+  const swatch = document.createElement("span");
+  swatch.className = "seat-color";
+  swatch.style.backgroundColor = initial.colors[seat];
+  swatch.setAttribute("aria-hidden", "true");
+  const label = document.createElement("strong");
+  label.textContent = name;
+  option.append(radio, swatch, label);
   options.append(option);
 }
 

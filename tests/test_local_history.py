@@ -1,9 +1,13 @@
 import unittest
 from contextlib import closing
 from dataclasses import replace
+from http.client import HTTPConnection
+from json import dumps, loads
+from math import hypot
 from pathlib import Path
 from sqlite3 import connect
 from tempfile import TemporaryDirectory
+from threading import Thread
 from unittest.mock import Mock, patch
 
 from tankarena import __version__
@@ -17,14 +21,9 @@ from tankarena.rules import PROTOCOL, RULESET, Rules
 
 
 class LocalHistoryTests(unittest.TestCase):
-    def test_practice_turn_controls_grant_and_inactive_controllers(self):
+    def test_practice_item_and_missile_controls_and_inactive_controllers(self):
         keyboard = Keyboard()
         keyboard.begin(2)
-        keyboard.grant(1, "mine")
-        self.assertIsNone(keyboard.take_grant())
-        keyboard.grant(2, "guided")
-        self.assertEqual(keyboard.take_grant(), "guided")
-        self.assertIsNone(keyboard.take_grant())
         keyboard.update(2, {"KeyK", "ArrowUp", "ArrowLeft"})
         keyboard.update(2, {"ArrowUp", "ArrowLeft"})
         action, _ = keyboard.receive(None, 0, 10)
@@ -62,7 +61,8 @@ class LocalHistoryTests(unittest.TestCase):
                 live.run(send, server.save_round)
             self.assertEqual(launch.call_count, 0)
             self.assertEqual(packets["round"]["player_seat"], 2)
-            self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, 4, None])
+            self.assertEqual(packets["round"]["frame"]["ammo"], [8, 8, 8, 8])
+            self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, 7, None])
             player = server.history.summary(series_id)["ranking"][0]
             self.assertEqual((player["seat"], player["score"], player["kills"]), (2, 1, 3))
             self.assertEqual(server.start_round(series_id).player_seat, 2)
@@ -73,10 +73,13 @@ class LocalHistoryTests(unittest.TestCase):
         ) as server:
             roster = [{"name": "玩家", "kind": "human", "source": "keyboard"}]
             roster.extend({"name": name, "kind": "ai"} for name in NAMES[1:])
-            server.history.create("legacy", "human", 4399, __version__, RULESET, Rules().public(), roster)
+            server.history.create("legacy", "human", 4399, __version__, RULESET,
+                                  Rules(powerups_enabled=True).public(), roster)
             legacy = server.start_round("legacy")
             self.assertEqual(legacy.player_seat, 0)
             self.assertFalse(legacy.practice)
+            self.assertTrue(legacy.rules.powerups_enabled)
+            self.assertFalse(server.history.summary("legacy")["practice"])
 
     def test_local_player_seat_persists_across_rounds_and_keeps_replaced_ai(self):
         with TemporaryDirectory() as temporary, LocalServer(
@@ -110,6 +113,68 @@ class LocalHistoryTests(unittest.TestCase):
             recent = server.history.list_series()[0]
             self.assertEqual((recent["player"], recent["completed_rounds"], recent["practice"]), ("紫车", 1, True))
 
+    def test_browser_modes_use_the_same_seeded_crates_and_persist_referee_events(self):
+        with TemporaryDirectory() as temporary, LocalServer(
+            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
+        ) as server:
+            spawns = {}
+            for mode, player in (("ai", None), ("human", 2)):
+                series_id = server.create_series(mode, player)
+                live = server.start_round(series_id)
+                self.assertTrue(server.history.lookup(series_id)["rules"]["powerups_enabled"])
+                self.assertTrue(live.rules.powerups_enabled)
+                live.rules = replace(live.rules, round_limit_ticks=3602)
+                idle = Stationary()
+                with (
+                    patch("tankarena.local_play.trusted_bot", return_value=Mock(
+                        disconnected=False, send=idle.send, receive=idle.receive
+                    )) as launch,
+                    patch.object(live.stopped, "wait"),
+                ):
+                    live.run(lambda *_args, **_packet: None, server.save_round)
+                self.assertEqual(launch.call_count, 4 if player is None else 0)
+                with server.history.connection() as db:
+                    spawn, = db.execute("SELECT tick, detail_json FROM events WHERE series_id = ? AND kind = ?",
+                                        (series_id, "box_spawned")).fetchall()
+                spawns[mode] = tuple(spawn)
+                game = Game(live.plan.arena, live.rules, range(len(NAMES)), live.plan.item_seed)
+                self.assertIn(spawn["tick"], range(2700, 3601))
+                event = loads(spawn["detail_json"])
+                x, y = event["x"], event["y"]
+                self.assertIn((x, y), game.box_sites)
+                self.assertTrue(all(hypot(tank.x - x, tank.y - y) >= 80 for tank in game.tanks))
+                self.assertEqual(event["item"], game.box_contents.choices(
+                    ("laser", "shield", "mine", "guided"), (10, 7, 6, 7), k=1)[0])
+            self.assertEqual(spawns["ai"], spawns["human"])
+
+    def test_browser_input_rejects_direct_items_and_accepts_keyboard_actions(self):
+        with TemporaryDirectory() as temporary, LocalServer(
+            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
+        ) as server:
+            live = server.start_round(server.create_series("human", 2))
+            live.keyboard.begin(live.plan.number)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+            thread.start()
+            try:
+                with closing(HTTPConnection(*server.server_address, timeout=2)) as client:
+                    packet = {"token": live.token, "round": live.plan.number}
+                    headers = {"Content-Type": "application/json"}
+                    for fields in ({"item": "mine"}, {"item": "mine", "keys": []}):
+                        client.request("POST", "/api/input", dumps({**packet, **fields}), headers)
+                        response = client.getresponse()
+                        self.assertEqual(response.status, 400)
+                        response.read()
+                    client.request("POST", "/api/input", dumps({**packet, "keys": ["KeyK"]}), headers)
+                    response = client.getresponse()
+                    self.assertEqual(response.status, 204)
+                    response.read()
+                action, error = live.keyboard.receive(None, 0, 0)
+                self.assertIsNone(error)
+                self.assertTrue(action["use_item"])
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_committed_rounds_rank_and_export_raw_events(self):
         with TemporaryDirectory() as temporary:
             history = LocalHistory(Path(temporary) / "arena.sqlite3")
@@ -139,7 +204,7 @@ class LocalHistoryTests(unittest.TestCase):
         plan = next(schedule(42, 2, 1))
         game = Game(plan.arena, Rules(), range(2), plan.item_seed)
         game.tanks[0].ammo = 3
-        self.assertEqual(spectator_frame(game)["ammo"], [3, 5])
+        self.assertEqual(spectator_frame(game)["ammo"], [3, 8])
         self.assertNotIn("ammo", game.snapshot(1))
         self.assertNotIn("ammo", game.snapshot(1)["tanks"][0])
 
