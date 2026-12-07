@@ -1,7 +1,10 @@
 const {summary,ruleset} = JSON.parse(document.querySelector("#initial").textContent);
 const ranking = document.querySelector("#ranking");
 const rounds = document.querySelector("#rounds");
-const names = Object.fromEntries(summary.ranking.map(entry => [entry.seat,entry.name]));
+function entrantName(entry) {
+  return entry.kind === "human" && entry.name !== "玩家" ? entry.name + " · 玩家" : entry.name;
+}
+const names = Object.fromEntries(summary.ranking.map(entry => [entry.seat,entrantName(entry)]));
 const states = {alive:"存活", eliminated:"淘汰", forfeit:"判负"};
 const reasons = {last_survivor:"决出胜者", timeout:"时间到", mutual_elimination:"全灭", all_forfeit:"全部判负"};
 
@@ -21,7 +24,7 @@ function duration(ticks) {
 }
 const mode = summary.mode === "human" ? "人机对战" : "全 AI 对战";
 document.querySelector("#summary").textContent = mode + " · 已完成 " + summary.rounds.length + " 局 · 规则 v"+ruleset;
-ranking.append(...summary.ranking.map(row => tableRow([row.rank,row.name,row.score,row.kills])));
+ranking.append(...summary.ranking.map(row => tableRow([row.rank,names[row.seat],row.score,row.kills])));
 if (!summary.rounds.length) {
   const empty = node("p","这场比赛没有已完成的回合。");
   empty.className = "hint";

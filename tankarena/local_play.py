@@ -86,9 +86,10 @@ class RoundStopped(Exception):
 
 
 class LocalRound:
-    def __init__(self, series_id, mode, plan):
+    def __init__(self, series_id, player_seat, plan):
         self.series_id = series_id
-        self.keyboard = Keyboard() if mode == "human" else None
+        self.player_seat = player_seat
+        self.keyboard = Keyboard() if player_seat is not None else None
         self.token = token_urlsafe(18)
         self.stopped = Event()
         self.plan = plan
@@ -108,7 +109,7 @@ class LocalRound:
                 raise RoundStopped
             if game.tick == 0:
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
-                     frame=spectator_frame(game), kills=kills)
+                     frame=spectator_frame(game), kills=kills, player_seat=self.player_seat)
                 deadline = monotonic()
                 return
             events.extend(game.events)
@@ -132,10 +133,12 @@ class LocalRound:
             bots = []
             if self.keyboard is not None:
                 self.keyboard.begin(plan.number)
-                bots.append(self.keyboard)
-            while len(bots) < len(NAMES):
-                bot = trusted_bot(EXAMPLES)
-                stack.callback(bot.close)
+            for seat in range(len(NAMES)):
+                if seat == self.player_seat:
+                    bot = self.keyboard
+                else:
+                    bot = trusted_bot(EXAMPLES)
+                    stack.callback(bot.close)
                 bots.append(bot)
             record = play_round(plan, rules, bots, observe=observe)
         summary = save(self, record, events, kills)
@@ -150,14 +153,21 @@ class LocalServer(ThreadingHTTPServer):
         self.match_lock = Lock()
         super().__init__(address, LocalHandler)
 
-    def create_series(self, mode):
+    def create_series(self, mode, player_seat=None):
+        if mode == "human":
+            if type(player_seat) is not int or not 0 <= player_seat < len(NAMES):
+                raise ValueError("请选择要接管的坦克。")
+        elif mode != "ai" or player_seat is not None:
+            raise ValueError("参赛方式或玩家座位无效。")
         seed = randbits(53) if self.seed is None else self.seed
         series_id = token_urlsafe(18)
         digest = sha256((EXAMPLES / "bot.py").read_bytes()).hexdigest()
         roster = [{"name": name, "kind": "ai", "source": "examples/bot.py", "sha256": digest}
                   for name in NAMES]
         if mode == "human":
-            roster[0] = {"name": "玩家", "kind": "human", "source": "keyboard"}
+            replaced = roster[player_seat]
+            roster[player_seat] = {"name": replaced["name"], "kind": "human",
+                                   "source": "keyboard", "replaces": replaced}
         self.history.create(series_id, mode, seed, __version__, RULESET, Rules().public(), roster)
         return series_id
 
@@ -172,7 +182,9 @@ class LocalServer(ThreadingHTTPServer):
                 raise ValueError("已有一局正在进行。")
             played = self.history.arenas(series_id)
             plan = plan_round(int(series["seed"]), len(NAMES), len(played) + 1, played)
-            self.active = LocalRound(series_id, series["mode"], plan)
+            player_seat = next((seat for seat, entry in enumerate(series["roster"])
+                                if entry["kind"] == "human"), None)
+            self.active = LocalRound(series_id, player_seat, plan)
             return self.active
 
     def release_round(self, live):
@@ -306,11 +318,12 @@ class LocalHandler(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         if self.path == "/api/series":
-            mode = message.get("mode")
-            if mode not in ("ai", "human"):
-                self.send_error(400)
-            else:
-                self.send_json({"id": self.server.create_series(mode)}, 201)
+            try:
+                series_id = self.server.create_series(message.get("mode"), message.get("player_seat"))
+            except ValueError as error:
+                self.send_json({"error": str(error)}, 400)
+                return
+            self.send_json({"id": series_id}, 201)
             return
         if self.path == "/api/settle":
             series_id = message.get("id")

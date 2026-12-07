@@ -2,21 +2,21 @@ import {createArena} from "/arena.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
 const canvas = document.querySelector("canvas");
-const arena = createArena(canvas, initial);
 const next = document.querySelector("#next");
 const settle = document.querySelector("#settle");
 const status = document.querySelector("#status");
-const teams = document.querySelector("#teams");
 const completed = document.querySelector("#completed");
 const controls = document.querySelector("#controls");
 const keys = new Set();
 const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ"]);
 const labels = {alive:"存活", eliminated:"已淘汰", forfeit:"判负"};
 let summary = initial.summary;
-const human = summary.mode === "human";
+const roster = [...summary.ranking].sort((a,b) => a.seat-b.seat);
+const human = roster.some(row => row.kind === "human");
 const mode = human ? "人机对战" : "全 AI 对战";
 const id = summary.id;
-const names = [...summary.ranking].sort((a,b) => a.seat-b.seat).map(row => row.name);
+const names = roster.map(row => row.name);
+const arena = createArena(canvas, {...initial,names});
 let run = null, settling = false, lastScoreboard = "";
 let inputQueue = Promise.resolve();
 controls.hidden = !human;
@@ -31,14 +31,16 @@ function text(tag, value, className) {
   node.textContent = value;
   return node;
 }
-function displayName(seat, color, name) {
+function displayName({seat,kind,name}, color) {
   const card = document.createElement("article");
   card.className = "team";
   card.style.setProperty("--team-color", color);
   card.dataset.seat = seat;
   const header = document.createElement("header");
   const state = text("span", "", "team-state");
-  header.append(text("strong", name), state);
+  header.append(text("strong", name));
+  if (kind === "human" && name !== "玩家") header.append(text("span", "玩家", "player-badge"));
+  header.append(state);
   const icon = document.createElement("canvas");
   icon.className = "tank-icon";
   icon.width = 62;
@@ -67,8 +69,9 @@ function displayName(seat, color, name) {
   card.append(header, body);
   return {card,state,score,kills,ammoLabel,cells};
 }
-const cards = names.map((name,seat) => displayName(seat, initial.colors[seat], name));
-teams.replaceChildren(...cards.map(entry => entry.card));
+const cards = roster.map(row => displayName(row, initial.colors[row.seat]));
+document.querySelector("#teams-left").replaceChildren(...cards.slice(0, 2).map(entry => entry.card));
+document.querySelector("#teams-right").replaceChildren(...cards.slice(2).map(entry => entry.card));
 
 function scoreboard(frame, liveKills = [], finished = false) {
   const final = summary.rounds.at(-1)?.entrants;
@@ -161,8 +164,7 @@ next.onclick = () => {
     } else if (packet.type === "frame") {
       arena.update(packet.frame, packet.events);
       scoreboard(packet.frame, packet.kills);
-      const message = "第 " + run.number + " 局 · 剩余 " + clock(packet.frame.time_left_ticks) +
-                      " · 结算统计已完成的局";
+      const message = "第 " + run.number + " 局 · 剩余 " + clock(packet.frame.time_left_ticks);
       if (status.textContent !== message) status.textContent = message;
     } else if (packet.type === "round_end") {
       summary = packet.summary;
