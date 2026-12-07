@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
-PROTOCOL = 2
-RULESET = "0.7"
+PROTOCOL = 3
+RULESET = "0.8"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
@@ -16,7 +16,6 @@ class TankRules:
     forward_speed: float = 96
     reverse_speed: float = 72
     turn_speed: float = 3
-    cooldown_ticks: int = 12
 
 
 @dataclass(frozen=True)
@@ -25,13 +24,14 @@ class BulletRules:
     speed: float = 200
     life_ticks: int = 600
     max_bounces: int = 12
-    max_active_per_tank: int = 5
     magazine_size: int = 5
+    regen_ticks: int = TICKS
     reload_ticks: int = 3 * TICKS
 
 
 @dataclass(frozen=True)
 class PowerupRules:
+    cooldown_ticks: int = 12
     first_box_min_ticks: int = 45 * TICKS
     first_box_max_ticks: int = 60 * TICKS
     spawn_min_ticks: int = 50 * TICKS
@@ -45,10 +45,7 @@ class PowerupRules:
     shield_life_ticks: int = 8 * TICKS
     mine_charges: int = 3
     max_mines_per_tank: int = 3
-    mine_arm_ticks: int = 60
-    mine_life_ticks: int = 900
-    mine_trigger_radius: float = 20
-    mine_blast_radius: float = 32
+    mine_arm_ticks: int = TICKS
     guided_life_ticks: int = 6 * TICKS
 
 

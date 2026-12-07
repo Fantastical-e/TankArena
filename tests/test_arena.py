@@ -19,7 +19,8 @@ def open_arena(columns=2, rows=1, spawns=((45, 40, 0), (115, 40, pi)), inner=())
 
 
 def new_game(arena=None, *, powerups=False, limit=10800):
-    return Game(arena or open_arena(), Rules(powerups_enabled=powerups, round_limit_ticks=limit), (0, 1), 10)
+    arena = arena or open_arena()
+    return Game(arena, Rules(powerups_enabled=powerups, round_limit_ticks=limit), range(len(arena.spawns)), 10)
 
 
 def give(tank, kind, charges=1):
@@ -119,39 +120,54 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(reflected.hits, [0])
         self.assertEqual(reflected.bounces, 1)
 
-    def test_magazine_refills_after_last_shot_and_cooldown_is_shared(self):
-        game = new_game(open_arena(rows=2, spawns=((45, 40, 0), (115, 120, pi))))
+    def test_magazine_bursts_and_regenerates_while_firing_without_active_limit(self):
+        game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))))
         shooter = game.tanks[0]
         firing = {0: Action(fire=True)}
         shots = []
-        for _ in range(49):
+        for _ in range(181):
             shots.extend(e["tick"] for e in game.step(firing) if e["kind"] == "shot")
-        self.assertEqual(shots, [0, 12, 24, 36, 48])
+        self.assertEqual(shots, [0, 1, 2, 3, 4, 60, 120, 180])
+        self.assertEqual(game.active_for(0), 8)
         self.assertEqual(shooter.ammo, 0)
-        self.assertEqual(shooter.reload_at, 228)
-        self.assertEqual(game.snapshot(0)["tanks"][0]["reload_ticks"], 179)
-        for shot in game.projectiles:
-            shot.life_ticks = 1
-        game.step(firing)
-        self.assertEqual(game.projectiles, [])
-        for _ in range(178):
-            self.assertFalse(any(e["kind"] == "shot" for e in game.step(firing)))
-        self.assertEqual(game.tick, 228)
-        self.assertEqual(shooter.ammo, 5)
-        self.assertEqual(game.snapshot(0)["tanks"][0]["reload_ticks"], 0)
-        self.assertIn("shot", {event["kind"] for event in game.step(firing)})
+        own = game.snapshot(0)["tanks"][0]
+        self.assertEqual((own["regen_ticks"], own["reload_ticks"]), (59, 179))
 
-    def test_failed_fire_preserves_ammo_and_active_limit_still_applies_after_reload(self):
-        game = new_game(open_arena(spawns=((15, 40, pi), (115, 40, pi))))
+    def test_blocked_fire_does_not_consume_ammo_or_delay_full_idle_refill(self):
+        game = new_game(open_arena(14, 2, ((15, 40, 0), (1000, 120, pi))))
         shooter = game.tanks[0]
-        self.assertFalse(game.fire(shooter))
-        self.assertEqual(shooter.ammo, 5)
+        firing = {0: Action(fire=True)}
+        for _ in range(5):
+            game.step(firing)
+        shooter.angle = pi
+        for _ in range(178):
+            self.assertNotIn("shot", {e["kind"] for e in game.step(firing)})
+        self.assertEqual(game.tick, 183)
+        own = game.snapshot(0)["tanks"][0]
+        self.assertEqual((own["ammo"], own["regen_ticks"], own["reload_ticks"]), (3, 1, 1))
+        game.step(firing)
+        self.assertEqual(game.tick, 184)
+        own = game.snapshot(0)["tanks"][0]
+        self.assertEqual((own["ammo"], own["regen_ticks"], own["reload_ticks"]), (5, 0, 0))
         shooter.angle = 0
-        game.projectiles = [Projectile(i, 0, "bullet", 80, 10, 200, 0, 1) for i in range(5)]
-        self.assertFalse(game.fire(shooter))
-        self.assertEqual(shooter.ammo, 5)
-        game.step({})
-        self.assertTrue(game.fire(shooter))
+        self.assertIn("shot", {e["kind"] for e in game.step(firing)})
+        self.assertEqual(game.active_for(0), 6)
+
+    def test_item_cooldown_does_not_block_normal_fire_or_change_ammo_refill(self):
+        game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))), powerups=True)
+        shooter = game.tanks[0]
+        give(shooter, "shield")
+        game.step({0: Action(fire=True)})
+        self.assertEqual(shooter.ammo, 4)
+        deadlines = (shooter.regen_at, shooter.reload_at)
+        events = game.step({0: Action(fire=True, use_item=True)})
+        self.assertIn("used", {e["kind"] for e in events})
+        self.assertNotIn("shot", {e["kind"] for e in events})
+        self.assertEqual((shooter.regen_at, shooter.reload_at), deadlines)
+        self.assertEqual(game.snapshot(0)["tanks"][0]["item_cooldown_ticks"], 11)
+        events = game.step({0: Action(fire=True, use_item=True)})
+        self.assertIn("shot", {e["kind"] for e in events})
+        self.assertEqual(shooter.ammo, 3)
 
     def test_tanks_pass_through_each_other_but_stop_at_walls(self):
         game = new_game(open_arena(spawns=((78, 40, 0), (82, 40, pi))))
@@ -194,7 +210,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.reason, "last_survivor")
         self.assertEqual(game.scores, {0: 1, 1: 0})
 
-    def test_crates_delayed_disabled_by_default_and_skip_mine_zone(self):
+    def test_crates_delayed_disabled_by_default_and_skip_mine_contact(self):
         arena = open_arena(3, 1, ((40, 40, 0), (200, 40, pi)))
         game = new_game(arena)
         game.tick = game.next_box
@@ -211,9 +227,13 @@ class ArenaTests(unittest.TestCase):
         self.assertIn(game.next_box - first, range(3000, 3901))
         self.assertEqual(game.boxes[0].expire_at, first + 900)
         game.tick = game.next_box
-        game.mines = [Mine(10, 0, 120, 40, first, game.tick + 1)]
+        game.mines = [Mine(10, 0, 120, 40, first)]
         game.step({})
         self.assertEqual(game.boxes, [])
+        game.tick = game.next_box
+        game.mines[0].x = 133
+        game.step({})
+        self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
 
     def test_box_pickup_tie_and_instant_laser_priority(self):
         game = new_game(open_arena(spawns=((60, 40, 0), (100, 40, pi))), powerups=True)
@@ -225,7 +245,7 @@ class ArenaTests(unittest.TestCase):
         self.assertIn("laser", {e["kind"] for e in events})
         self.assertNotIn("shot", {e["kind"] for e in events})
         self.assertEqual(game.tanks[0].ammo, 5)
-        self.assertEqual(game.tanks[0].ready_at, 13)
+        self.assertEqual(game.tanks[0].item_ready_at, 13)
         self.assertEqual(game.scores, {0: 1, 1: 0})
 
     def test_laser_travels_past_old_range_and_completes_twelve_reflections(self):
@@ -266,16 +286,67 @@ class ArenaTests(unittest.TestCase):
             for _ in range(11):
                 game.step({0: Action(move=1)})
         self.assertIsNone(game.tanks[0].item)
-        self.assertEqual(len(game.snapshot(1)["mines"]), 3)
+        self.assertEqual(len(game.mines), 3)
+        self.assertEqual(game.snapshot(0)["mines"], game.snapshot(1)["mines"])
         give(game.tanks[0], "mine", 3)
         game.step({0: Action(use_item=True)})
         self.assertEqual(game.tanks[0].item_charges, 3)
         game.tick = 84
         self.assertEqual(len(game.snapshot(1)["mines"]), 0)
-        self.assertEqual(len(game.snapshot(0)["mines"]), 3)
+        self.assertEqual(len(game.snapshot(0)["mines"]), 0)
         game.tanks[0].x = game.mines[0].x
         game.step({})
         self.assertEqual(game.tanks[0].state, "eliminated")
+
+    def test_mine_everyone_sees_only_the_first_second(self):
+        game = new_game(open_arena(4, 1, ((100, 40, 0), (280, 40, pi))), powerups=True)
+        give(game.tanks[0], "mine", 3)
+        game.step({0: Action(use_item=True)})
+        mine = game.mines[0]
+        visible = game.snapshot(1)["mines"]
+        self.assertEqual(visible, [{"id": mine.id, "owner_id": 0, "x": 83, "y": 40, "arm_ticks": 59}])
+        self.assertEqual(game.snapshot(0)["mines"], visible)
+        game.tanks[0].x = mine.x
+        for _ in range(58):
+            game.step({})
+        self.assertEqual(game.snapshot(1)["mines"][0]["arm_ticks"], 1)
+        game.step({})
+        self.assertEqual(game.tanks[0].state, "alive")
+        self.assertEqual(game.snapshot(0)["mines"], [])
+        self.assertEqual(game.snapshot(1)["mines"], [])
+        game.step({})
+        self.assertEqual(game.tanks[0].state, "eliminated")
+
+    def test_mine_survives_owner_leaving_and_hits_only_first_contact(self):
+        arena = open_arena(4, 1, ((40, 40, 0), (200, 40, pi), (280, 40, 0)))
+        game = new_game(arena, powerups=True)
+        game.mines = [Mine(10, 2, 100, 40, 60)]
+        game.step({}, {2: "timeout"})
+        for _ in range(960):
+            game.step({})
+        self.assertEqual(len(game.mines), 1)
+        game.tanks[0].x, game.tanks[1].x = 87.5, 113.0
+        events = game.step({0: Action(move=1), 1: Action(move=1)})
+        self.assertEqual(game.tanks[0].state, "eliminated")
+        self.assertEqual(game.tanks[1].state, "alive")
+        self.assertEqual([e["target"] for e in events if e["kind"] == "mine_exploded"], [0])
+
+    def test_mine_tie_hits_one_seeded_contact_and_can_be_shielded(self):
+        arena = open_arena(4, 1, ((87, 40, 0), (113, 40, pi)))
+        targets = []
+        for _ in range(2):
+            game = new_game(arena, powerups=True)
+            game.mines = [Mine(10, 0, 100, 40, 0)]
+            for tank in game.tanks:
+                give(tank, "shield")
+            events = game.step({0: Action(move=1, use_item=True), 1: Action(move=1, use_item=True)})
+            targeted = [e["target"] for e in events if e["kind"] == "mine_exploded"]
+            self.assertEqual(len(targeted), 1)
+            self.assertEqual([e["seat"] for e in events if e["kind"] == "shield_blocked"], targeted)
+            self.assertTrue(all(t.state == "alive" for t in game.tanks))
+            self.assertEqual(game.mines, [])
+            targets.extend(targeted)
+        self.assertEqual(targets[0], targets[1])
 
     def test_guided_and_tank_control_are_independent_and_guided_expires(self):
         arena = open_arena(4, 2, ((45, 40, 0), (280, 120, pi)), ((80, 0, 80, 80),))

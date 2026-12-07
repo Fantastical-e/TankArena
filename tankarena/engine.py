@@ -20,11 +20,12 @@ class Tank:
     vx: float = 0.0
     vy: float = 0.0
     state: str = "alive"
-    ready_at: int = 0
+    item_ready_at: int = 0
     item: str | None = None
     item_pressed: bool = False
     item_charges: int = 0
     ammo: int = 0
+    regen_at: int | None = None
     reload_at: int | None = None
     shield_until: int = 0
 
@@ -50,7 +51,6 @@ class Mine:
     x: float
     y: float
     arm_at: int
-    expire_at: int
 
 
 @dataclass
@@ -103,6 +103,7 @@ class Game:
         self.box_clock = Random(derive_seed(item_seed, "schedule"))
         self.box_contents = Random(derive_seed(item_seed, "contents"))
         self.box_locations = Random(derive_seed(item_seed, "sites"))
+        self.mine_ties = Random(derive_seed(item_seed, "mine-ties"))
         self.next_box = self.box_clock.randint(rules.powerups.first_box_min_ticks,
                                               rules.powerups.first_box_max_ticks)
 
@@ -123,10 +124,12 @@ class Game:
             data = {key: getattr(tank, key) for key in ("id", "x", "y", "angle", "vx", "vy")}
             data["shield_ticks"] = max(0, tank.shield_until - self.tick)
             if tank.id == self_id:
-                data.update(cooldown_ticks=max(0, tank.ready_at - self.tick),
+                reload_ticks = (tank.reload_at - self.tick) if tank.reload_at is not None else 0
+                regen_ticks = min(tank.regen_at - self.tick, reload_ticks) if tank.regen_at is not None else 0
+                data.update(item_cooldown_ticks=max(0, tank.item_ready_at - self.tick),
                             active_projectiles=self.active_for(tank.id), item=tank.item,
                             item_charges=tank.item_charges, ammo=tank.ammo,
-                            reload_ticks=max(0, (tank.reload_at or 0) - self.tick))
+                            regen_ticks=regen_ticks, reload_ticks=reload_ticks)
             tanks.append(data)
         projectiles = [asdict(shot) for shot in self.projectiles]
         return {
@@ -140,9 +143,8 @@ class Game:
                        "life_ticks": box.expire_at - self.tick} for box in self.boxes
                       if box.expire_at > self.tick],
             "mines": [{"id": mine.id, "owner_id": mine.owner_id, "x": mine.x, "y": mine.y,
-                       "arm_ticks": max(0, mine.arm_at - self.tick),
-                       "life_ticks": mine.expire_at - self.tick} for mine in self.mines
-                      if mine.expire_at > self.tick and (mine.owner_id == self_id or self.tick < mine.arm_at)],
+                       "arm_ticks": mine.arm_at - self.tick} for mine in self.mines
+                      if self.tick < mine.arm_at],
         }
 
     def step(self, actions, forfeits=None):
@@ -181,10 +183,7 @@ class Game:
         self.clear_inactive()
         self.tick += 1
         for tank in self.alive():
-            if tank.reload_at == self.tick:
-                tank.ammo = self.rules.bullet.magazine_size
-                tank.reload_at = None
-                self.emit("reloaded", seat=tank.id)
+            self.refill_ammo(tank)
         remaining = [tank.id for tank in self.alive()]
         if len(remaining) <= 1:
             reason = "last_survivor" if remaining else (
@@ -204,13 +203,26 @@ class Game:
 
     def finish(self, reason, scoring):
         self.reason = reason
+        self.mines.clear()
         for seat in scoring:
             self.scores[seat] = Fraction(1)
         self.emit("finished", reason=reason, scoring=scoring)
 
     def clear_inactive(self):
         self.projectiles = [p for p in self.projectiles if self.tanks[p.owner_id].state == "alive"]
-        self.mines = [m for m in self.mines if self.tanks[m.owner_id].state == "alive"]
+
+    def refill_ammo(self, tank):
+        if tank.regen_at is None:
+            return
+        rules = self.rules.bullet
+        if self.tick >= tank.reload_at:
+            tank.ammo = rules.magazine_size
+        elif self.tick >= tank.regen_at:
+            tank.ammo += 1
+            tank.regen_at += rules.regen_ticks
+        if tank.ammo == rules.magazine_size:
+            tank.regen_at = tank.reload_at = None
+            self.emit("reloaded", seat=tank.id)
 
     def move(self, tanks, actions):
         rules = self.rules.tank
@@ -261,9 +273,8 @@ class Game:
         rules = self.rules.powerups
         return (all(hypot(t.x - x, t.y - y) >= rules.spawn_clearance for t in tanks)
                 and all(hypot(box.x - x, box.y - y) >= 2 * rules.box_radius for box in self.boxes)
-                and all(hypot(mine.x - x, mine.y - y) > rules.mine_blast_radius
-                        or not self.walls.clear(x, y, mine.x, mine.y) for mine in self.mines
-                        if mine.expire_at > self.tick)
+                and all(hypot(mine.x - x, mine.y - y) > self.rules.tank.radius
+                        or not self.walls.clear(x, y, mine.x, mine.y) for mine in self.mines)
                 and not self.walls.contains(x, y, rules.box_radius))
 
     @staticmethod
@@ -306,16 +317,15 @@ class Game:
     def weapon(self, tank, action, tanks):
         pressed = action.use_item and not tank.item_pressed
         tank.item_pressed = action.use_item
-        if self.tick < tank.ready_at:
-            return
-        if self.rules.powerups_enabled and pressed and tank.item is not None and self.use_item(tank, tanks):
+        if (self.rules.powerups_enabled and pressed and tank.item is not None
+                and self.tick >= tank.item_ready_at and self.use_item(tank, tanks)):
             self.emit("used", seat=tank.id, item=tank.item)
             tank.item_charges -= 1
             if tank.item_charges == 0:
                 tank.item = None
-        elif not action.fire or not self.fire(tank):
-            return
-        tank.ready_at = self.tick + self.rules.tank.cooldown_ticks
+            tank.item_ready_at = self.tick + self.rules.powerups.cooldown_ticks
+        elif action.fire:
+            self.fire(tank)
 
     def muzzle(self, tank, radius):
         offset = self.rules.tank.muzzle_offset
@@ -325,15 +335,16 @@ class Game:
 
     def fire(self, tank):
         rules = self.rules.bullet
-        if tank.ammo == 0 or self.active_for(tank.id) >= rules.max_active_per_tank:
+        if tank.ammo == 0:
             return False
         start = self.muzzle(tank, rules.radius)
         if start is None:
             return False
         self.add_projectile(tank, "bullet", start, rules.speed, rules.life_ticks)
         tank.ammo -= 1
-        if tank.ammo == 0:
-            tank.reload_at = self.tick + rules.reload_ticks
+        if tank.regen_at is None:
+            tank.regen_at = self.tick + rules.regen_ticks
+        tank.reload_at = self.tick + rules.reload_ticks
         return True
 
     def add_projectile(self, tank, kind, start, speed, life):
@@ -358,15 +369,14 @@ class Game:
             self.add_projectile(tank, "guided", start, 0, rules.guided_life_ticks)
             return True
         if tank.item == "mine":
-            active = sum(mine.owner_id == tank.id and mine.expire_at > self.tick for mine in self.mines)
+            active = sum(mine.owner_id == tank.id for mine in self.mines)
             if active >= rules.max_mines_per_tank:
                 return False
             offset = self.rules.tank.muzzle_offset
             x, y = tank.x - cos(tank.angle) * offset, tank.y - sin(tank.angle) * offset
             if not self.walls.clear(tank.x, tank.y, x, y):
                 return False
-            mine = Mine(next(self.ids), tank.id, x, y,
-                        self.tick + rules.mine_arm_ticks, self.tick + rules.mine_life_ticks)
+            mine = Mine(next(self.ids), tank.id, x, y, self.tick + rules.mine_arm_ticks)
             self.mines.append(mine)
             self.emit("mine_placed", id=mine.id, seat=tank.id, x=x, y=y)
             return True
@@ -467,21 +477,28 @@ class Game:
 
     def advance_mines(self, tanks, paths):
         active = []
-        rules = self.rules.powerups
         for mine in self.mines:
-            if mine.expire_at <= self.tick:
-                self.emit("mine_expired", id=mine.id)
-            elif self.tick >= mine.arm_at and any(self.triggers_mine(paths[t.id], mine) for t in tanks):
-                targets = [t.id for t in tanks
-                           if hypot(t.x - mine.x, t.y - mine.y) <= rules.mine_blast_radius
-                           and self.walls.clear(mine.x, mine.y, t.x, t.y)]
-                self.mark_hits(targets, mine.owner_id, "mine")
-                self.emit("mine_exploded", id=mine.id, seat=mine.owner_id, x=mine.x, y=mine.y)
-            else:
+            contacts = []
+            if self.tick >= mine.arm_at:
+                for tank in tanks:
+                    time = self.mine_contact(paths[tank.id], mine)
+                    if time is not None:
+                        contacts.append((time, tank.id))
+            if not contacts:
                 active.append(mine)
+                continue
+            first = min(time for time, _ in contacts)
+            tied = sorted(seat for time, seat in contacts if time <= first + EPS)
+            target = self.mine_ties.choice(tied) if len(tied) > 1 else tied[0]
+            self.mark_hits([target], mine.owner_id, "mine")
+            self.emit("mine_exploded", id=mine.id, seat=mine.owner_id, target=target, x=mine.x, y=mine.y)
         self.mines = active
 
-    def triggers_mine(self, path, mine):
-        time = self.contact(path, mine.x, mine.y, self.rules.powerups.mine_trigger_radius)
-        return time is not None and self.walls.clear(path.x + time * path.dx, path.y + time * path.dy,
-                                                     mine.x, mine.y)
+    def mine_contact(self, path, mine):
+        radius = self.rules.tank.radius
+        time = (0.0 if hypot(path.x - mine.x, path.y - mine.y) <= radius
+                else self.contact(path, mine.x, mine.y, radius))
+        if time is None or not self.walls.clear(path.x + time * path.dx, path.y + time * path.dy,
+                                                mine.x, mine.y):
+            return None
+        return time * path.span

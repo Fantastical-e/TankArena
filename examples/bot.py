@@ -1,4 +1,4 @@
-"""Public randomized interface fixture."""
+"""Public protocol-v3 fixture with continuous normal fire."""
 
 from tankarena_sdk import serve
 
