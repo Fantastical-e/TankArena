@@ -17,8 +17,9 @@ import os
 from tankarena_sdk import Walls, reflect_velocity, serve
 
 def build_strategy(init, rng):
-    assert init["protocol"] == 3
+    assert init["protocol"] == 4
     assert init["rules"]["bullet"]["regen_ticks"] == 60
+    assert init["rules"]["powerups"]["box_interval_ticks"] == 1800
     root = Path(__file__).parent
     assert {p.name for p in root.iterdir()} == {"bot.py", "own.txt"}
     assert (root / "own.txt").read_text() == EXPECTED
@@ -39,9 +40,9 @@ def build_strategy(init, rng):
 
     def decide(observation):
         own = next(tank for tank in observation["tanks"] if tank["id"] == init["self_id"])
-        assert (own["ammo"], own["regen_ticks"], own["reload_ticks"], own["item_cooldown_ticks"]) == (5, 0, 0, 0)
+        assert (own["ammo"], own["regen_ticks"], own["reload_ticks"], own["item_cooldown_ticks"]) == (8, 0, 0, 0)
         assert own["fire_latched"] is False
-        return {"move": 0, "turn": 0, "fire": False, "use_item": False,
+        return {"move": 0, "turn": 0, "fire": False,
                 "hold_ticks": min(5, observation["time_left_ticks"])}
     return decide
 

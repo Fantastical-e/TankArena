@@ -211,22 +211,44 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(shots, [60])
         self.assertEqual(game.tanks[0].ammo, 1)
 
-    def test_item_cooldown_does_not_block_normal_fire_or_change_ammo_refill(self):
+    def test_item_and_normal_fire_share_trigger_and_preserve_ammo_timers(self):
         game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))), powerups=True)
         shooter = game.tanks[0]
-        give(shooter, "shield")
         game.step({0: Action(fire=True)})
         self.assertEqual(shooter.ammo, 7)
         deadlines = (shooter.regen_at, shooter.reload_at)
         game.step({})
-        events = game.step({0: Action(fire=True, use_item=True)})
+        give(shooter, "shield")
+        events = game.step({0: Action(fire=True)})
         self.assertIn("used", {e["kind"] for e in events})
         self.assertNotIn("shot", {e["kind"] for e in events})
+        self.assertIsNone(shooter.item)
+        self.assertEqual(shooter.ammo, 7)
         self.assertEqual((shooter.regen_at, shooter.reload_at), deadlines)
         self.assertEqual(game.snapshot(0)["tanks"][0]["item_cooldown_ticks"], 11)
-        events = game.step({0: Action(fire=True, use_item=True)})
+        self.assertNotIn("shot", {e["kind"] for e in game.step({0: Action(fire=True)})})
+        game.step({})
+        events = game.step({0: Action(fire=True)})
         self.assertIn("shot", {e["kind"] for e in events})
         self.assertEqual(shooter.ammo, 6)
+
+    def test_blocked_item_keeps_its_charge_and_requires_a_fresh_press(self):
+        arena = open_arena(4, 2, ((15, 40, pi), (280, 120, pi)))
+        game = new_game(arena, powerups=True)
+        shooter = game.tanks[0]
+        give(shooter, "guided")
+        shooter.ammo = 0
+        firing = {0: Action(fire=True)}
+        self.assertEqual(game.step(firing), [])
+        self.assertEqual(shooter.item_charges, 1)
+        shooter.angle = 0
+        self.assertEqual(game.step(firing), [])
+        self.assertEqual(shooter.item_charges, 1)
+        game.step({})
+        events = game.step(firing)
+        self.assertIn("used", {e["kind"] for e in events})
+        self.assertEqual([shot.kind for shot in game.projectiles], ["guided"])
+        self.assertEqual(shooter.ammo, 0)
 
     def test_tanks_pass_through_each_other_but_stop_at_walls(self):
         game = new_game(open_arena(spawns=((78, 40, 0), (82, 40, pi))))
@@ -277,18 +299,21 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.boxes, [])
         game = new_game(arena, powerups=True)
         first = game.next_box
-        self.assertIn(first, range(2700, 3601))
+        self.assertEqual(first, 1800)
         game.tick = first - 1
         game.step({})
         self.assertEqual(game.boxes, [])
         game.step({})
         self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
-        self.assertIn(game.next_box - first, range(3000, 3901))
+        self.assertEqual(game.next_box, 3600)
         self.assertEqual(game.boxes[0].expire_at, first + 900)
+        game.tick = first + 900
+        self.assertIn("box_expired", {event["kind"] for event in game.step({})})
         game.tick = game.next_box
         game.mines = [Mine(10, 0, 120, 40, first)]
         game.step({})
         self.assertEqual(game.boxes, [])
+        self.assertEqual(game.next_box, 5400)
         game.tick = game.next_box
         game.mines[0].x = 133
         game.step({})
@@ -300,7 +325,7 @@ class ArenaTests(unittest.TestCase):
         game.step({0: Action(move=1), 1: Action(move=1)})
         self.assertEqual(len(game.boxes), 1)
         game.boxes[0].x = game.tanks[0].x
-        events = game.step({0: Action(fire=True, use_item=True)})
+        events = game.step({0: Action(fire=True)})
         self.assertIn("laser", {e["kind"] for e in events})
         self.assertNotIn("shot", {e["kind"] for e in events})
         self.assertEqual(game.tanks[0].ammo, 8)
@@ -321,7 +346,7 @@ class ArenaTests(unittest.TestCase):
             game = new_game(powerups=True)
             give(game.tanks[1], "shield")
             game.projectiles = [Projectile(i, 0, "bullet", 98, 40, 200, 0, 20) for i in range(count)]
-            events = game.step({1: Action(use_item=True)})
+            events = game.step({1: Action(fire=True)})
             self.assertEqual(sum(e["kind"] == "shield_blocked" for e in events), 1)
             self.assertEqual(game.tanks[1].state, "alive" if count == 1 else "eliminated")
             self.assertEqual(game.tanks[1].shield_until, 0)
@@ -329,7 +354,7 @@ class ArenaTests(unittest.TestCase):
     def test_shield_expires_after_eight_seconds(self):
         game = new_game(powerups=True)
         give(game.tanks[1], "shield")
-        game.step({1: Action(use_item=True)})
+        game.step({1: Action(fire=True)})
         self.assertEqual(game.snapshot(0)["tanks"][1]["shield_ticks"], 479)
         game.tick = 480
         game.projectiles = [Projectile(1, 0, "bullet", 98, 40, 200, 0, 20)]
@@ -340,7 +365,7 @@ class ArenaTests(unittest.TestCase):
         game = new_game(open_arena(4, 1, ((100, 40, 0), (280, 40, pi))), powerups=True)
         game.boxes = [Box(99, "mine", 100, 40, 100)]
         for index in range(3):
-            game.step({0: Action(move=1, use_item=True)})
+            game.step({0: Action(move=1, fire=True)})
             self.assertEqual(game.tanks[0].item_charges, 2 - index)
             for _ in range(11):
                 game.step({0: Action(move=1)})
@@ -348,7 +373,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(len(game.mines), 3)
         self.assertEqual(game.snapshot(0)["mines"], game.snapshot(1)["mines"])
         give(game.tanks[0], "mine", 3)
-        game.step({0: Action(use_item=True)})
+        game.step({0: Action(fire=True)})
         self.assertEqual(game.tanks[0].item_charges, 3)
         game.tick = 84
         self.assertEqual(len(game.snapshot(1)["mines"]), 0)
@@ -360,7 +385,7 @@ class ArenaTests(unittest.TestCase):
     def test_mine_everyone_sees_only_the_first_second(self):
         game = new_game(open_arena(4, 1, ((100, 40, 0), (280, 40, pi))), powerups=True)
         give(game.tanks[0], "mine", 3)
-        game.step({0: Action(use_item=True)})
+        game.step({0: Action(fire=True)})
         mine = game.mines[0]
         visible = game.snapshot(1)["mines"]
         self.assertEqual(visible, [{"id": mine.id, "owner_id": 0, "x": 83, "y": 40, "arm_ticks": 59}])
@@ -398,7 +423,7 @@ class ArenaTests(unittest.TestCase):
             game.mines = [Mine(10, 0, 100, 40, 0)]
             for tank in game.tanks:
                 give(tank, "shield")
-            events = game.step({0: Action(move=1, use_item=True), 1: Action(move=1, use_item=True)})
+            events = game.step({0: Action(move=1, fire=True), 1: Action(move=1, fire=True)})
             targeted = [e["target"] for e in events if e["kind"] == "mine_exploded"]
             self.assertEqual(len(targeted), 1)
             self.assertEqual([e["seat"] for e in events if e["kind"] == "shield_blocked"], targeted)
@@ -411,7 +436,7 @@ class ArenaTests(unittest.TestCase):
         arena = open_arena(4, 2, ((45, 40, 0), (280, 120, pi)), ((80, 0, 80, 80),))
         game = new_game(arena, powerups=True)
         give(game.tanks[0], "guided")
-        game.step({0: Action(move=-1, use_item=True, missile_move=1)})
+        game.step({0: Action(move=-1, fire=True, missile_move=1)})
         shot = game.projectiles[0]
         self.assertEqual(shot.life_ticks, 359)
         self.assertEqual(game.snapshot(0)["guided_projectile"]["id"], shot.id)
@@ -425,10 +450,31 @@ class ArenaTests(unittest.TestCase):
         game.step({0: Action(missile_move=-1, missile_turn=1)})
         self.assertLess(shot.x, 74.5)
         self.assertGreater(shot.angle, 0)
+        firing = {0: Action(fire=True)}
         for _ in range(shot.life_ticks):
-            game.step({})
+            self.assertNotIn("shot", {event["kind"] for event in game.step(firing)})
         self.assertFalse(game.projectiles)
         self.assertEqual(game.tanks[0].state, "alive")
+        self.assertNotIn("shot", {event["kind"] for event in game.step(firing)})
+        self.assertEqual(game.tanks[0].ammo, 8)
+        game.step({})
+        self.assertIn("shot", {event["kind"] for event in game.step(firing)})
+        self.assertEqual(game.tanks[0].ammo, 7)
+
+    def test_guided_hit_unlocks_only_the_owner_after_trigger_is_released(self):
+        arena = open_arena(4, 2, ((40, 40, 0), (115, 40, pi), (280, 120, pi)))
+        game = new_game(arena, powerups=True)
+        game.projectiles = [Projectile(10, 0, "guided", 110, 40, 0, 0, 5, angle=0)]
+        give(game.tanks[0], "shield")
+        firing = {0: Action(fire=True)}
+        events = game.step({**firing, 2: Action(fire=True)})
+        self.assertEqual([e["seat"] for e in events if e["kind"] == "shot"], [2])
+        self.assertIn("hit", {e["cause"] for e in events if e["kind"] == "projectile_end"})
+        self.assertIsNone(game.snapshot(0)["guided_projectile"])
+        self.assertEqual(game.tanks[0].item_charges, 1)
+        self.assertNotIn("used", {event["kind"] for event in game.step(firing)})
+        game.step({})
+        self.assertIn("used", {event["kind"] for event in game.step(firing)})
 
     def test_guided_can_hit_an_opponent_even_when_stationary(self):
         game = new_game(powerups=True)
@@ -461,6 +507,16 @@ class ArenaTests(unittest.TestCase):
         for hold in (True, 0, 8):
             with self.assertRaisesRegex(ValueError, "hold_ticks"):
                 Action.parse({**IDLE.message(5), "hold_ticks": hold}, 5, 7)
+
+    def test_protocol_four_rejects_legacy_ready_and_action(self):
+        legacy = Mock(disconnected=False)
+        legacy.send.return_value = None
+        legacy.receive.return_value = ({"type": "ready", "protocol": 3}, None)
+        battle = play_round(next(schedule(41, 2, 1)), Rules(round_limit_ticks=7), [legacy, self.mock_bot(1)])
+        self.assertEqual(legacy.send.call_args_list[0].args[0]["protocol"], 4)
+        self.assertEqual(battle["forfeits"], {0: "invalid_ready"})
+        with self.assertRaisesRegex(ValueError, "unexpected action fields"):
+            Action.parse({**IDLE.message(0), "use_item": False}, 0, 7)
 
     @staticmethod
     def mock_bot(hold, move=0):

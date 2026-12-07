@@ -9,7 +9,7 @@ const clockDisplay = document.querySelector("#clock");
 const completed = document.querySelector("#completed");
 const fullscreen = document.querySelector("#fullscreen");
 const keys = new Set();
-const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ", "KeyK",
+const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                             "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const labels = {alive:"存活", eliminated:"已淘汰", forfeit:"判负"};
 let summary = initial.summary;
@@ -121,7 +121,12 @@ function showPlayerItem(frame) {
   if (!player) return;
   const {heldItem} = cards[player.seat];
   const item = frame?.player_item;
-  const label = item?.kind ? initial.items[item.kind] + " ×" + item.charges : "";
+  const labels = [];
+  if (item?.kind) labels.push(initial.items[item.kind] + " ×" + item.charges);
+  if (frame?.projectiles.some(shot => shot.kind === "guided" && shot.owner_id === player.seat)) {
+    labels.push("手控弹飞行中");
+  }
+  const label = labels.join(" · ");
   if (label !== heldItem.textContent) heldItem.textContent = label;
   heldItem.hidden = !label;
 }

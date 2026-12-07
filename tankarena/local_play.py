@@ -24,7 +24,7 @@ from .runner import trusted_bot
 
 UI = Path(__file__).with_name("web")
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ", "KeyK",
+KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
 ITEMS = {"laser": "反弹激光", "shield": "无敌护盾", "mine": "地雷", "guided": "手控弹"}
 NAMES = ("红车", "绿车", "蓝车", "紫车")
@@ -65,37 +65,35 @@ class Keyboard(Stationary):
 
     def __init__(self):
         self.lock = Lock()
-        self.trigger_changes = {key: deque() for key in ("KeyJ", "KeyK")}
+        self.trigger_changes = deque()
         self.begin(0)
 
     def begin(self, number):
         with self.lock:
             self.number = number
             self.keys = frozenset()
-            self.triggers = dict.fromkeys(self.trigger_changes, False)
-            for changes in self.trigger_changes.values():
-                changes.clear()
+            self.firing = False
+            self.trigger_changes.clear()
 
     def update(self, number, keys):
         with self.lock:
             if number != self.number:
                 return
-            for key, changes in self.trigger_changes.items():
-                if (key in self.keys) != (key in keys):
-                    changes.append(key in keys)
+            firing = "KeyJ" in keys
+            if firing != ("KeyJ" in self.keys):
+                self.trigger_changes.append(firing)
             self.keys = keys
 
     def receive(self, request, timeout, tick=None):
         if tick is None:
             return super().receive(request, timeout, tick)
         with self.lock:
-            for key, changes in self.trigger_changes.items():
-                if changes:
-                    self.triggers[key] = changes.popleft()
+            if self.trigger_changes:
+                self.firing = self.trigger_changes.popleft()
             action = Action(
                 move=int("KeyW" in self.keys) - int("KeyS" in self.keys),
                 turn=int("KeyD" in self.keys) - int("KeyA" in self.keys),
-                fire=self.triggers["KeyJ"], use_item=self.triggers["KeyK"],
+                fire=self.firing,
                 missile_move=int("ArrowUp" in self.keys) - int("ArrowDown" in self.keys),
                 missile_turn=int("ArrowRight" in self.keys) - int("ArrowLeft" in self.keys),
             )

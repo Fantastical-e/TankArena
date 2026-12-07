@@ -22,7 +22,6 @@ class Tank:
     state: str = "alive"
     item_ready_at: int = 0
     item: str | None = None
-    item_pressed: bool = False
     fire_latched: bool = False
     item_charges: int = 0
     ammo: int = 0
@@ -101,12 +100,10 @@ class Game:
         self.ids = count()
         self.reason = None
         self.scores = {tank.id: Fraction(0) for tank in self.tanks}
-        self.box_clock = Random(derive_seed(item_seed, "schedule"))
         self.box_contents = Random(derive_seed(item_seed, "contents"))
         self.box_locations = Random(derive_seed(item_seed, "sites"))
         self.mine_ties = Random(derive_seed(item_seed, "mine-ties"))
-        self.next_box = self.box_clock.randint(rules.powerups.first_box_min_ticks,
-                                              rules.powerups.first_box_max_ticks)
+        self.next_box = rules.powerups.box_interval_ticks
 
     def emit(self, kind, **data):
         self.events.append({"tick": self.tick, "kind": kind, **data})
@@ -167,8 +164,9 @@ class Game:
             if self.rules.powerups_enabled:
                 self.spawn_box(tanks)
                 self.pickup(tanks, paths)
+            guided_owners = {shot.owner_id for shot in self.projectiles if shot.kind == "guided"}
             for tank in tanks:
-                self.weapon(tank, actions.get(tank.id, IDLE), tanks)
+                self.weapon(tank, actions.get(tank.id, IDLE), tanks, tank.id in guided_owners)
             self.advance_projectiles(tanks, actions)
             self.advance_mines(tanks, paths)
         eliminated = []
@@ -259,7 +257,7 @@ class Game:
         if self.tick < self.next_box:
             return
         rules = self.rules.powerups
-        self.next_box += self.box_clock.randint(rules.spawn_min_ticks, rules.spawn_max_ticks)
+        self.next_box += rules.box_interval_ticks
         if len(self.boxes) >= rules.max_boxes:
             return
         available = [point for point in self.box_sites if self.crate_clear(*point, tanks)]
@@ -319,20 +317,26 @@ class Game:
         tank.item = kind
         tank.item_charges = self.rules.powerups.mine_charges if kind == "mine" else 1
 
-    def weapon(self, tank, action, tanks):
-        pressed = action.use_item and not tank.item_pressed
-        tank.item_pressed = action.use_item
+    def weapon(self, tank, action, tanks, guided_in_flight):
         if not action.fire:
             tank.fire_latched = False
-        if (self.rules.powerups_enabled and pressed and tank.item is not None
-                and self.tick >= tank.item_ready_at and self.use_item(tank, tanks)):
-            self.emit("used", seat=tank.id, item=tank.item)
-            tank.item_charges -= 1
-            if tank.item_charges == 0:
-                tank.item = None
-            tank.item_ready_at = self.tick + self.rules.powerups.cooldown_ticks
-        elif action.fire and not tank.fire_latched:
+            return
+        if tank.fire_latched:
+            return
+        if guided_in_flight:
+            tank.fire_latched = True
+            return
+        if not self.rules.powerups_enabled or tank.item is None:
             tank.fire_latched = self.fire(tank)
+            return
+        tank.fire_latched = True
+        if self.tick < tank.item_ready_at or not self.use_item(tank, tanks):
+            return
+        self.emit("used", seat=tank.id, item=tank.item)
+        tank.item_charges -= 1
+        if tank.item_charges == 0:
+            tank.item = None
+        tank.item_ready_at = self.tick + self.rules.powerups.cooldown_ticks
 
     def muzzle(self, tank, radius):
         offset = self.rules.tank.muzzle_offset
@@ -358,7 +362,8 @@ class Game:
         projectile = Projectile(next(self.ids), tank.id, kind, *start, cos(tank.angle) * speed,
                                 sin(tank.angle) * speed, life, angle=tank.angle if kind == "guided" else None)
         self.projectiles.append(projectile)
-        self.emit("shot", id=projectile.id, seat=tank.id, projectile=kind, x=start[0], y=start[1])
+        heading = {"angle": projectile.angle} if kind == "guided" else {}
+        self.emit("shot", id=projectile.id, seat=tank.id, projectile=kind, x=start[0], y=start[1], **heading)
 
     def use_item(self, tank, tanks):
         rules = self.rules.powerups
@@ -368,8 +373,6 @@ class Game:
             tank.shield_until = self.tick + rules.shield_life_ticks
             return True
         if tank.item == "guided":
-            if any(shot.owner_id == tank.id and shot.kind == "guided" for shot in self.projectiles):
-                return False
             start = self.muzzle(tank, self.rules.bullet.radius)
             if start is None:
                 return False

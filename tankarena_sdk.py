@@ -6,7 +6,7 @@ from random import Random
 
 from tankarena_geometry import WallHit, Walls, reflect_velocity, sweep_circle
 
-PROTOCOL = 3
+PROTOCOL = 4
 
 
 def serve(build_strategy):

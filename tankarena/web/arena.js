@@ -1,3 +1,10 @@
+const boxIcons = {
+  laser: {color:"#7ce8f2", shape:new Path2D("M 1 -9 L -6 1 H -1 L -3 9 L 7 -2 H 2 L 5 -9 Z")},
+  shield: {color:"#a4ed9d", shape:new Path2D("M 0 -8 L 7 -5 V 0 Q 7 5 0 9 Q -7 5 -7 0 V -5 Z")},
+  mine: {color:"#ffd080", shape:new Path2D("M 0 -9 L 2 -5 L 7 -7 L 5 -2 L 9 0 L 5 2 L 7 7 L 2 5 L 0 9 L -2 5 L -7 7 L -5 2 L -9 0 L -5 -2 L -7 -7 L -2 -5 Z")},
+  guided: {color:"#f1ade9", shape:new Path2D("M 0 -9 L 8 5 L 3 3 L 3 8 H -3 L -3 3 L -8 5 Z")},
+};
+
 export function createArena(canvas, initial) {
   const {colors, tank} = initial;
   const ctx = canvas.getContext("2d");
@@ -24,6 +31,52 @@ export function createArena(canvas, initial) {
     wallContext.stroke();
   }
 
+  function drawBox(box, markerScale) {
+    const icon = boxIcons[box.kind];
+    if (!icon) return;
+    ctx.save();
+    ctx.translate(box.x, box.y);
+    ctx.scale(markerScale, markerScale);
+    ctx.beginPath();
+    ctx.roundRect(-13, -13, 26, 26, 5);
+    ctx.fillStyle = "#211f27";
+    ctx.fill();
+    ctx.strokeStyle = icon.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = icon.color;
+    ctx.fill(icon.shape);
+    ctx.restore();
+  }
+
+  function drawProjectile(shot) {
+    if (shot.kind === "guided") {
+      ctx.save();
+      ctx.translate(shot.x, shot.y);
+      ctx.rotate(shot.angle);
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(3, -3);
+      ctx.lineTo(-7, -5);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-7, 5);
+      ctx.lineTo(3, 3);
+      ctx.closePath();
+      ctx.fillStyle = boxIcons.guided.color;
+      ctx.strokeStyle = "#281d2c";
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = "round";
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle = "#20202a";
+    ctx.beginPath();
+    ctx.arc(shot.x, shot.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function draw(state, tick) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(background, 0, 0);
@@ -48,12 +101,10 @@ export function createArena(canvas, initial) {
       ctx.globalAlpha = 1;
     }
     marks = marks.filter(mark => tick - mark.tick < effectTicks[mark.kind]);
-    for (const box of state.boxes || []) {
-      ctx.fillStyle = "#a17935";
-      ctx.fillRect(box.x-6, box.y-6, 12, 12);
-      ctx.strokeStyle = "#f7f0da";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(box.x-4, box.y-4, 8, 8);
+    if (state.boxes?.length) {
+      const logicalWidth = canvas.width / scale;
+      const markerScale = Math.max(1, (14 / 28) * logicalWidth / (canvas.clientWidth || logicalWidth));
+      for (const box of state.boxes) drawBox(box, markerScale);
     }
     for (const mine of state.mines || []) {
       ctx.fillStyle = "#4a4038";
@@ -61,12 +112,7 @@ export function createArena(canvas, initial) {
       ctx.arc(mine.x, mine.y, 4, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (const shot of state.projectiles) {
-      ctx.fillStyle = shot.kind === "guided" ? "#9b4c26" : "#20202a";
-      ctx.beginPath();
-      ctx.arc(shot.x, shot.y, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    for (const shot of state.projectiles) drawProjectile(shot);
     for (const vehicle of state.tanks) {
       const {id,x,y,angle} = vehicle;
       if (vehicle.shield_ticks > 0) {
@@ -89,6 +135,9 @@ export function createArena(canvas, initial) {
   }
 
   const blend = (a,b,fraction) => a + (b - a) * fraction;
+  function blendAngle(a, b, fraction) {
+    return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * fraction;
+  }
   function alongPath(start, end, turns, fraction) {
     const points = [start, ...turns, end];
     const lengths = points.slice(1).map((point,i) => Math.hypot(point.x-points[i].x, point.y-points[i].y));
@@ -108,9 +157,8 @@ export function createArena(canvas, initial) {
     const tanks = a.tanks.map(vehicle => {
       const next = b.tanks.find(other => other.id === vehicle.id);
       if (!next) return vehicle;
-      const turn = Math.atan2(Math.sin(next.angle-vehicle.angle), Math.cos(next.angle-vehicle.angle));
       return {...vehicle, x:blend(vehicle.x,next.x,fraction), y:blend(vehicle.y,next.y,fraction),
-              angle:vehicle.angle+turn*fraction};
+              angle:blendAngle(vehicle.angle,next.angle,fraction)};
     });
     const previous = new Map(a.projectiles.map(shot => [shot.id, shot]));
     const following = new Map(b.projectiles.map(shot => [shot.id, shot]));
@@ -130,8 +178,11 @@ export function createArena(canvas, initial) {
       const start = previous.get(id) || first, end = following.get(id) || last;
       const begin = first ? first.tick : a.tick, finish = last ? last.tick+1 : b.tick;
       if (tick < begin || tick >= finish) continue;
-      const point = end ? alongPath(start,end,turns.get(id) || [],(tick-begin)/(finish-begin)) : start;
-      projectiles.push({...point,kind:start.kind || start.projectile});
+      const progress = (tick-begin)/(finish-begin);
+      const point = end ? alongPath(start,end,turns.get(id) || [],progress) : start;
+      const kind = start.kind || start.projectile;
+      const angle = kind === "guided" ? blendAngle(start.angle, end?.angle ?? start.angle, progress) : null;
+      projectiles.push({...point,kind,angle});
     }
     return {...a,tanks,projectiles};
   }

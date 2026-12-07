@@ -24,12 +24,12 @@ class LocalHistoryTests(unittest.TestCase):
     def test_practice_item_and_missile_controls_and_inactive_controllers(self):
         keyboard = Keyboard()
         keyboard.begin(2)
-        keyboard.update(2, {"KeyK", "ArrowUp", "ArrowLeft"})
+        keyboard.update(2, {"KeyJ", "ArrowUp", "ArrowLeft"})
         keyboard.update(2, {"ArrowUp", "ArrowLeft"})
         action, _ = keyboard.receive(None, 0, 10)
-        self.assertEqual((action["use_item"], action["missile_move"], action["missile_turn"]), (True, 1, -1))
+        self.assertEqual((action["fire"], action["missile_move"], action["missile_turn"]), (True, 1, -1))
         action, _ = keyboard.receive(None, 0, 11)
-        self.assertFalse(action["use_item"])
+        self.assertFalse(action["fire"])
         self.assertEqual(Stationary().receive(None, 0, 11), (IDLE.message(11), None))
 
     def test_selected_keyboard_shot_scores_and_persists_kills_in_that_seat(self):
@@ -123,7 +123,7 @@ class LocalHistoryTests(unittest.TestCase):
                 live = server.start_round(series_id)
                 self.assertTrue(server.history.lookup(series_id)["rules"]["powerups_enabled"])
                 self.assertTrue(live.rules.powerups_enabled)
-                live.rules = replace(live.rules, round_limit_ticks=3602)
+                live.rules = replace(live.rules, round_limit_ticks=5402)
                 idle = Stationary()
                 with (
                     patch("tankarena.local_play.trusted_bot", return_value=Mock(
@@ -134,17 +134,18 @@ class LocalHistoryTests(unittest.TestCase):
                     live.run(lambda *_args, **_packet: None, server.save_round)
                 self.assertEqual(launch.call_count, 4 if player is None else 0)
                 with server.history.connection() as db:
-                    spawn, = db.execute("SELECT tick, detail_json FROM events WHERE series_id = ? AND kind = ?",
-                                        (series_id, "box_spawned")).fetchall()
-                spawns[mode] = tuple(spawn)
+                    boxes = db.execute("SELECT tick, detail_json FROM events WHERE series_id = ? AND kind = ? "
+                                       "ORDER BY sequence", (series_id, "box_spawned")).fetchall()
+                spawns[mode] = [tuple(box) for box in boxes]
                 game = Game(live.plan.arena, live.rules, range(len(NAMES)), live.plan.item_seed)
-                self.assertIn(spawn["tick"], range(2700, 3601))
-                event = loads(spawn["detail_json"])
-                x, y = event["x"], event["y"]
-                self.assertIn((x, y), game.box_sites)
-                self.assertTrue(all(hypot(tank.x - x, tank.y - y) >= 80 for tank in game.tanks))
-                self.assertEqual(event["item"], game.box_contents.choices(
-                    ("laser", "shield", "mine", "guided"), (10, 7, 6, 7), k=1)[0])
+                self.assertEqual([box["tick"] for box in boxes], [1800, 3600, 5400])
+                for box in boxes:
+                    event = loads(box["detail_json"])
+                    x, y = event["x"], event["y"]
+                    self.assertIn((x, y), game.box_sites)
+                    self.assertTrue(all(hypot(tank.x - x, tank.y - y) >= 80 for tank in game.tanks))
+                    self.assertEqual(event["item"], game.box_contents.choices(
+                        ("laser", "shield", "mine", "guided"), (10, 7, 6, 7), k=1)[0])
             self.assertEqual(spawns["ai"], spawns["human"])
 
     def test_browser_input_rejects_direct_items_and_accepts_keyboard_actions(self):
@@ -159,18 +160,18 @@ class LocalHistoryTests(unittest.TestCase):
                 with closing(HTTPConnection(*server.server_address, timeout=2)) as client:
                     packet = {"token": live.token, "round": live.plan.number}
                     headers = {"Content-Type": "application/json"}
-                    for fields in ({"item": "mine"}, {"item": "mine", "keys": []}):
+                    for fields in ({"item": "mine"}, {"item": "mine", "keys": []}, {"keys": ["KeyK"]}):
                         client.request("POST", "/api/input", dumps({**packet, **fields}), headers)
                         response = client.getresponse()
                         self.assertEqual(response.status, 400)
                         response.read()
-                    client.request("POST", "/api/input", dumps({**packet, "keys": ["KeyK"]}), headers)
+                    client.request("POST", "/api/input", dumps({**packet, "keys": ["KeyJ"]}), headers)
                     response = client.getresponse()
                     self.assertEqual(response.status, 204)
                     response.read()
                 action, error = live.keyboard.receive(None, 0, 0)
                 self.assertIsNone(error)
-                self.assertTrue(action["use_item"])
+                self.assertTrue(action["fire"])
             finally:
                 server.shutdown()
                 thread.join()

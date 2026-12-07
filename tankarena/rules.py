@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
-PROTOCOL = 3
-RULESET = "0.11"
+PROTOCOL = 4
+RULESET = "0.12"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
@@ -34,10 +34,7 @@ class BulletRules:
 @dataclass(frozen=True)
 class PowerupRules:
     cooldown_ticks: int = 12
-    first_box_min_ticks: int = 45 * TICKS
-    first_box_max_ticks: int = 60 * TICKS
-    spawn_min_ticks: int = 50 * TICKS
-    spawn_max_ticks: int = 65 * TICKS
+    box_interval_ticks: int = 30 * TICKS
     max_boxes: int = 1
     box_radius: float = 7
     box_life_ticks: int = 900
