@@ -115,6 +115,20 @@ class LocalHistory:
         with self.connection() as db:
             db.execute("UPDATE series SET settled_at = ? WHERE id = ? AND settled_at IS NULL", (now(), series_id))
 
+    def list_series(self):
+        with self.connection() as db:
+            rows = db.execute(
+                """SELECT s.id, s.mode, s.started_at, s.settled_at, s.rules_json, s.roster_json,
+                          COUNT(r.number) AS completed_rounds
+                   FROM series s LEFT JOIN rounds r ON r.series_id = s.id
+                   GROUP BY s.id ORDER BY s.started_at DESC, s.rowid DESC"""
+            )
+            return [{"id": row["id"], "mode": row["mode"], "started_at": row["started_at"],
+                     "settled_at": row["settled_at"], "completed_rounds": row["completed_rounds"],
+                     "practice": row["mode"] == "human" and loads(row["rules_json"])["powerups_enabled"],
+                     "player": next((entrant["name"] for entrant in loads(row["roster_json"])
+                                     if entrant["kind"] == "human"), None)} for row in rows]
+
     def export(self):
         with TemporaryDirectory() as temporary:
             path = Path(temporary) / "tankarena.sqlite3"
@@ -147,5 +161,6 @@ class LocalHistory:
             entry["rank"] = place
         return {"id": series_id, "mode": series["mode"], "seed": series["seed"],
                 "started_at": series["started_at"], "settled_at": series["settled_at"],
+                "practice": series["mode"] == "human" and series["rules"]["powerups_enabled"],
                 "ticks_per_second": series["rules"]["ticks_per_second"],
                 "rounds": list(rounds.values()), "ranking": ranking}

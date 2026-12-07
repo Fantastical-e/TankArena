@@ -6,7 +6,8 @@ function entrantName(entry) {
 }
 const names = Object.fromEntries(summary.ranking.map(entry => [entry.seat,entrantName(entry)]));
 const states = {alive:"存活", eliminated:"淘汰", forfeit:"判负"};
-const reasons = {last_survivor:"决出胜者", timeout:"时间到", mutual_elimination:"全灭", all_forfeit:"全部判负"};
+const reasons = {last_survivor:"决出胜者", timeout:"时间到", mutual_elimination:"全灭", all_forfeit:"全部判负",
+                 practice_eliminated:"玩家出局"};
 
 function node(tag, value) {
   const element = document.createElement(tag);
@@ -22,7 +23,7 @@ function duration(ticks) {
   const seconds = Math.floor(ticks / summary.ticks_per_second);
   return Math.floor(seconds/60) + ":" + String(seconds%60).padStart(2,"0");
 }
-const mode = summary.mode === "human" ? "人机对战" : "全 AI 对战";
+const mode = summary.practice ? "道具练习" : summary.mode === "human" ? "人机对战" : "全 AI 对战";
 document.querySelector("#summary").textContent = mode + " · 已完成 " + summary.rounds.length + " 局 · 规则 v"+ruleset;
 ranking.append(...summary.ranking.map(row => tableRow([row.rank,names[row.seat],row.score,row.kills])));
 if (!summary.rounds.length) {

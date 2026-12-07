@@ -311,10 +311,13 @@ class Game:
                     tied.add(box_id)
                 elif self.tanks[seats[0]].item is None:
                     tank = self.tanks[seats[0]]
-                    tank.item = boxes.pop(box_id).kind
-                    tank.item_charges = self.rules.powerups.mine_charges if tank.item == "mine" else 1
+                    self.equip_item(tank, boxes.pop(box_id).kind)
                     self.emit("pickup", seat=tank.id, id=box_id, item=tank.item)
         self.boxes = list(boxes.values())
+
+    def equip_item(self, tank, kind):
+        tank.item = kind
+        tank.item_charges = self.rules.powerups.mine_charges if kind == "mine" else 1
 
     def weapon(self, tank, action, tanks):
         pressed = action.use_item and not tank.item_pressed

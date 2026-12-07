@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>数据库 · TankArena</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+<a class="nav-link" href="/">主菜单</a>
+</div></header>
+<main class="wrap">
+<div class="page-heading">
+<div><h1>数据库</h1><p class="hint" id="archive-summary"></p></div>
+<a class="button primary" href="/api/database" download>导出 SQLite 文件</a>
+</div>
+<section class="result-block" aria-label="比赛记录">
+<table id="archive-table"><thead><tr><th>开赛时间</th><th>模式</th><th>局数</th><th>状态</th><th>记录</th></tr></thead><tbody id="archive"></tbody></table>
+<p class="hint" id="archive-empty" hidden>比赛记录将在开赛后出现在这里。</p>
+</section>
+</main>
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script type="module" src="/database.js"></script>
+</body></html>

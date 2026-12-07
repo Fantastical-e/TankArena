@@ -6,6 +6,7 @@ export function createArena(canvas, initial) {
   const scale = Math.min(2, Math.max(1, devicePixelRatio));
   let {names} = initial;
   let buffer = [], marks = [], renderTick = 0, previousTime = null, running = false;
+  const effectTicks = {bounce:9, laser:14, mine_exploded:14};
   function setArena(arena) {
     canvas.width = background.width = Math.round((arena.width + 8) * scale);
     canvas.height = background.height = Math.round((arena.height + 8) * scale);
@@ -29,24 +30,52 @@ export function createArena(canvas, initial) {
     ctx.setTransform(scale, 0, 0, scale, 4 * scale, 4 * scale);
     for (const mark of marks) {
       const age = tick - mark.tick;
-      if (age < 0 || age >= 9) continue;
-      ctx.globalAlpha = 1 - age / 9;
+      const duration = effectTicks[mark.kind];
+      if (age < 0 || age >= duration) continue;
+      ctx.globalAlpha = 1 - age / duration;
       ctx.beginPath();
-      ctx.strokeStyle = "#ae651b";
-      ctx.lineWidth = 2;
-      ctx.arc(mark.x, mark.y, 6, 0, Math.PI * 2);
+      if (mark.kind === "laser") {
+        ctx.strokeStyle = "#b52a42";
+        ctx.lineWidth = 3;
+        ctx.moveTo(...mark.points[0]);
+        for (const point of mark.points.slice(1)) ctx.lineTo(...point);
+      } else {
+        ctx.strokeStyle = "#ae651b";
+        ctx.lineWidth = 2;
+        ctx.arc(mark.x, mark.y, mark.kind === "mine_exploded" ? 5 + age / 2 : 6, 0, Math.PI * 2);
+      }
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    marks = marks.filter(mark => tick - mark.tick < 9);
+    marks = marks.filter(mark => tick - mark.tick < effectTicks[mark.kind]);
+    for (const box of state.boxes || []) {
+      ctx.fillStyle = "#a17935";
+      ctx.fillRect(box.x-6, box.y-6, 12, 12);
+      ctx.strokeStyle = "#f7f0da";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(box.x-4, box.y-4, 8, 8);
+    }
+    for (const mine of state.mines || []) {
+      ctx.fillStyle = "#4a4038";
+      ctx.beginPath();
+      ctx.arc(mine.x, mine.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     for (const shot of state.projectiles) {
-      ctx.fillStyle = "#20202a";
+      ctx.fillStyle = shot.kind === "guided" ? "#9b4c26" : "#20202a";
       ctx.beginPath();
       ctx.arc(shot.x, shot.y, 3, 0, Math.PI * 2);
       ctx.fill();
     }
     for (const vehicle of state.tanks) {
       const {id,x,y,angle} = vehicle;
+      if (vehicle.shield_ticks > 0) {
+        ctx.beginPath();
+        ctx.strokeStyle = "#437c85";
+        ctx.lineWidth = 2;
+        ctx.arc(x, y, tank.radius+8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       drawTank(ctx, x, y, angle, colors[id], tank);
       ctx.font = "bold 15px system-ui";
       ctx.textAlign = "center";
@@ -101,9 +130,10 @@ export function createArena(canvas, initial) {
       const start = previous.get(id) || first, end = following.get(id) || last;
       const begin = first ? first.tick : a.tick, finish = last ? last.tick+1 : b.tick;
       if (tick < begin || tick >= finish) continue;
-      projectiles.push(end ? alongPath(start,end,turns.get(id) || [],(tick-begin)/(finish-begin)) : start);
+      const point = end ? alongPath(start,end,turns.get(id) || [],(tick-begin)/(finish-begin)) : start;
+      projectiles.push({...point,kind:start.kind || start.projectile});
     }
-    return {tanks,projectiles};
+    return {...a,tanks,projectiles};
   }
   function animate(now) {
     requestAnimationFrame(animate);
@@ -139,11 +169,12 @@ export function createArena(canvas, initial) {
     },
     update(frame, events) {
       buffer.push({frame, events});
-      marks.push(...events.filter(event => event.kind === "bounce"));
+      marks.push(...events.filter(event => event.kind in effectTicks));
     },
-    finish(frame) {
+    finish(frame, events = []) {
       running = false;
       buffer = [];
+      marks.push(...events.filter(event => event.kind in effectTicks));
       if (frame) draw(frame, frame.tick);
     },
   };

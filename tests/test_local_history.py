@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from tankarena import __version__
 from tankarena.local_history import LocalHistory, add_kills
-from tankarena.local_play import NAMES, LocalServer, spectator_frame
+from tankarena.local_play import NAMES, Keyboard, LocalServer, Stationary, spectator_frame
 from tankarena.engine import Game
 from tankarena.maps import ArenaMap
 from tankarena.match import schedule
@@ -17,6 +17,22 @@ from tankarena.rules import PROTOCOL, RULESET, Rules
 
 
 class LocalHistoryTests(unittest.TestCase):
+    def test_practice_turn_controls_grant_and_inactive_controllers(self):
+        keyboard = Keyboard()
+        keyboard.begin(2)
+        keyboard.grant(1, "mine")
+        self.assertIsNone(keyboard.take_grant())
+        keyboard.grant(2, "guided")
+        self.assertEqual(keyboard.take_grant(), "guided")
+        self.assertIsNone(keyboard.take_grant())
+        keyboard.update(2, {"KeyK", "ArrowUp", "ArrowLeft"})
+        keyboard.update(2, {"ArrowUp", "ArrowLeft"})
+        action, _ = keyboard.receive(None, 0, 10)
+        self.assertEqual((action["use_item"], action["missile_move"], action["missile_turn"]), (True, 1, -1))
+        action, _ = keyboard.receive(None, 0, 11)
+        self.assertFalse(action["use_item"])
+        self.assertEqual(Stationary().receive(None, 0, 11), (IDLE.message(11), None))
+
     def test_selected_keyboard_shot_scores_and_persists_kills_in_that_seat(self):
         with TemporaryDirectory() as temporary, LocalServer(
             ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
@@ -44,7 +60,7 @@ class LocalHistoryTests(unittest.TestCase):
 
             with patch("tankarena.local_play.trusted_bot", side_effect=idle_bot) as launch:
                 live.run(send, server.save_round)
-            self.assertEqual(launch.call_count, 3)
+            self.assertEqual(launch.call_count, 0)
             self.assertEqual(packets["round"]["player_seat"], 2)
             self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, 4, None])
             player = server.history.summary(series_id)["ranking"][0]
@@ -58,7 +74,9 @@ class LocalHistoryTests(unittest.TestCase):
             roster = [{"name": "玩家", "kind": "human", "source": "keyboard"}]
             roster.extend({"name": name, "kind": "ai"} for name in NAMES[1:])
             server.history.create("legacy", "human", 4399, __version__, RULESET, Rules().public(), roster)
-            self.assertEqual(server.start_round("legacy").player_seat, 0)
+            legacy = server.start_round("legacy")
+            self.assertEqual(legacy.player_seat, 0)
+            self.assertFalse(legacy.practice)
 
     def test_local_player_seat_persists_across_rounds_and_keeps_replaced_ai(self):
         with TemporaryDirectory() as temporary, LocalServer(
@@ -75,6 +93,7 @@ class LocalHistoryTests(unittest.TestCase):
                     first = server.start_round(series_id)
                     self.assertEqual(first.player_seat, seat)
                     self.assertIsNotNone(first.keyboard)
+                    self.assertTrue(first.practice)
                     entry = server.history.lookup(series_id)["roster"][seat]
                     self.assertEqual((entry["name"], entry["kind"], entry["source"]), (name, "human", "keyboard"))
                     self.assertEqual((entry["replaces"]["name"], entry["replaces"]["kind"]), (name, "ai"))
@@ -83,10 +102,13 @@ class LocalHistoryTests(unittest.TestCase):
                     record = {"result": {"tick": 30, "reason": "last_survivor", "scores": scores,
                                          "states": states}, "forfeits": {}}
                     summary = server.save_round(first, record, [], [score[0] for score in scores])
+                    self.assertTrue(summary["practice"])
                     self.assertEqual((summary["ranking"][0]["seat"], summary["ranking"][0]["kills"]), (seat, 1))
                     second = server.start_round(series_id)
                     self.assertEqual((second.plan.number, second.player_seat), (2, seat))
                     server.release_round(second)
+            recent = server.history.list_series()[0]
+            self.assertEqual((recent["player"], recent["completed_rounds"], recent["practice"]), ("紫车", 1, True))
 
     def test_committed_rounds_rank_and_export_raw_events(self):
         with TemporaryDirectory() as temporary:

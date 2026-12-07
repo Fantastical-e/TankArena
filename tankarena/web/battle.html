@@ -9,15 +9,23 @@
 </head>
 <body class="battle-view">
 <main class="battle-layout">
+<div class="battle-field"><div class="battle-grid">
 <section class="battle-sidebar" id="teams-left" aria-label="左侧坦克战况"></section>
 <div class="battle-board"><div class="arena"><canvas width="1128" height="648" tabindex="0" aria-label="坦克赛场"></canvas></div></div>
 <section class="battle-sidebar" id="teams-right" aria-label="右侧坦克战况"></section>
+</div></div>
 <footer class="battle-footer">
-<a class="nav-link" href="/">主菜单</a>
+<div class="battle-navigation"><a class="nav-link" href="/">主菜单</a><button id="fullscreen" class="quiet-button" type="button" hidden>全屏</button></div>
 <div class="battle-info">
 <p class="hint" id="status" role="status">等待开局</p>
 <p class="hint" id="completed">已完成 0 局</p>
 <p class="controls hint" id="controls" hidden><span><kbd>WASD</kbd> 驾驶</span><span><kbd>J</kbd> 开火</span></p>
+<div class="practice-controls" id="practice" hidden>
+<select id="practice-item" aria-label="选择练习道具"></select>
+<button class="quiet-button" id="equip" type="button" disabled>装备</button>
+<p class="hint" id="held-item">当前无道具</p>
+<p class="hint"><kbd>K</kbd> 使用 · <kbd>↑↓←→</kbd> 控弹</p>
+</div>
 </div>
 <div class="actions"><button class="button primary" id="next">开始首局</button><button class="button" id="settle" title="结算已完成的回合">结算</button></div>
 </footer>
