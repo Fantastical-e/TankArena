@@ -58,6 +58,8 @@ p.hint,.muted{color:var(--muted);font-size:13px;line-height:1.55}
 .game-title span+span{margin-top:.07em;color:transparent;-webkit-text-stroke:clamp(1.3px,.23vw,3.5px) var(--cream)}
 .title-actions{display:flex;gap:12px;margin-top:clamp(24px,6vh,62px)}
 .title-button{min-width:178px;min-height:52px;padding:0 17px;font-size:16px}
+.title-button:disabled{cursor:default}
+.title-button small{font-size:.75em;color:#d8c4b8}
 .title-button.title-primary,.seat-picker .button.primary{border-color:var(--flare);background:var(--flare);color:var(--coal)}
 .title-button.title-primary:not(:disabled):hover{background:#ff9469}
 .menu-view :is(button,a):focus-visible{outline:3px solid var(--cream);outline-offset:4px}

@@ -15,7 +15,6 @@ const labels = {alive:"存活", eliminated:"已淘汰", forfeit:"判负"};
 let summary = initial.summary;
 const roster = [...summary.ranking].sort((a,b) => a.seat-b.seat);
 const player = roster.find(row => row.kind === "human");
-const practice = summary.practice;
 const id = summary.id;
 const names = roster.map(row => row.name);
 const arena = createArena(canvas, {...initial,names});
@@ -90,14 +89,15 @@ function displayName({seat,kind,name}, color) {
   return {card,state,score,kills,ammoLabel,cells,heldItem};
 }
 const cards = roster.map(row => displayName(row, initial.colors[row.seat]));
-document.querySelector("#teams-left").replaceChildren(...cards.slice(0, 2).map(entry => entry.card));
-document.querySelector("#teams-right").replaceChildren(...cards.slice(2).map(entry => entry.card));
+const split = Math.ceil(cards.length / 2);
+document.querySelector("#teams-left").replaceChildren(...cards.slice(0, split).map(entry => entry.card));
+document.querySelector("#teams-right").replaceChildren(...cards.slice(split).map(entry => entry.card));
 
 function scoreboard(frame, liveKills = [], finished = false) {
   const final = summary.rounds.at(-1)?.entrants;
   const state = frame && !finished
     ? names.map((_,seat) => frame.tanks.some(tank => tank.id === seat)
-      ? (practice && seat !== player.seat ? "暂停" : "存活") : "已出局")
+      ? (roster[seat].controller === "stationary" ? "暂停" : "存活") : "已出局")
     : names.map((_,seat) => final ? labels[final.find(row => row.seat === seat).state] : "待开局");
   const ammo = frame?.ammo || names.map(() => final ? null : initial.ammo_capacity);
   const signature = JSON.stringify([summary.ranking, state, ammo, liveKills]);
@@ -257,4 +257,4 @@ settle.onclick = async () => {
 
 scoreboard();
 showReady();
-if (!initial.can_start) status.textContent = "旧规则记录";
+if (!initial.can_start) status.textContent = "历史对战";
