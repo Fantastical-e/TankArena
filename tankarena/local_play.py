@@ -1,8 +1,9 @@
-"""Loopback browser play using the same referee as command-line matches."""
+"""Local browser menu, manually started rounds and results."""
 
 from collections import deque
 from contextlib import ExitStack
 from dataclasses import asdict
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from json import dumps, loads
 from pathlib import Path
@@ -13,17 +14,29 @@ from time import monotonic
 from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
 
+from . import __version__
 from .engine import Game
+from .local_history import LocalHistory, add_kills
 from .map_preview import TANK_SCRIPT
-from .match import play_round, schedule
+from .match import plan_round, play_round
 from .protocol import Action
-from .rules import COLORS, PROTOCOL, Rules
+from .rules import COLORS, PROTOCOL, RULESET, Rules
 from .runner import trusted_bot
 
-PAGE = Path(__file__).with_name("local_play.html")
+UI = Path(__file__).with_name("web")
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ"})
 NAMES = ("红车", "绿车", "蓝车", "紫车")
+PAGES = {"/": "menu.html", "/battle": "battle.html", "/results": "results.html"}
+ASSETS = {"/tank_render.js": TANK_SCRIPT, "/style.css": UI / "style.css",
+          "/menu.js": UI / "menu.js", "/battle.js": UI / "battle.js",
+          "/results.js": UI / "results.js", "/arena.js": UI / "arena.js"}
+
+
+def spectator_frame(game):
+    frame = game.snapshot(-1)
+    frame["ammo"] = [tank.ammo if tank.state == "alive" else None for tank in game.tanks]
+    return frame
 
 
 class Keyboard:
@@ -68,90 +81,122 @@ class Keyboard:
         return action.message(tick), None
 
 
-class LocalMatch:
-    def __init__(self, mode, seed, rounds):
+class RoundStopped(Exception):
+    """The current round was interrupted before its result was saved."""
+
+
+class LocalRound:
+    def __init__(self, series_id, mode, plan):
+        self.series_id = series_id
         self.keyboard = Keyboard() if mode == "human" else None
         self.token = token_urlsafe(18)
         self.stopped = Event()
-        self.rounds = rounds
-        self.seed = seed
+        self.plan = plan
 
-    def run(self, send):
+    def run(self, send, save):
+        plan = self.plan
         rules = Rules()
-        names = ("玩家", *NAMES[1:]) if self.keyboard is not None else NAMES
-        scores = [0] * len(names)
-        send("start", token=self.token, names=names, player=0 if self.keyboard is not None else None,
-             rounds=self.rounds)
-        for plan in schedule(self.seed, len(names), self.rounds):
-            deadline = monotonic()
-            traces = []
+        deadline = monotonic()
+        traces = []
+        events = []
+        kills = [0] * len(NAMES)
+        final_frame = None
 
-            def observe(game):
-                nonlocal deadline
-                if self.stopped.is_set():
-                    raise MatchStopped
-                if game.tick == 0:
-                    send("round", round=plan.number, arena=game.arena.public(), frame=game.snapshot(-1))
-                    deadline = monotonic()
-                    return
-                traces.extend(e for e in game.events if e["kind"] in ("bounce", "shot", "projectile_end"))
-                if game.tick % 2 == 0 or game.reason is not None:
-                    send("frame", frame=game.snapshot(-1), events=traces)
-                    traces.clear()
-                step_time = 1 / rules.ticks_per_second
-                deadline += step_time
-                now = monotonic()
-                if deadline < now - 2 * step_time:
-                    deadline = now
-                self.stopped.wait(max(0, deadline - now))
-
-            with ExitStack() as stack:
-                bots = []
-                if self.keyboard is not None:
-                    self.keyboard.begin(plan.number)
-                    bots.append(self.keyboard)
-                while len(bots) < len(names):
-                    bot = trusted_bot(EXAMPLES)
-                    stack.callback(bot.close)
-                    bots.append(bot)
-                record = play_round(plan, rules, bots, observe=observe)
+        def observe(game):
+            nonlocal deadline, final_frame
             if self.stopped.is_set():
+                raise RoundStopped
+            if game.tick == 0:
+                send("round", token=self.token, number=plan.number, arena=game.arena.public(),
+                     frame=spectator_frame(game), kills=kills)
+                deadline = monotonic()
                 return
-            winner = None
-            for seat, (points, _) in enumerate(record["result"]["scores"]):
-                scores[seat] += points
-                if points:
-                    winner = seat
-            send("round_end", scores=scores, winner=winner)
-            if plan.number < self.rounds and self.stopped.wait(1.3):
+            events.extend(game.events)
+            add_kills(kills, game.events)
+            traces.extend(event for event in game.events
+                          if event["kind"] in ("bounce", "shot", "projectile_end"))
+            if game.reason is not None:
+                final_frame = spectator_frame(game)
                 return
-        send("done")
+            if game.tick % 2 == 0:
+                send("frame", frame=spectator_frame(game), events=traces, kills=kills)
+                traces.clear()
+            step_time = 1 / rules.ticks_per_second
+            deadline += step_time
+            current = monotonic()
+            if deadline < current - 2 * step_time:
+                deadline = current
+            self.stopped.wait(max(0, deadline - current))
 
-
-class MatchStopped(Exception):
-    """The browser returned to the menu while a round was running."""
+        with ExitStack() as stack:
+            bots = []
+            if self.keyboard is not None:
+                self.keyboard.begin(plan.number)
+                bots.append(self.keyboard)
+            while len(bots) < len(NAMES):
+                bot = trusted_bot(EXAMPLES)
+                stack.callback(bot.close)
+                bots.append(bot)
+            record = play_round(plan, rules, bots, observe=observe)
+        summary = save(self, record, events, kills)
+        send("round_end", frame=final_frame, summary=summary)
 
 
 class LocalServer(ThreadingHTTPServer):
-    def __init__(self, address, *, seed, rounds):
+    def __init__(self, address, *, seed, db_path):
         self.seed = seed
-        self.rounds = rounds
+        self.history = LocalHistory(db_path)
         self.active = None
         self.match_lock = Lock()
         super().__init__(address, LocalHandler)
 
-    def start_match(self, mode):
+    def create_series(self, mode):
+        seed = randbits(53) if self.seed is None else self.seed
+        series_id = token_urlsafe(18)
+        digest = sha256((EXAMPLES / "bot.py").read_bytes()).hexdigest()
+        roster = [{"name": name, "kind": "ai", "source": "examples/bot.py", "sha256": digest}
+                  for name in NAMES]
+        if mode == "human":
+            roster[0] = {"name": "玩家", "kind": "human", "source": "keyboard"}
+        self.history.create(series_id, mode, seed, __version__, RULESET, Rules().public(), roster)
+        return series_id
+
+    def start_round(self, series_id):
         with self.match_lock:
+            series = self.history.lookup(series_id)
+            if series is None or series["settled_at"] is not None:
+                raise ValueError("这场比赛已经结算或不存在。")
+            if series["engine"] != __version__ or series["ruleset"] != RULESET:
+                raise ValueError("此记录使用其他版本的裁判，请先结算再开始新赛。")
             if self.active is not None and not self.active.stopped.is_set():
-                return None
-            seed = randbits(53) if self.seed is None else self.seed
-            self.active = LocalMatch(mode, seed, self.rounds)
+                raise ValueError("已有一局正在进行。")
+            played = self.history.arenas(series_id)
+            plan = plan_round(int(series["seed"]), len(NAMES), len(played) + 1, played)
+            self.active = LocalRound(series_id, series["mode"], plan)
             return self.active
 
-    def release_match(self, match):
+    def release_round(self, live):
         with self.match_lock:
-            if self.active is match:
+            if self.active is live:
                 self.active = None
+
+    def save_round(self, live, record, events, kills):
+        with self.match_lock:
+            if live.stopped.is_set():
+                raise RoundStopped
+            self.history.save_round(live.series_id, live.plan, record, events, kills)
+            if self.active is live:
+                self.active = None
+            return self.history.summary(live.series_id)
+
+    def settle(self, series_id):
+        with self.match_lock:
+            if self.history.lookup(series_id) is None:
+                return False
+            if self.active is not None and self.active.series_id == series_id:
+                self.active.stopped.set()
+            self.history.settle(series_id)
+            return True
 
 
 class LocalHandler(BaseHTTPRequestHandler):
@@ -160,64 +205,93 @@ class LocalHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path == "/":
-            self.show_menu()
-        elif url.path == "/tank_render.js":
-            self.send_page(TANK_SCRIPT.read_bytes(), "text/javascript; charset=utf-8")
-        elif url.path == "/match":
-            mode = parse_qs(url.query).get("mode", [""])[0]
-            if mode in ("ai", "human"):
-                self.stream_match(mode)
+        query = parse_qs(url.query)
+        series_id = query.get("id", [""])[0]
+        if url.path in PAGES:
+            self.show_page(url.path, series_id)
+        elif url.path in ASSETS:
+            file = ASSETS[url.path]
+            mime = "text/css" if file.suffix == ".css" else "text/javascript"
+            self.send_data(file.read_bytes(), mime)
+        elif url.path == "/api/summary":
+            summary = self.server.history.summary(series_id)
+            if summary is None:
+                self.send_error(404)
             else:
-                self.send_error(400)
+                self.send_json(summary)
+        elif url.path == "/api/live":
+            self.stream_round(series_id)
+        elif url.path == "/api/database":
+            self.send_data(self.server.history.export(), "application/vnd.sqlite3",
+                           filename="tankarena.sqlite3")
         else:
             self.send_error(404)
 
-    def show_menu(self):
-        rules = Rules()
-        seed = 4399 if self.server.seed is None else self.server.seed
-        plan = next(schedule(seed, len(NAMES), 1))
-        game = Game(plan.arena, rules, range(len(NAMES)), plan.item_seed)
-        data = dumps({"arena": plan.arena.public(), "frame": game.snapshot(-1),
-                      "tank": asdict(rules.tank), "colors": COLORS, "names": NAMES},
-                     separators=(",", ":"), ensure_ascii=False)
-        page = PAGE.read_text(encoding="utf-8").replace("__INITIAL_STATE__", data)
-        self.send_page(page.encode("utf-8"), "text/html; charset=utf-8")
+    def show_page(self, route, series_id):
+        page = (UI / PAGES[route]).read_text(encoding="utf-8")
+        data = {}
+        if route != "/":
+            series = self.server.history.lookup(series_id)
+            if series is None:
+                self.send_error(404)
+                return
+            if route == "/battle" and series["settled_at"] is not None:
+                self.send_response(303)
+                self.send_header("Location", f"/results?id={series_id}")
+                self.end_headers()
+                return
+            data = {"summary": self.server.history.summary(series_id), "ruleset": series["ruleset"]}
+        if route != "/results":
+            rules = Rules()
+            seed = 4399 if route == "/" else int(series["seed"])
+            plan = plan_round(seed, len(NAMES), 1, set())
+            game = Game(plan.arena, rules, range(len(NAMES)), plan.item_seed)
+            data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=asdict(rules.tank),
+                        ammo_capacity=rules.bullet.magazine_size, colors=COLORS, names=NAMES)
+        page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
+        self.send_data(page.encode("utf-8"), "text/html")
 
-    def send_page(self, body, kind):
-        self.send_response(200)
-        self.send_header("Content-Type", kind)
+    def send_data(self, body, mime, status=200, *, filename=None):
+        self.send_response(status)
+        self.send_header("Content-Type", mime if filename else mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
         self.wfile.write(body)
 
+    def send_json(self, value, status=200):
+        self.send_data(dumps(value, ensure_ascii=False).encode(), "application/json", status)
+
     def send_event(self, kind, **payload):
         packet = dumps({"type": kind, **payload}, separators=(",", ":"), ensure_ascii=False)
-        self.wfile.write(("data: " + packet + "\n\n").encode("utf-8"))
+        self.wfile.write(("data: " + packet + "\n\n").encode())
         self.wfile.flush()
 
-    def stream_match(self, mode):
+    def stream_round(self, series_id):
         self.connection.setsockopt(IPPROTO_TCP, TCP_NODELAY, 1)
         self.connection.settimeout(5)
-        match = self.server.start_match(mode)
+        live = None
         try:
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            if match is None:
-                self.send_event("failed", message="已有一场比赛在运行。")
-            else:
-                match.run(self.send_event)
-        except (OSError, MatchStopped):
+            try:
+                live = self.server.start_round(series_id)
+            except ValueError as error:
+                self.send_event("failed", message=str(error))
+                return
+            live.run(self.send_event, self.server.save_round)
+        except (OSError, RoundStopped):
             pass
         finally:
-            if match is not None:
-                self.server.release_match(match)
+            if live is not None:
+                self.server.release_round(live)
 
     def do_POST(self):
-        if self.path not in ("/input", "/stop"):
+        if self.path not in ("/api/series", "/api/input", "/api/settle"):
             self.send_error(404)
             return
         try:
@@ -231,30 +305,37 @@ class LocalHandler(BaseHTTPRequestHandler):
         except (ValueError, OSError, RecursionError):
             self.send_error(400)
             return
-        match = self.server.active
-        if match is None or message.get("token") != match.token or match.stopped.is_set():
-            self.send_error(404)
+        if self.path == "/api/series":
+            mode = message.get("mode")
+            if mode not in ("ai", "human"):
+                self.send_error(400)
+            else:
+                self.send_json({"id": self.server.create_series(mode)}, 201)
             return
-        if self.path == "/stop":
-            match.stopped.set()
+        if self.path == "/api/settle":
+            series_id = message.get("id")
+            if not isinstance(series_id, str) or not self.server.settle(series_id):
+                self.send_error(404)
+                return
         else:
-            keys = message.get("keys")
-            number = message.get("round")
-            if (match.keyboard is None or not isinstance(keys, list) or type(number) is not int
+            live = self.server.active
+            if live is None or message.get("token") != live.token or live.stopped.is_set():
+                self.send_error(404)
+                return
+            keys, number = message.get("keys"), message.get("round")
+            if (live.keyboard is None or type(number) is not int or not isinstance(keys, list)
                     or any(not isinstance(key, str) or key not in KEYS for key in keys)):
                 self.send_error(400)
                 return
-            match.keyboard.update(number, frozenset(keys))
+            live.keyboard.update(number, frozenset(keys))
         self.send_response(204)
         self.end_headers()
 
 
-def serve(port, *, seed=None, rounds=4, show_browser=False):
-    if rounds < 1:
-        raise ValueError("rounds must be positive")
+def serve(port, *, seed=None, db_path=Path("out/tankarena.sqlite3"), show_browser=False):
     if not 0 <= port <= 65535:
         raise ValueError("port must be between 0 and 65535")
-    with LocalServer(("127.0.0.1", port), seed=seed, rounds=rounds) as server:
+    with LocalServer(("127.0.0.1", port), seed=seed, db_path=db_path) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"TankArena: {url}", flush=True)
         if show_browser:

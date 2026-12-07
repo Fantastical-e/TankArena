@@ -34,11 +34,15 @@ class RoundPlan:
 def schedule(seed, size, rounds):
     used_maps = set()
     for number in range(1, rounds + 1):
-        round_seed = derive_seed(seed, f"round:{number}")
-        map_seed, arena = next_map(derive_seed(round_seed, "map"), size, used_maps)
-        item_seed = derive_seed(round_seed, "items")
-        bot_seeds = tuple(derive_seed(round_seed, f"bot:{i}") % (2 ** 53) for i in range(size))
-        yield RoundPlan(number, arena, map_seed, item_seed, bot_seeds)
+        yield plan_round(seed, size, number, used_maps)
+
+
+def plan_round(seed, size, number, used_maps):
+    round_seed = derive_seed(seed, f"round:{number}")
+    map_seed, arena = next_map(derive_seed(round_seed, "map"), size, used_maps)
+    item_seed = derive_seed(round_seed, "items")
+    bot_seeds = tuple(derive_seed(round_seed, f"bot:{i}") % (2 ** 53) for i in range(size))
+    return RoundPlan(number, arena, map_seed, item_seed, bot_seeds)
 
 
 def ready(bot, request, timeout):

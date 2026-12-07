@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>对战 · TankArena</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+<a class="nav-link" href="/">主菜单</a>
+</div></header>
+<main class="wrap">
+<div class="arena"><canvas width="1128" height="648" tabindex="0" aria-label="坦克赛场"></canvas></div>
+<section aria-labelledby="score-heading">
+<div class="score-head"><h2 id="score-heading">坦克战况</h2><p class="hint" id="completed">已完成 0 局</p></div>
+<div class="scoreboard" id="teams"></div>
+</section>
+<footer class="battle-footer">
+<div><p class="hint" id="status" role="status">等待开局</p>
+<p class="controls hint" id="controls" hidden><span><kbd>W</kbd>/<kbd>S</kbd> 前进 / 倒车</span><span><kbd>A</kbd>/<kbd>D</kbd> 左转 / 右转</span><span><kbd>J</kbd> 开火</span></p>
+</div>
+<div class="actions"><button class="button primary" id="next">开始首局</button><button class="button" id="settle">结算</button></div>
+</footer>
+</main>
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script src="/tank_render.js"></script>
+<script type="module" src="/battle.js"></script>
+</body></html>

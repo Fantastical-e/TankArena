@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>结算 · TankArena</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+<a class="nav-link" href="/">主菜单</a>
+</div></header>
+<main class="wrap">
+<div class="page-heading">
+<div><h1>比赛结算</h1><p class="hint" id="summary"></p></div>
+<div class="actions"><a class="button" href="/api/database" download>下载 SQLite 数据库</a><a class="button primary" href="/">新开一场</a></div>
+</div>
+<section class="result-block" aria-labelledby="rank-heading">
+<h2 id="rank-heading">积分排行</h2>
+<table><thead><tr><th>排名</th><th>坦克</th><th>积分</th><th>击杀</th></tr></thead><tbody id="ranking"></tbody></table>
+</section>
+<section class="result-block" aria-labelledby="round-heading">
+<h2 id="round-heading">每局详情</h2><div id="rounds"></div>
+</section>
+</main>
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script type="module" src="/results.js"></script>
+</body></html>

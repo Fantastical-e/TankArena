@@ -1,0 +1,150 @@
+export function createArena(canvas, initial) {
+  const {colors, tank} = initial;
+  const ctx = canvas.getContext("2d");
+  const background = document.createElement("canvas");
+  const wallContext = background.getContext("2d");
+  const scale = Math.min(2, Math.max(1, devicePixelRatio));
+  let {names} = initial;
+  let buffer = [], marks = [], renderTick = 0, previousTime = null, running = false;
+  function setArena(arena) {
+    canvas.width = background.width = Math.round((arena.width + 8) * scale);
+    canvas.height = background.height = Math.round((arena.height + 8) * scale);
+    wallContext.setTransform(scale, 0, 0, scale, 4 * scale, 4 * scale);
+    wallContext.fillStyle = "#e7e6e2";
+    wallContext.fillRect(-4, -4, arena.width + 8, arena.height + 8);
+    wallContext.strokeStyle = "#323240";
+    wallContext.lineWidth = arena.wall_width;
+    wallContext.lineCap = "square";
+    wallContext.beginPath();
+    for (const [x1,y1,x2,y2] of arena.walls) {
+      wallContext.moveTo(x1,y1);
+      wallContext.lineTo(x2,y2);
+    }
+    wallContext.stroke();
+  }
+
+  function draw(state, tick) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(background, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 4 * scale, 4 * scale);
+    for (const mark of marks) {
+      const age = tick - mark.tick;
+      if (age < 0 || age >= 9) continue;
+      ctx.globalAlpha = 1 - age / 9;
+      ctx.beginPath();
+      ctx.strokeStyle = "#ae651b";
+      ctx.lineWidth = 2;
+      ctx.arc(mark.x, mark.y, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    marks = marks.filter(mark => tick - mark.tick < 9);
+    for (const shot of state.projectiles) {
+      ctx.fillStyle = "#20202a";
+      ctx.beginPath();
+      ctx.arc(shot.x, shot.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const vehicle of state.tanks) {
+      const {id,x,y,angle} = vehicle;
+      drawTank(ctx, x, y, angle, colors[id], tank);
+      ctx.font = "bold 15px system-ui";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#e7e6e2";
+      ctx.fillStyle = "#25262e";
+      const labelY = y - tank.radius - 9;
+      ctx.strokeText(names[id], x, labelY);
+      ctx.fillText(names[id], x, labelY);
+    }
+  }
+
+  const blend = (a,b,fraction) => a + (b - a) * fraction;
+  function alongPath(start, end, turns, fraction) {
+    const points = [start, ...turns, end];
+    const lengths = points.slice(1).map((point,i) => Math.hypot(point.x-points[i].x, point.y-points[i].y));
+    let distance = lengths.reduce((sum, length) => sum+length, 0) * fraction;
+    for (let i=0; i<lengths.length; i++) {
+      const length = lengths[i];
+      if (length > 0 && distance < length) {
+        const a=points[i], b=points[i+1];
+        return {x:blend(a.x,b.x,distance/length), y:blend(a.y,b.y,distance/length)};
+      }
+      distance -= length;
+    }
+    return end;
+  }
+  function between(a, b, events, tick) {
+    const fraction = (tick - a.tick) / (b.tick - a.tick);
+    const tanks = a.tanks.map(vehicle => {
+      const next = b.tanks.find(other => other.id === vehicle.id);
+      if (!next) return vehicle;
+      const turn = Math.atan2(Math.sin(next.angle-vehicle.angle), Math.cos(next.angle-vehicle.angle));
+      return {...vehicle, x:blend(vehicle.x,next.x,fraction), y:blend(vehicle.y,next.y,fraction),
+              angle:vehicle.angle+turn*fraction};
+    });
+    const previous = new Map(a.projectiles.map(shot => [shot.id, shot]));
+    const following = new Map(b.projectiles.map(shot => [shot.id, shot]));
+    const spawned = new Map(), ended = new Map(), turns = new Map();
+    for (const event of events) {
+      if (event.kind === "shot") spawned.set(event.id, event);
+      else if (event.kind === "projectile_end") ended.set(event.id, event);
+      else if (event.kind === "bounce") {
+        if (!turns.has(event.id)) turns.set(event.id, []);
+        turns.get(event.id).push(event);
+      }
+    }
+    const projectiles = [];
+    const ids = new Set([...previous.keys(), ...spawned.keys()]);
+    for (const id of ids) {
+      const first = spawned.get(id), last = ended.get(id);
+      const start = previous.get(id) || first, end = following.get(id) || last;
+      const begin = first ? first.tick : a.tick, finish = last ? last.tick+1 : b.tick;
+      if (tick < begin || tick >= finish) continue;
+      projectiles.push(end ? alongPath(start,end,turns.get(id) || [],(tick-begin)/(finish-begin)) : start);
+    }
+    return {tanks,projectiles};
+  }
+  function animate(now) {
+    requestAnimationFrame(animate);
+    if (!running || !buffer.length) return;
+    const latest = buffer.at(-1).frame.tick;
+    if (previousTime === null) {
+      if (latest-renderTick < 2) return;
+      previousTime = now;
+    }
+    if (latest-renderTick > 10) renderTick = latest-2;
+    renderTick = Math.min(latest, renderTick + (now-previousTime)*0.06);
+    previousTime = now;
+    while (buffer.length > 1 && buffer[1].frame.tick <= renderTick) buffer.shift();
+    const current = buffer[0].frame;
+    const next = buffer[1];
+    draw(next ? between(current,next.frame,next.events,renderTick) : current, renderTick);
+  }
+
+  setArena(initial.arena);
+  draw(initial.frame, 0);
+  requestAnimationFrame(animate);
+
+  return {
+    start(arena, frame, roster) {
+      names = roster;
+      setArena(arena);
+      marks = [];
+      renderTick = frame.tick;
+      buffer = [{frame, events:[]}];
+      previousTime = null;
+      running = true;
+      draw(frame, renderTick);
+    },
+    update(frame, events) {
+      buffer.push({frame, events});
+      marks.push(...events.filter(event => event.kind === "bounce"));
+    },
+    finish(frame) {
+      running = false;
+      buffer = [];
+      if (frame) draw(frame, frame.tick);
+    },
+  };
+}

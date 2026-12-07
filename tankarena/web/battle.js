@@ -1,0 +1,212 @@
+import {createArena} from "/arena.js";
+
+const initial = JSON.parse(document.querySelector("#initial").textContent);
+const canvas = document.querySelector("canvas");
+const arena = createArena(canvas, initial);
+const next = document.querySelector("#next");
+const settle = document.querySelector("#settle");
+const status = document.querySelector("#status");
+const teams = document.querySelector("#teams");
+const completed = document.querySelector("#completed");
+const controls = document.querySelector("#controls");
+const keys = new Set();
+const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ"]);
+const labels = {alive:"存活", eliminated:"已淘汰", forfeit:"判负"};
+let summary = initial.summary;
+const human = summary.mode === "human";
+const mode = human ? "人机对战" : "全 AI 对战";
+const id = summary.id;
+const names = [...summary.ranking].sort((a,b) => a.seat-b.seat).map(row => row.name);
+let run = null, settling = false, lastScoreboard = "";
+let inputQueue = Promise.resolve();
+controls.hidden = !human;
+
+function clock(ticks) {
+  const seconds = Math.ceil(ticks/summary.ticks_per_second);
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+}
+function text(tag, value, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = value;
+  return node;
+}
+function displayName(seat, color, name) {
+  const card = document.createElement("article");
+  card.className = "team";
+  card.style.setProperty("--team-color", color);
+  card.dataset.seat = seat;
+  const header = document.createElement("header");
+  const state = text("span", "", "team-state");
+  header.append(text("strong", name), state);
+  const icon = document.createElement("canvas");
+  icon.className = "tank-icon";
+  icon.width = 62;
+  icon.height = 72;
+  icon.setAttribute("aria-hidden", "true");
+  drawTank(icon.getContext("2d"), 31, 38, -Math.PI/2, color, initial.tank);
+  const stats = document.createElement("div");
+  stats.className = "metrics";
+  const score = text("strong", "0"), kills = text("strong", "0");
+  const scoreLabel = text("span", "积分"), killLabel = text("span", "累计击杀");
+  scoreLabel.prepend(score);
+  killLabel.prepend(kills);
+  stats.append(scoreLabel, killLabel);
+  const ammo = document.createElement("div");
+  ammo.className = "ammo";
+  const bars = document.createElement("div");
+  bars.className = "ammo-bars";
+  bars.setAttribute("aria-hidden", "true");
+  const cells = Array.from({length:initial.ammo_capacity}, () => document.createElement("i"));
+  bars.append(...cells);
+  const ammoLabel = text("span", "弹药");
+  ammo.append(bars, ammoLabel);
+  const body = document.createElement("div");
+  body.className = "team-body";
+  body.append(icon, stats, ammo);
+  card.append(header, body);
+  return {card,state,score,kills,ammoLabel,cells};
+}
+const cards = names.map((name,seat) => displayName(seat, initial.colors[seat], name));
+teams.replaceChildren(...cards.map(entry => entry.card));
+
+function scoreboard(frame, liveKills = [], finished = false) {
+  const final = summary.rounds.at(-1)?.entrants;
+  const state = frame && !finished
+    ? names.map((_,seat) => frame.tanks.some(tank => tank.id === seat) ? "存活" : "已出局")
+    : names.map((_,seat) => final ? labels[final.find(row => row.seat === seat).state] : "待开局");
+  const ammo = frame?.ammo || names.map(() => final ? null : initial.ammo_capacity);
+  const signature = JSON.stringify([summary.ranking, state, ammo, liveKills]);
+  if (signature !== lastScoreboard) {
+    lastScoreboard = signature;
+    for (const row of summary.ranking) {
+      const {card, state:label, score, kills, ammoLabel, cells} = cards[row.seat];
+      const remaining = ammo[row.seat];
+      label.textContent = state[row.seat];
+      card.classList.toggle("eliminated", ["淘汰", "判负", "已出局"].includes(state[row.seat]));
+      score.textContent = row.score;
+      kills.textContent = row.kills + (liveKills[row.seat] || 0);
+      ammoLabel.textContent = remaining === null ? "弹药 —" : "弹药 "+remaining+"/"+initial.ammo_capacity;
+      for (const [index, cell] of cells.entries()) cell.classList.toggle("loaded", index < remaining);
+    }
+  }
+  const progress = mode + " · 已完成 " + summary.rounds.length + " 局";
+  if (completed.textContent !== progress) completed.textContent = progress;
+}
+function showReady() {
+  next.disabled = false;
+  next.textContent = summary.rounds.length ? "下一局" : "开始首局";
+}
+function sendKeys() {
+  if (!run?.token || !human) return;
+  const body = JSON.stringify({token:run.token, round:run.number, keys:[...keys]});
+  inputQueue = inputQueue.then(() => fetch("/api/input", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body,
+  })).catch(() => {});
+}
+function releaseKeys() {
+  if (!keys.size) return;
+  keys.clear();
+  sendKeys();
+}
+function handleKey(event, pressed) {
+  if (settling || !run?.token || !human || !driverKeys.has(event.code)) return;
+  event.preventDefault();
+  if (pressed === keys.has(event.code)) return;
+  if (pressed) keys.add(event.code);
+  else keys.delete(event.code);
+  sendKeys();
+}
+window.addEventListener("keydown", event => handleKey(event, true));
+window.addEventListener("keyup", event => handleKey(event, false));
+window.addEventListener("blur", releaseKeys);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseKeys(); });
+
+function closeRound() {
+  run?.stream.close();
+  run = null;
+  keys.clear();
+}
+async function refreshSummary() {
+  try {
+    const response = await fetch("/api/summary?id=" + encodeURIComponent(id));
+    if (!response.ok) return;
+    summary = await response.json();
+    if (summary.settled_at) {
+      location.replace("/results?id=" + encodeURIComponent(id));
+      return;
+    }
+    scoreboard();
+    showReady();
+  } catch {
+    // The current screen remains usable if the connection comes back.
+  }
+}
+next.onclick = () => {
+  next.disabled = true;
+  next.textContent = "下一局";
+  status.textContent = "正在准备本局…";
+  const stream = new EventSource("/api/live?id=" + encodeURIComponent(id));
+  run = {stream};
+  canvas.focus({preventScroll:true});
+  stream.onmessage = event => {
+    if (settling || run?.stream !== stream) return;
+    const packet = JSON.parse(event.data);
+    if (packet.type === "round") {
+      run.token = packet.token;
+      run.number = packet.number;
+      keys.clear();
+      arena.start(packet.arena, packet.frame, names);
+      scoreboard(packet.frame);
+    } else if (packet.type === "frame") {
+      arena.update(packet.frame, packet.events);
+      scoreboard(packet.frame, packet.kills);
+      const message = "第 " + run.number + " 局 · 剩余 " + clock(packet.frame.time_left_ticks) +
+                      " · 结算统计已完成的局";
+      if (status.textContent !== message) status.textContent = message;
+    } else if (packet.type === "round_end") {
+      summary = packet.summary;
+      arena.finish(packet.frame);
+      closeRound();
+      scoreboard(packet.frame, [], true);
+      const finished = summary.rounds.at(-1);
+      const winner = finished.entrants.find(row => row.score === 1);
+      status.textContent = "第 " + finished.number + " 局结束 · " + (winner ? names[winner.seat]+"得 1 分" : "无人得分");
+      showReady();
+    } else if (packet.type === "failed") {
+      arena.finish();
+      closeRound();
+      status.textContent = packet.message;
+      showReady();
+    }
+  };
+  stream.onerror = () => {
+    if (settling || run?.stream !== stream) return;
+    arena.finish();
+    closeRound();
+    status.textContent = "对战连接已中断。";
+    showReady();
+    refreshSummary();
+  };
+};
+settle.onclick = async () => {
+  settling = true;
+  settle.disabled = next.disabled = true;
+  try {
+    const response = await fetch("/api/settle", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id}),
+    });
+    if (!response.ok) throw Error("settle");
+    closeRound();
+    location.href = "/results?id=" + encodeURIComponent(id);
+  } catch {
+    settling = false;
+    settle.disabled = false;
+    status.textContent = "结算失败，请重试。";
+    if (!run) showReady();
+  }
+};
+
+scoreboard();
+showReady();
+if (summary.rounds.length) status.textContent = "已恢复这场比赛，可继续下一局或结算。";

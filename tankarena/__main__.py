@@ -51,7 +51,7 @@ def preview(args):
 def local_play(args):
     from .local_play import serve
 
-    serve(args.port, seed=args.seed, rounds=args.rounds, show_browser=args.open)
+    serve(args.port, seed=args.seed, db_path=args.db, show_browser=args.open)
 
 
 def main(argv=None):
@@ -66,7 +66,7 @@ def main(argv=None):
 
     ui = commands.add_parser("ui", help="start the local browser menu for player and AI matches")
     ui.add_argument("--port", type=int, default=8766)
-    ui.add_argument("--rounds", type=int, default=4)
+    ui.add_argument("--db", type=Path, default=Path("out/tankarena.sqlite3"))
     ui.add_argument("--seed", type=int)
     ui.add_argument("--open", action="store_true", help="open the menu in a browser")
     ui.set_defaults(run=local_play)
