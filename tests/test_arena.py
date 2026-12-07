@@ -1,6 +1,6 @@
 import unittest
 from itertools import combinations
-from math import hypot, pi
+from math import cos, hypot, pi, sin
 from unittest.mock import Mock
 
 from tankarena.engine import Box, Game, Mine, Projectile
@@ -120,14 +120,33 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(reflected.hits, [0])
         self.assertEqual(reflected.bounces, 1)
 
-    def test_magazine_bursts_and_regenerates_while_firing_without_active_limit(self):
+    def test_held_trigger_fires_one_projectile_in_the_barrel_direction_while_turning(self):
+        game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))))
+        aim = game.rules.tank.turn_speed / game.rules.ticks_per_second
+        shots = []
+        for _ in range(8):
+            shots.extend(e for e in game.step({0: Action(turn=1, fire=True)}) if e["kind"] == "shot")
+        self.assertEqual(len(shots), 1)
+        self.assertEqual(game.tanks[0].ammo, 4)
+        self.assertTrue(game.snapshot(0)["tanks"][0]["fire_latched"])
+        self.assertAlmostEqual(shots[0]["x"], 45 + 17 * cos(aim))
+        self.assertAlmostEqual(shots[0]["y"], 40 + 17 * sin(aim))
+        shot, = game.projectiles
+        self.assertAlmostEqual(shot.vx, 200 * cos(aim))
+        self.assertAlmostEqual(shot.vy, 200 * sin(aim))
+        game.step({0: Action(turn=1)})
+        self.assertFalse(game.snapshot(0)["tanks"][0]["fire_latched"])
+        events = game.step({0: Action(turn=1, fire=True)})
+        self.assertEqual([e["tick"] for e in events if e["kind"] == "shot"], [9])
+
+    def test_magazine_taps_and_regenerates_while_firing_without_active_limit(self):
         game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))))
         shooter = game.tanks[0]
-        firing = {0: Action(fire=True)}
         shots = []
-        for _ in range(181):
-            shots.extend(e["tick"] for e in game.step(firing) if e["kind"] == "shot")
-        self.assertEqual(shots, [0, 1, 2, 3, 4, 60, 120, 180])
+        for tick in range(181):
+            action = Action(fire=tick % 2 == 0)
+            shots.extend(e["tick"] for e in game.step({0: action}) if e["kind"] == "shot")
+        self.assertEqual(shots, [0, 2, 4, 6, 8, 60, 120, 180])
         self.assertEqual(game.active_for(0), 8)
         self.assertEqual(shooter.ammo, 0)
         own = game.snapshot(0)["tanks"][0]
@@ -137,21 +156,31 @@ class ArenaTests(unittest.TestCase):
         game = new_game(open_arena(14, 2, ((15, 40, 0), (1000, 120, pi))))
         shooter = game.tanks[0]
         firing = {0: Action(fire=True)}
-        for _ in range(5):
-            game.step(firing)
+        for tick in range(10):
+            game.step({0: Action(fire=tick % 2 == 0)})
         shooter.angle = pi
-        for _ in range(178):
+        for _ in range(177):
             self.assertNotIn("shot", {e["kind"] for e in game.step(firing)})
-        self.assertEqual(game.tick, 183)
+        self.assertEqual(game.tick, 187)
         own = game.snapshot(0)["tanks"][0]
         self.assertEqual((own["ammo"], own["regen_ticks"], own["reload_ticks"]), (3, 1, 1))
         game.step(firing)
-        self.assertEqual(game.tick, 184)
+        self.assertEqual(game.tick, 188)
         own = game.snapshot(0)["tanks"][0]
         self.assertEqual((own["ammo"], own["regen_ticks"], own["reload_ticks"]), (5, 0, 0))
         shooter.angle = 0
         self.assertIn("shot", {e["kind"] for e in game.step(firing)})
         self.assertEqual(game.active_for(0), 6)
+
+    def test_empty_held_trigger_can_fire_once_after_regeneration(self):
+        game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))))
+        for tick in range(10):
+            game.step({0: Action(fire=tick % 2 == 0)})
+        shots = []
+        for _ in range(121):
+            shots.extend(e["tick"] for e in game.step({0: Action(fire=True)}) if e["kind"] == "shot")
+        self.assertEqual(shots, [60])
+        self.assertEqual(game.tanks[0].ammo, 1)
 
     def test_item_cooldown_does_not_block_normal_fire_or_change_ammo_refill(self):
         game = new_game(open_arena(14, 2, ((45, 40, 0), (1000, 120, pi))), powerups=True)
@@ -160,6 +189,7 @@ class ArenaTests(unittest.TestCase):
         game.step({0: Action(fire=True)})
         self.assertEqual(shooter.ammo, 4)
         deadlines = (shooter.regen_at, shooter.reload_at)
+        game.step({})
         events = game.step({0: Action(fire=True, use_item=True)})
         self.assertIn("used", {e["kind"] for e in events})
         self.assertNotIn("shot", {e["kind"] for e in events})

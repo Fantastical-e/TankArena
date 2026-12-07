@@ -40,6 +40,7 @@ def build_strategy(init, rng):
     def decide(observation):
         own = next(tank for tank in observation["tanks"] if tank["id"] == init["self_id"])
         assert (own["ammo"], own["regen_ticks"], own["reload_ticks"], own["item_cooldown_ticks"]) == (5, 0, 0, 0)
+        assert own["fire_latched"] is False
         return {"move": 0, "turn": 0, "fire": False, "use_item": False,
                 "hold_ticks": min(5, observation["time_left_ticks"])}
     return decide

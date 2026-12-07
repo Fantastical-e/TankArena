@@ -23,6 +23,7 @@ class Tank:
     item_ready_at: int = 0
     item: str | None = None
     item_pressed: bool = False
+    fire_latched: bool = False
     item_charges: int = 0
     ammo: int = 0
     regen_at: int | None = None
@@ -129,7 +130,8 @@ class Game:
                 data.update(item_cooldown_ticks=max(0, tank.item_ready_at - self.tick),
                             active_projectiles=self.active_for(tank.id), item=tank.item,
                             item_charges=tank.item_charges, ammo=tank.ammo,
-                            regen_ticks=regen_ticks, reload_ticks=reload_ticks)
+                            regen_ticks=regen_ticks, reload_ticks=reload_ticks,
+                            fire_latched=tank.fire_latched)
             tanks.append(data)
         projectiles = [asdict(shot) for shot in self.projectiles]
         return {
@@ -317,6 +319,8 @@ class Game:
     def weapon(self, tank, action, tanks):
         pressed = action.use_item and not tank.item_pressed
         tank.item_pressed = action.use_item
+        if not action.fire:
+            tank.fire_latched = False
         if (self.rules.powerups_enabled and pressed and tank.item is not None
                 and self.tick >= tank.item_ready_at and self.use_item(tank, tanks)):
             self.emit("used", seat=tank.id, item=tank.item)
@@ -324,8 +328,8 @@ class Game:
             if tank.item_charges == 0:
                 tank.item = None
             tank.item_ready_at = self.tick + self.rules.powerups.cooldown_ticks
-        elif action.fire:
-            self.fire(tank)
+        elif action.fire and not tank.fire_latched:
+            tank.fire_latched = self.fire(tank)
 
     def muzzle(self, tank, radius):
         offset = self.rules.tank.muzzle_offset

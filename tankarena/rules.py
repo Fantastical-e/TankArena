@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 3
-RULESET = "0.8"
+RULESET = "0.9"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
