@@ -15,14 +15,14 @@ from .runner import Entry
 def parse_entry(value):
     name, separator, source = value.partition("=")
     if not separator or not 1 <= len(name.strip()) <= 48 or not source:
-        raise ValueError("entries use NAME=PATH or NAME=PATH@COMMIT")
+        raise ValueError("entries use NAME=PATH/bot_MODEL.py[@COMMIT]")
     path, marker, commit = source.rpartition("@")
     if not marker:
         path, commit = source, None
-    directory = Path(path).resolve()
-    if not directory.is_dir():
-        raise ValueError(f"strategy directory does not exist: {directory}")
-    return Entry(name.strip(), directory, commit)
+    script = Path(path).absolute()
+    if not script.parent.is_dir():
+        raise ValueError(f"strategy checkout does not exist: {script.parent}")
+    return Entry(name.strip(), script, commit)
 
 
 def play(args):
@@ -75,7 +75,7 @@ def main(argv=None):
     match.add_argument("--seed", type=int)
     match.add_argument("--powerups", action="store_true", help="enable delayed power-up boxes")
     match.add_argument("--out", type=Path, default=Path("out/result.json"))
-    match.add_argument("--bot", action="append", required=True, metavar="NAME=PATH[@COMMIT]")
+    match.add_argument("--bot", action="append", required=True, metavar="NAME=PATH/bot_MODEL.py[@COMMIT]")
     match.add_argument("--rounds", type=int, default=4)
     match.add_argument("--trusted-local", action="store_true",
                        help="only run code you trust, directly on this computer")

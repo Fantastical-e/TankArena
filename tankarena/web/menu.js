@@ -1,6 +1,5 @@
 const initial = JSON.parse(document.querySelector("#initial").textContent);
-const choices = [...document.querySelectorAll("[data-mode]")];
-const error = document.querySelector("#error");
+const practice = document.querySelector("#practice");
 const picker = document.querySelector("#seat-picker");
 const form = document.querySelector("#seat-form");
 const confirm = document.querySelector("#confirm-seat");
@@ -27,31 +26,31 @@ for (const [seat, name] of initial.names.entries()) {
   options.append(option);
 }
 
-async function createSeries(payload, feedback) {
+async function createSeries(seat) {
   if (creating) return;
   creating = true;
-  for (const choice of choices) choice.disabled = true;
+  practice.disabled = true;
   confirm.disabled = cancel.disabled = true;
-  feedback.hidden = true;
+  seatError.hidden = true;
   try {
     const response = await fetch("/api/series", {
-      method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload),
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({mode:"human", player_seat:seat}),
     });
     if (!response.ok) throw Error("create");
     const {id} = await response.json();
     location.href = "/battle?id=" + encodeURIComponent(id);
   } catch {
     creating = false;
-    for (const choice of choices) choice.disabled = false;
+    practice.disabled = false;
     cancel.disabled = false;
     confirm.disabled = !form.elements.player_seat.value;
-    feedback.textContent = "创建比赛失败，请重试。";
-    feedback.hidden = false;
+    seatError.textContent = "创建比赛失败，请重试。";
+    seatError.hidden = false;
   }
 }
 
-document.querySelector('[data-mode="ai"]').onclick = () => createSeries({mode:"ai"}, error);
-document.querySelector('[data-mode="human"]').onclick = () => {
+practice.onclick = () => {
   form.reset();
   seatError.hidden = true;
   confirm.disabled = true;
@@ -61,7 +60,7 @@ form.onchange = () => { confirm.disabled = creating || !form.elements.player_sea
 form.onsubmit = event => {
   event.preventDefault();
   const seat = form.elements.player_seat.value;
-  if (seat && !confirm.disabled) createSeries({mode:"human", player_seat:Number(seat)}, seatError);
+  if (seat && !confirm.disabled) createSeries(Number(seat));
 };
 cancel.onclick = () => picker.close();
 picker.addEventListener("cancel", event => { if (creating) event.preventDefault(); });

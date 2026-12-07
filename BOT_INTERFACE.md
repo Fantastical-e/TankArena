@@ -1,6 +1,6 @@
 # TankArena 策略接入接口
 
-版本 **4**。对局几何和计分以 [比赛规则](RULES.md) 为准。开发时将 [tankarena_sdk.py](tankarena_sdk.py) 和 [tankarena_geometry.py](tankarena_geometry.py) 放在同一个 Python 模块搜索路径下。正式赛沙箱提供这两个公共文件和本队提交的策略。升级策略时请更新握手版本，删除动作中的 `use_item` 字段。
+版本 **4**。对局几何和计分以 [比赛规则](RULES.md) 为准。用 **Python 3.12** 编写一个 `bot_<模型名>.py`。代码可直接实现下述消息协议，也可导入 [官方 SDK](tankarena_sdk.py) 的 `serve`。正式赛和本地裁判会提供 SDK 与 [公共弹道几何](tankarena_geometry.py) 的模块搜索路径。自测与交付步骤见 [参赛任务书](AGENTS.md)。
 
 ## 消息与时序
 

@@ -1,28 +1,24 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from io import BufferedReader
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from queue import Empty, Full, Queue
 from re import fullmatch
-from shutil import copyfileobj
 from subprocess import DEVNULL, PIPE, Popen, run
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from time import monotonic
 from uuid import uuid4
-from zipfile import ZipFile
 import json
 import os
-import stat
 import sys
 
 from .protocol import MAX_ACTION_BYTES
 
 SDK = Path(__file__).resolve().parent.parent / "tankarena_sdk.py"
 SDK_GEOMETRY = SDK.with_name("tankarena_geometry.py")
-SAFE_SUFFIXES = {".py", ".json", ".txt", ".csv"}
-MAX_STRATEGY_BYTES = 8 * 1024 * 1024
 LAUNCH = "import runpy, sys; sys.path[:0] = sys.argv[1:3]; runpy.run_path(sys.argv[3], run_name='__main__')"
+CHECK_PYTHON = "import sys; sys.exit(not (sys.implementation.name == 'cpython' and sys.version_info[:2] == (3, 12)))"
 
 
 class SandboxError(ValueError):
@@ -32,8 +28,12 @@ class SandboxError(ValueError):
 @dataclass(frozen=True)
 class Entry:
     name: str
-    directory: Path
+    script: Path
     commit: str | None = None
+
+    def __post_init__(self):
+        if not fullmatch(r"bot_[^\W_][\w.-]*\.py", self.script.name):
+            raise ValueError("strategy filename must be bot_<model_name>.py")
 
 
 @dataclass
@@ -166,12 +166,11 @@ def unique_fields(pairs):
     return output
 
 
-def trusted_bot(directory):
-    entry = directory / "bot.py"
-    if not entry.is_file():
-        raise ValueError(f"missing bot entry point: {entry}")
+def trusted_bot(script):
+    if not script.is_file():
+        raise ValueError(f"missing strategy file: {script}")
     return BotProcess([sys.executable, "-I", "-B", "-u", "-c", LAUNCH,
-                       str(SDK.parent), str(directory), str(entry)])
+                       str(SDK.parent), str(script.parent), str(script)])
 
 
 def require_isolation(image):
@@ -186,55 +185,46 @@ def require_isolation(image):
     inspect = run(["docker", "image", "inspect", image], stdout=DEVNULL, stderr=DEVNULL, check=False)
     if inspect.returncode:
         raise ValueError("the pinned image must be preloaded on the referee host")
+    python = run(["docker", "run", "--rm", "--runtime", "runsc", "--pull", "never",
+                  "--network", "none", "--read-only", "--cap-drop", "ALL",
+                  "--security-opt", "no-new-privileges", "--user", "65534:65534",
+                  "--entrypoint", "python", image, "-I", "-B", "-c", CHECK_PYTHON],
+                 stdout=DEVNULL, stderr=DEVNULL, check=False, timeout=30)
+    if python.returncode:
+        raise ValueError("cannot verify CPython 3.12 in the pinned referee image")
 
 
 @contextmanager
 def stage_strategy(entry):
-    """Export only the pinned Git tree into a fresh per-match directory."""
+    """Copy the registered regular file from the pinned commit."""
     if not entry.commit or not fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", entry.commit):
         raise ValueError(f"formal entry for {entry.name} requires a full Git commit SHA")
+    git = ["git", "--no-replace-objects", "-C", str(entry.script.parent)]
+    kind = run([*git, "cat-file", "-t", entry.commit], capture_output=True, check=False)
+    if kind.returncode or kind.stdout.strip() != b"commit":
+        raise ValueError(f"cannot find the pinned commit for {entry.name}")
+    listing = run([*git, "--literal-pathspecs", "ls-tree", "-z", entry.commit, "--", entry.script.name],
+                  capture_output=True, check=False)
+    metadata, separator, filename = listing.stdout.partition(b"\t")
+    mode, _, object_id = metadata.partition(b" blob ")
+    if (listing.returncode or not separator or filename != os.fsencode(entry.script.name) + b"\0"
+            or mode not in (b"100644", b"100755")):
+        raise ValueError(f"{entry.script.name} is not a regular file in the pinned commit for {entry.name}")
     with TemporaryDirectory(prefix="tankarena-strategy-") as tmp:
-        root = Path(tmp)
-        archive = root / "strategy.zip"
-        source = root / "strategy"
-        source.mkdir()
-        with archive.open("wb") as output:
-            result = run(["git", "-C", str(entry.directory), "archive", "--format=zip", entry.commit],
+        script = Path(tmp) / entry.script.name
+        with script.open("xb") as output:
+            result = run([*git, "cat-file", "blob", object_id.decode("ascii")],
                          stdout=output, stderr=PIPE, check=False)
         if result.returncode:
-            raise ValueError(f"cannot export pinned strategy for {entry.name}")
-        with ZipFile(archive) as zipped:
-            total = 0
-            seen = set()
-            for member in zipped.infolist():
-                name = PurePosixPath(member.filename)
-                if (not name.parts or name.is_absolute() or len(name.parts) > 8
-                        or any(not fullmatch(r"[A-Za-z0-9_.-]+", part)
-                               or part in (".", "..") for part in name.parts)
-                        or stat.S_ISLNK(member.external_attr >> 16)):
-                    raise ValueError(f"unsupported path in strategy for {entry.name}")
-                if member.is_dir():
-                    continue
-                if name.suffix not in SAFE_SUFFIXES or name.name.startswith("."):
-                    continue
-                normalized = name.as_posix()
-                if normalized.casefold() in seen:
-                    raise ValueError(f"duplicate path in strategy for {entry.name}")
-                seen.add(normalized.casefold())
-                total += member.file_size
-                if total > MAX_STRATEGY_BYTES:
-                    raise ValueError(f"strategy for {entry.name} exceeds {MAX_STRATEGY_BYTES} bytes")
-                target = source.joinpath(*name.parts)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with zipped.open(member) as src, target.open("xb") as dst:
-                    copyfileobj(src, dst)
-        if not (source / "bot.py").is_file():
-            raise ValueError(f"missing bot.py in the pinned strategy for {entry.name}")
-        yield source
+            raise ValueError(f"cannot export the pinned strategy file for {entry.name}")
+        # The container runs under a different UID and only this directory is mounted.
+        script.parent.chmod(0o755)
+        script.chmod(0o644)
+        yield script
 
 
-def isolated_bot(directory, image):
-    sources = (str(directory), str(SDK), str(SDK_GEOMETRY))
+def isolated_bot(script, image):
+    sources = (str(script.parent), str(SDK), str(SDK_GEOMETRY))
     if any("," in source for source in sources):
         raise ValueError("sandbox input paths cannot contain commas")
     container = f"tankarena-{uuid4().hex}"
@@ -247,6 +237,7 @@ def isolated_bot(directory, image):
         "--mount", f"type=bind,src={sources[0]},dst=/strategy,readonly",
         "--mount", f"type=bind,src={sources[1]},dst=/tankarena_sdk.py,readonly",
         "--mount", f"type=bind,src={sources[2]},dst=/tankarena_geometry.py,readonly",
-        image, "python", "-I", "-B", "-u", "-c", LAUNCH, "/", "/strategy", "/strategy/bot.py",
+        "--entrypoint", "python", image,
+        "-I", "-B", "-u", "-c", LAUNCH, "/", "/strategy", f"/strategy/{script.name}",
     ]
     return BotProcess(command, container=container)

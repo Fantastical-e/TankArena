@@ -257,4 +257,4 @@ settle.onclick = async () => {
 
 scoreboard();
 showReady();
-if (!initial.can_start) status.textContent = "旧规则记录";
+if (!initial.can_start) status.textContent = "历史对战";

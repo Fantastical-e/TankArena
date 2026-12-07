@@ -144,7 +144,7 @@ def run_match(entries, seed, rules, round_count, *, trusted, image=None):
         require_isolation(image)
     rounds = []
     with ExitStack() as staging:
-        sources = [e.directory if trusted else staging.enter_context(stage_strategy(e)) for e in entries]
+        sources = [e.script if trusted else staging.enter_context(stage_strategy(e)) for e in entries]
         for plan in schedule(seed, len(entries), round_count):
             with ExitStack() as running:
                 bots = []
@@ -157,7 +157,7 @@ def run_match(entries, seed, rules, round_count, *, trusted, image=None):
         "engine": __version__, "ruleset": RULESET, "rules": rules.public(),
         "status": "local_trial" if trusted else "isolated_match",
         "seed": seed, "image": None if trusted else image,
-        "entries": [{"name": entry.name, "commit": entry.commit} for entry in entries],
+        "entries": [{"name": entry.name, "script": entry.script.name, "commit": entry.commit} for entry in entries],
         "rounds": rounds,
         "totals": tally(rounds, len(entries)),
     }

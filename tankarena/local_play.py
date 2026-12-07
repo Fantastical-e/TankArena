@@ -1,8 +1,6 @@
 """Local browser menu, manually started rounds and results."""
 
 from collections import deque
-from contextlib import ExitStack
-from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from json import dumps, loads
 from pathlib import Path
@@ -20,10 +18,8 @@ from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
 from .protocol import Action, IDLE
 from .rules import COLORS, PROTOCOL, RULESET, BulletRules, Rules
-from .runner import trusted_bot
 
 UI = Path(__file__).with_name("web")
-EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
 ITEMS = {"laser": "反弹激光", "shield": "无敌护盾", "mine": "地雷", "guided": "手控弹"}
@@ -105,15 +101,14 @@ class RoundStopped(Exception):
 
 
 class LocalRound:
-    def __init__(self, series_id, player_seat, plan, *, rules, practice):
+    def __init__(self, series_id, player_seat, plan, *, rules):
         self.series_id = series_id
         self.player_seat = player_seat
-        self.keyboard = Keyboard() if player_seat is not None else None
+        self.keyboard = Keyboard()
         self.token = token_urlsafe(18)
         self.stopped = Event()
         self.plan = plan
         self.rules = rules
-        self.practice = practice
 
     def run(self, send, save):
         plan = self.plan
@@ -127,8 +122,7 @@ class LocalRound:
             nonlocal deadline, final_frame
             if self.stopped.is_set():
                 raise RoundStopped
-            if (self.practice and game.reason is None
-                    and game.tanks[self.player_seat].state != "alive"):
+            if game.reason is None and game.tanks[self.player_seat].state != "alive":
                 game.finish("practice_eliminated", [])
             if game.tick == 0:
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
@@ -152,20 +146,9 @@ class LocalRound:
                 deadline = current
             self.stopped.wait(max(0, deadline - current))
 
-        with ExitStack() as stack:
-            bots = []
-            if self.keyboard is not None:
-                self.keyboard.begin(plan.number)
-            for seat in range(len(NAMES)):
-                if seat == self.player_seat:
-                    bot = self.keyboard
-                elif self.practice:
-                    bot = Stationary()
-                else:
-                    bot = trusted_bot(EXAMPLES)
-                    stack.callback(bot.close)
-                bots.append(bot)
-            record = play_round(plan, self.rules, bots, observe=observe)
+        self.keyboard.begin(plan.number)
+        bots = [self.keyboard if seat == self.player_seat else Stationary() for seat in range(len(NAMES))]
+        record = play_round(plan, self.rules, bots, observe=observe)
         summary = save(self, record, events, kills)
         send("round_end", frame=final_frame, summary=summary, events=traces)
 
@@ -179,23 +162,17 @@ class LocalServer(ThreadingHTTPServer):
         super().__init__(address, LocalHandler)
 
     def create_series(self, mode, player_seat=None):
-        if mode == "human":
-            if type(player_seat) is not int or not 0 <= player_seat < len(NAMES):
-                raise ValueError("请选择要接管的坦克。")
-        elif mode != "ai" or player_seat is not None:
-            raise ValueError("参赛方式或玩家座位无效。")
+        if mode == "ai":
+            raise ValueError("等待参赛策略。")
+        if mode != "human" or type(player_seat) is not int or not 0 <= player_seat < len(NAMES):
+            raise ValueError("请选择要接管的坦克。")
         seed = randbits(53) if self.seed is None else self.seed
         series_id = token_urlsafe(18)
-        digest = sha256((EXAMPLES / "bot.py").read_bytes()).hexdigest()
-        roster = [{"name": name, "kind": "ai", "source": "examples/bot.py", "sha256": digest}
+        roster = [{"name": name, "kind": "ai", "source": "stationary", "controller": "stationary"}
                   for name in NAMES]
-        if mode == "human":
-            replaced = roster[player_seat]
-            roster[player_seat] = {"name": replaced["name"], "kind": "human",
-                                   "source": "keyboard", "replaces": replaced}
-            for seat, entrant in enumerate(roster):
-                if seat != player_seat:
-                    entrant["controller"] = "stationary"
+        replaced = roster[player_seat]
+        roster[player_seat] = {"name": replaced["name"], "kind": "human",
+                               "source": "keyboard", "replaces": replaced}
         rules = Rules(powerups_enabled=True)
         self.history.create(series_id, mode, seed, __version__, RULESET, rules.public(), roster)
         return series_id
@@ -207,6 +184,8 @@ class LocalServer(ThreadingHTTPServer):
                 raise ValueError("这场比赛已经结算或不存在。")
             if not current_version(series):
                 raise ValueError("此记录使用其他版本的裁判，请先结算再开始新赛。")
+            if not is_practice(series["roster"]):
+                raise ValueError("这场旧对战可查看和结算。请从主菜单开始玩家练习。")
             if self.active is not None and not self.active.stopped.is_set():
                 raise ValueError("已有一局正在进行。")
             played = self.history.arenas(series_id)
@@ -214,8 +193,7 @@ class LocalServer(ThreadingHTTPServer):
             player_seat = next((seat for seat, entry in enumerate(series["roster"])
                                 if entry["kind"] == "human"), None)
             rules = Rules(powerups_enabled=series["rules"]["powerups_enabled"])
-            practice = is_practice(series["roster"])
-            self.active = LocalRound(series_id, player_seat, plan, rules=rules, practice=practice)
+            self.active = LocalRound(series_id, player_seat, plan, rules=rules)
             return self.active
 
     def release_round(self, live):
@@ -295,7 +273,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 game = Game(plan.arena, preview_rules, range(len(NAMES)), plan.item_seed)
                 data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=settings["tank"],
                             ammo_capacity=ammo_capacity, colors=COLORS, items=ITEMS,
-                            can_start=current_version(series))
+                            can_start=current_version(series) and is_practice(series["roster"]))
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 
@@ -373,7 +351,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 return
             number = message.get("round")
             keys = message.get("keys")
-            if (live.keyboard is None or type(number) is not int or message.keys() != {"token", "round", "keys"}
+            if (type(number) is not int or message.keys() != {"token", "round", "keys"}
                     or not isinstance(keys, list) or any(not isinstance(key, str) or key not in KEYS for key in keys)):
                 self.send_error(400)
                 return
