@@ -7,6 +7,7 @@ from .runner import Entry
 
 
 COLORS_ORDER = (1, 0, 2, 3)
+COLOR_KEYS = ("green", "red", "blue", "purple")
 
 
 def strategy_path(root, filename):
@@ -23,26 +24,34 @@ def strategy_path(root, filename):
 
 def discover(root, preferred_green=None):
     config = root / "local_roster.json"
+    filenames = [preferred_green] if preferred_green is not None else []
     if preferred_green is None and config.is_file():
         try:
             settings = loads(config.read_text(encoding="utf-8"))
-            preferred_green = settings["green"]
-            strategy_path(root, preferred_green)
+            if not isinstance(settings, dict) or not settings or set(settings) - set(COLOR_KEYS):
+                raise ValueError("unknown seat")
+            # The arena with N entrants always uses the first N seats in this order.
+            # A contiguous prefix keeps sorted, unconfigured bots compatible.
+            order = COLOR_KEYS[:len(settings)]
+            filenames = [strategy_path(root, settings[color]).name for color in order]
+            if len(set(filenames)) != len(filenames):
+                raise ValueError("duplicate strategy")
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise ValueError("local_roster.json 的 green 必须指向现有的策略文件。") from error
+            raise ValueError("local_roster.json 请按 green、red、blue、purple 顺序指定各自存在且不同的策略。") from error
+    order = {filename: index for index, filename in enumerate(filenames)}
     paths = []
     for path in sorted(root.glob("bot_*.py"), key=lambda p: (p.name.casefold(), p.name)):
         try:
             paths.append(strategy_path(root, path.name))
         except ValueError:
             continue
-    paths.sort(key=lambda path: path.name != preferred_green)
+    paths.sort(key=lambda path: order.get(path.name, len(order)))
     return paths
 
 
 def entrant(path):
     name = path.stem[4:].replace("_", " ")
-    name = name[:1].upper() + name[1:]
+    name = "DeepSeek" if name == "deepseek" else name[:1].upper() + name[1:]
     return {
         "name": name, "kind": "ai", "controller": "strategy", "source": path.name,
         "sha256": sha256(path.read_bytes()).hexdigest(),

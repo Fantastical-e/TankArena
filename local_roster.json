@@ -1,3 +1,5 @@
 {
-  "green": "bot_codex.py"
+  "green": "bot_codex.py",
+  "red": "bot_gemini.py",
+  "blue": "bot_deepseek.py"
 }
