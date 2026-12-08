@@ -19,7 +19,7 @@
 ## 地图与观测
 
 - `arena` 提供 `width`、`height`、`cell_size`、`wall_width` 和 `walls`。墙段为 `[x1, y1, x2, y2]`，表示中心线。坐标原点在左上，X 向右，Y 向下。角度以弧度表示，朝右为 0，顺时针递增。
-- `rules` 提供 `ticks_per_second`、`round_limit_ticks`、`powerups_enabled` 和 `tank`、`bullet`、`powerups` 参数对象。`rules.tank` 中的 `radius` 是碰撞半径，`muzzle_offset` 是车心到炮口的距离，`body_length` 和 `body_width` 是车身绘制尺寸。`rules.bullet` 中的 `magazine_size`、`regen_ticks`、`reload_ticks` 分别是弹匣容量、逐发补弹间隔和停火补满所需步数。`rules.powerups.cooldown_ticks` 是道具使用冷却，`box_interval_ticks` 是首次刷箱及后续每次尝试的间隔，默认 1800 步。
+- `rules` 提供 `ticks_per_second`、`round_limit_ticks`、`powerups_enabled` 和 `tank`、`bullet`、`powerups` 参数对象。`rules.tank` 中的 `radius` 是碰撞半径，`muzzle_offset` 是车心到炮口的距离，`body_length` 和 `body_width` 是车身绘制尺寸。`rules.bullet` 中的 `magazine_size`、`regen_ticks`、`reload_ticks` 分别是弹匣容量、逐发补弹间隔和停火补满所需步数。`rules.powerups.cooldown_ticks` 是道具使用冷却，`box_interval_ticks` 是首次刷箱时刻及后续刷箱间隔下限（默认 960 步，即 16 秒），`box_interval_max_ticks` 是后续刷箱间隔上限（默认 1200 步，即 20 秒）。
 - `tanks` 中每辆车提供 `id`、`x`、`y`、`angle`、`vx`、`vy`、`shield_ticks`。自己的条目另有 `item_cooldown_ticks`、`active_projectiles`（在场普通弹数）、`ammo`、`regen_ticks`、`reload_ticks`、`fire_latched`、`item`、`item_charges`。`regen_ticks` 是离下一次自动补到子弹的剩余步数，`reload_ticks` 是从最后一次成功发射普通弹计起离停火补满的剩余步数。弹匣满时两项为 0。`fire_latched` 为真表示须先松开扳机才能再次开火。空槽的 `item` 为 `null`，道具名为 `laser`、`shield`、`mine` 或 `guided`。
 - `projectiles` 元素包含 `id`、`owner_id`、`kind`、`x`、`y`、`vx`、`vy`、`bounces`、`life_ticks` 和 `angle`。普通弹的 `kind` 为 `bullet`，`angle` 为 `null`。手控弹的 `kind` 为 `guided`，总是有可用的朝向。`guided_projectile` 直接给出己方手控弹的同一份数据，未发射或已经离场时为 `null`。
 - `boxes` 提供 `id`、`kind`、`x`、`y`、`life_ticks`。`mines` 提供 `id`、`owner_id`、`x`、`y`、`arm_ticks`。所有队伍只在地雷落地后的 1 秒公开窗口内看得到它，布防后所有队伍的观测均隐藏，裁判不会补发错过的位置。时长字段统一以物理步为单位。

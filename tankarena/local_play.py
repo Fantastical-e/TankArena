@@ -42,6 +42,13 @@ def current_version(series):
 def spectator_frame(game, player_seat=None):
     frame = game.snapshot(-1)
     frame["ammo"] = [tank.ammo if tank.state == "alive" else None for tank in game.tanks]
+    frame["items"] = [
+        {"kind": tank.item, "charges": tank.item_charges} if tank.state == "alive" and tank.item else None
+        for tank in game.tanks
+    ]
+    frame["shield_max_ticks"] = game.rules.powerups.shield_life_ticks
+    frame["box_max_ticks"] = game.rules.powerups.box_life_ticks
+    frame["mine_arm_ticks"] = game.rules.powerups.mine_arm_ticks
     if player_seat is not None:
         tank = game.tanks[player_seat]
         frame["player_item"] = {"kind": tank.item, "charges": tank.item_charges}
@@ -139,8 +146,13 @@ class LocalRound:
                 return
             events.extend(game.events)
             add_kills(kills, game.events)
-            traces.extend(event for event in game.events
-                          if event["kind"] in ("bounce", "shot", "projectile_end", "laser", "mine_exploded"))
+            for event in game.events:
+                kind = event["kind"]
+                if kind in ("bounce", "shot", "projectile_end", "laser", "mine_exploded", "mine_placed", "eliminated"):
+                    traces.append(event)
+                elif kind in ("pickup", "used", "shield_blocked"):
+                    tank = game.tanks[event["seat"]]
+                    traces.append({**event, "x": tank.x, "y": tank.y})
             if game.reason is not None:
                 final_frame = spectator_frame(game, self.player_seat)
                 return

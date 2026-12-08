@@ -102,6 +102,7 @@ class Game:
         self.scores = {tank.id: Fraction(0) for tank in self.tanks}
         self.box_contents = Random(derive_seed(item_seed, "contents"))
         self.box_locations = Random(derive_seed(item_seed, "sites"))
+        self.box_schedule = Random(derive_seed(item_seed, "schedule"))
         self.mine_ties = Random(derive_seed(item_seed, "mine-ties"))
         self.next_box = rules.powerups.box_interval_ticks
 
@@ -257,7 +258,9 @@ class Game:
         if self.tick < self.next_box:
             return
         rules = self.rules.powerups
-        self.next_box += rules.box_interval_ticks
+        lo = rules.box_interval_ticks
+        hi = max(lo, rules.box_interval_max_ticks)
+        self.next_box += self.box_schedule.randint(lo, hi) if hi > lo else lo
         if len(self.boxes) >= rules.max_boxes:
             return
         available = [point for point in self.box_sites if self.crate_clear(*point, tanks)]

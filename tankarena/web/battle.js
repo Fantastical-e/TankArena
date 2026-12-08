@@ -81,11 +81,9 @@ function displayName({seat,kind,name}, color) {
   body.className = "team-body";
   body.append(icon, stats, ammo);
   card.append(header, body);
-  const heldItem = kind === "human" ? text("p", "", "held-item") : null;
-  if (heldItem) {
-    heldItem.hidden = true;
-    card.append(heldItem);
-  }
+  const heldItem = text("p", "", "held-item");
+  heldItem.hidden = true;
+  card.append(heldItem);
   return {card,state,score,kills,ammoLabel,cells,heldItem};
 }
 const cards = roster.map(row => displayName(row, initial.colors[row.seat]));
@@ -107,7 +105,7 @@ function scoreboard(frame, liveKills = [], finished = false) {
       const {card, state:label, score, kills, ammoLabel, cells} = cards[row.seat];
       const remaining = ammo[row.seat];
       label.textContent = state[row.seat];
-      card.classList.toggle("eliminated", ["淘汰", "判负", "已出局"].includes(state[row.seat]));
+      card.classList.toggle("eliminated", ["淘汰", "已淘汰", "判负", "已出局"].includes(state[row.seat]));
       score.textContent = row.score;
       kills.textContent = row.kills + (liveKills[row.seat] || 0);
       ammoLabel.textContent = remaining === null ? "弹药 —" : "弹药 "+remaining+"/"+initial.ammo_capacity;
@@ -118,17 +116,28 @@ function scoreboard(frame, liveKills = [], finished = false) {
   if (completed.textContent !== progress) completed.textContent = progress;
 }
 function showPlayerItem(frame) {
-  if (!player) return;
-  const {heldItem} = cards[player.seat];
-  const item = frame?.player_item;
-  const labels = [];
-  if (item?.kind) labels.push(initial.items[item.kind] + " ×" + item.charges);
-  if (frame?.projectiles.some(shot => shot.kind === "guided" && shot.owner_id === player.seat)) {
-    labels.push("手控弹飞行中");
+  const tps = summary.ticks_per_second || 60;
+  for (const row of roster) {
+    const {heldItem} = cards[row.seat];
+    if (!heldItem) continue;
+    const vehicle = frame?.tanks?.find(tank => tank.id === row.seat);
+    const item = frame?.items ? frame.items[row.seat] : (row.seat === player?.seat ? frame?.player_item : null);
+    const parts = [];
+    if (vehicle?.shield_ticks > 0) {
+      parts.push("护盾激活 " + (vehicle.shield_ticks / tps).toFixed(1) + "s");
+    }
+    if (item?.kind) {
+      const hint = row.kind === "human" && item.kind === "shield" ? " (按J开启)" : "";
+      parts.push(initial.items[item.kind] + " ×" + item.charges + hint);
+    }
+    if (frame?.projectiles?.some(shot => shot.kind === "guided" && shot.owner_id === row.seat)) {
+      parts.push("手控弹飞行中");
+    }
+    const label = parts.join(" · ");
+    if (label !== heldItem.textContent) heldItem.textContent = label;
+    heldItem.classList.toggle("shield-active", Boolean(vehicle?.shield_ticks > 0));
+    heldItem.hidden = !label;
   }
-  const label = labels.join(" · ");
-  if (label !== heldItem.textContent) heldItem.textContent = label;
-  heldItem.hidden = !label;
 }
 function showClock(ticks) {
   const message = "第 " + run.number + " 局 · " + clock(ticks);

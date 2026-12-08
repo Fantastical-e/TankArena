@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 4
-RULESET = "0.12"
+RULESET = "0.13"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
@@ -13,9 +13,9 @@ COLORS = ("#e34849", "#2baa65", "#387de0", "#b678e1")
 class TankRules:
     radius: float = 19
     muzzle_offset: float = 24
-    forward_speed: float = 96
-    reverse_speed: float = 72
-    turn_speed: float = 3
+    forward_speed: float = 160
+    reverse_speed: float = 160
+    turn_speed: float = 4
     body_length: float = 36
     body_width: float = 30
 
@@ -34,10 +34,11 @@ class BulletRules:
 @dataclass(frozen=True)
 class PowerupRules:
     cooldown_ticks: int = 12
-    box_interval_ticks: int = 30 * TICKS
+    box_interval_ticks: int = 16 * TICKS
+    box_interval_max_ticks: int = 20 * TICKS
     max_boxes: int = 1
     box_radius: float = 7
-    box_life_ticks: int = 900
+    box_life_ticks: int = 15 * TICKS
     spawn_clearance: float = CELL_SIZE
     weights: tuple = (("laser", 10), ("shield", 7), ("mine", 6), ("guided", 7))
     laser_max_bounces: int = 12

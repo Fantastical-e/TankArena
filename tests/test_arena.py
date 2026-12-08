@@ -299,22 +299,24 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.boxes, [])
         game = new_game(arena, powerups=True)
         first = game.next_box
-        self.assertEqual(first, 1800)
+        self.assertEqual(first, 960)
         game.tick = first - 1
         game.step({})
         self.assertEqual(game.boxes, [])
         game.step({})
         self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
-        self.assertEqual(game.next_box, 3600)
+        second = game.next_box
+        self.assertTrue(first + 960 <= second <= first + 1200)
         self.assertEqual(game.boxes[0].expire_at, first + 900)
         game.tick = first + 900
         self.assertIn("box_expired", {event["kind"] for event in game.step({})})
-        game.tick = game.next_box
+        game.tick = second
         game.mines = [Mine(10, 0, 120, 40, first)]
         game.step({})
         self.assertEqual(game.boxes, [])
-        self.assertEqual(game.next_box, 5400)
-        game.tick = game.next_box
+        third = game.next_box
+        self.assertTrue(second + 960 <= third <= second + 1200)
+        game.tick = third
         game.mines[0].x = 133
         game.step({})
         self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
@@ -490,7 +492,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual([[o["tick"] for o in observations] for observations in sent], [[0, 3, 6], [0, 2, 4, 6]])
         start = sent[0][0]["tanks"][0]
         after_two_ticks = sent[1][1]["tanks"][0]
-        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 3.2)
+        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 160 * 2 / 60)
         self.assertEqual(record["result"]["reason"], "timeout")
         self.assertEqual(record["result"]["scores"], [[0, 1], [0, 1]])
 
