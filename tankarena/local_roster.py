@@ -51,7 +51,7 @@ def discover(root, preferred_green=None):
 
 def entrant(path):
     name = path.stem[4:].replace("_", " ")
-    name = "DeepSeek" if name == "deepseek" else name[:1].upper() + name[1:]
+    name = {"deepseek": "DeepSeek", "minimax": "MiniMax"}.get(name, name[:1].upper() + name[1:])
     return {
         "name": name, "kind": "ai", "controller": "strategy", "source": path.name,
         "sha256": sha256(path.read_bytes()).hexdigest(),

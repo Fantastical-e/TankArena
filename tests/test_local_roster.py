@@ -12,13 +12,31 @@ class LocalRosterTests(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        for name in ("codex", "deepseek", "gemini", "spare"):
+        for name in ("codex", "deepseek", "gemini", "minimax", "spare"):
             (self.root / f"bot_{name}.py").write_text("raise RuntimeError('metadata only')", encoding="utf-8")
 
     def configure(self, **seats):
         (self.root / "local_roster.json").write_text(json.dumps(seats), encoding="utf-8")
 
+    def test_explicit_four_seats(self):
+        (self.root / "bot_spare.py").unlink()
+        self.configure(green="bot_codex.py", red="bot_minimax.py", blue="bot_deepseek.py", purple="bot_gemini.py")
+        roster = make_roster(discover(self.root), NAMES, "ai", None)
+        self.assertEqual([(e["name"], e["source"]) for e in roster], [
+            ("MiniMax", "bot_minimax.py"), ("Codex", "bot_codex.py"),
+            ("DeepSeek", "bot_deepseek.py"), ("Gemini", "bot_gemini.py"),
+        ])
+
+    def test_two_and_three_entrant_prefixes(self):
+        for count in (2, 3):
+            with self.subTest(count=count):
+                paths = [self.root / file for file in ("bot_codex.py", "bot_minimax.py", "bot_deepseek.py")]
+                roster = make_roster(paths[:count], NAMES, "ai", None)
+                expected = ["MiniMax", "Codex", "DeepSeek"][:count]
+                self.assertEqual([e["name"] for e in roster], expected)
+
     def test_explicit_seats_and_unconfigured_fourth(self):
+        (self.root / "bot_minimax.py").unlink()
         self.configure(green="bot_codex.py", red="bot_gemini.py", blue="bot_deepseek.py")
         roster = make_roster(discover(self.root), NAMES, "ai", None)
         self.assertEqual([(item["name"], item["source"]) for item in roster], [
@@ -29,7 +47,7 @@ class LocalRosterTests(unittest.TestCase):
     def test_legacy_green_only_pin_and_sorted_remaining(self):
         self.configure(green="bot_gemini.py")
         self.assertEqual([p.name for p in discover(self.root)], [
-            "bot_gemini.py", "bot_codex.py", "bot_deepseek.py", "bot_spare.py",
+            "bot_gemini.py", "bot_codex.py", "bot_deepseek.py", "bot_minimax.py", "bot_spare.py",
         ])
 
     def test_invalid_pins_rejected(self):
