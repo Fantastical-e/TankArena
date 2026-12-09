@@ -28,7 +28,7 @@ PROJECT_ROOT = UI.parent.parent
 KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
 ITEMS = {"laser": "反弹激光", "shield": "无敌护盾", "mine": "地雷", "guided": "手控弹"}
-NAMES = ("红车", "绿车", "蓝车", "紫车")
+NAMES = ("红车", "绿车", "蓝车", "紫车", "黑车")
 PAGES = {"/": "menu.html", "/battle": "battle.html", "/results": "results.html", "/database": "database.html"}
 ASSETS = {"/tank_render.js": TANK_SCRIPT, "/style.css": UI / "style.css",
           "/menu.js": UI / "menu.js", "/battle.js": UI / "battle.js",
@@ -49,6 +49,7 @@ def spectator_frame(game, player_seat=None):
     frame["shield_max_ticks"] = game.rules.powerups.shield_life_ticks
     frame["box_max_ticks"] = game.rules.powerups.box_life_ticks
     frame["mine_arm_ticks"] = game.rules.powerups.mine_arm_ticks
+    frame["buffer_ticks"] = max(0, game.buffer_until - game.tick) if game.buffer_until is not None else 0
     if player_seat is not None:
         tank = game.tanks[player_seat]
         frame["player_item"] = {"kind": tank.item, "charges": tank.item_charges}
@@ -136,9 +137,6 @@ class LocalRound:
             nonlocal deadline, final_frame
             if self.stopped.is_set():
                 raise RoundStopped
-            if (game.reason is None and self.player_seat is not None
-                    and game.tanks[self.player_seat].state != "alive"):
-                game.finish("practice_eliminated", [])
             if game.tick == 0:
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
                      frame=spectator_frame(game, self.player_seat), kills=kills, player_seat=self.player_seat)
@@ -204,8 +202,8 @@ class LocalServer(ThreadingHTTPServer):
             paths, notice = [], str(error)
         else:
             notice = ""
-        return {"names": NAMES, "colors": COLORS, "ai_count": len(paths),
-                "green_reserved": bool(paths), "notice": notice}
+        return {"names": NAMES[:4], "colors": COLORS, "ai_count": len(paths),
+                "has_ai": bool(paths), "notice": notice}
 
     def create_series(self, mode, player_seat=None):
         roster = make_roster(self.available_strategies(), NAMES, mode, player_seat)

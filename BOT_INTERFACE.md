@@ -19,7 +19,7 @@
 ## 地图与观测
 
 - `arena` 提供 `width`、`height`、`cell_size`、`wall_width` 和 `walls`。墙段为 `[x1, y1, x2, y2]`，表示中心线。坐标原点在左上，X 向右，Y 向下。角度以弧度表示，朝右为 0，顺时针递增。
-- `rules` 提供 `ticks_per_second`、`round_limit_ticks`、`powerups_enabled` 和 `tank`、`bullet`、`powerups` 参数对象。`rules.tank` 中的 `radius` 是碰撞半径，`muzzle_offset` 是车心到炮口的距离，`body_length` 和 `body_width` 是车身绘制尺寸。`rules.bullet` 中的 `magazine_size`、`regen_ticks`、`reload_ticks` 分别是弹匣容量、逐发补弹间隔和停火补满所需步数。`rules.powerups.cooldown_ticks` 是道具使用冷却，`box_interval_ticks` 是首次刷箱时刻及后续刷箱间隔下限（默认 960 步，即 16 秒），`box_interval_max_ticks` 是后续刷箱间隔上限（默认 1200 步，即 20 秒）。
+- `rules` 提供 `ticks_per_second`、`round_limit_ticks`、`finish_buffer_ticks`（最后 1 车存活缓冲步数，默认 60）、`powerups_enabled` 和 `tank`、`bullet`、`powerups` 参数对象。`rules.tank` 中的 `radius` 是碰撞半径，`muzzle_offset` 是车心到炮口的距离，`body_length` 和 `body_width` 是车身绘制尺寸。`rules.bullet` 中的 `speed`（默认 270）、`life_ticks`（默认 480）、`magazine_size`、`regen_ticks`、`reload_ticks` 分别是弹速、寿命、弹匣容量、逐发补弹间隔和停火补满所需步数。`rules.powerups` 包含 `cooldown_ticks`、`box_interval_ticks`（默认 960 步，即 16 秒）、`box_interval_max_ticks`（默认 1200 步，即 20 秒）、`guided_speed`（默认 180）、`guided_turn_speed`（默认 6.0）等参数。
 - `tanks` 中每辆车提供 `id`、`x`、`y`、`angle`、`vx`、`vy`、`shield_ticks`。自己的条目另有 `item_cooldown_ticks`、`active_projectiles`（在场普通弹数）、`ammo`、`regen_ticks`、`reload_ticks`、`fire_latched`、`item`、`item_charges`。`regen_ticks` 是离下一次自动补到子弹的剩余步数，`reload_ticks` 是从最后一次成功发射普通弹计起离停火补满的剩余步数。弹匣满时两项为 0。`fire_latched` 为真表示须先松开扳机才能再次开火。空槽的 `item` 为 `null`，道具名为 `laser`、`shield`、`mine` 或 `guided`。
 - `projectiles` 元素包含 `id`、`owner_id`、`kind`、`x`、`y`、`vx`、`vy`、`bounces`、`life_ticks` 和 `angle`。普通弹的 `kind` 为 `bullet`，`angle` 为 `null`。手控弹的 `kind` 为 `guided`，总是有可用的朝向。`guided_projectile` 直接给出己方手控弹的同一份数据，未发射或已经离场时为 `null`。
 - `boxes` 提供 `id`、`kind`、`x`、`y`、`life_ticks`。`mines` 提供 `id`、`owner_id`、`x`、`y`、`arm_ticks`。所有队伍只在地雷落地后的 1 秒公开窗口内看得到它，布防后所有队伍的观测均隐藏，裁判不会补发错过的位置。时长字段统一以物理步为单位。
@@ -31,7 +31,7 @@
 {"type":"action","tick":0,"move":1,"turn":-1,"fire":true,"hold_ticks":3,"missile_move":1,"missile_turn":0}
 ~~~
 
-`move` 和 `missile_move` 取 `-1` 倒车、`0` 停止、`1` 前进。`turn` 和 `missile_turn` 取 `-1` 左转、`0` 保持、`1` 右转。`fire` 是统一的布尔扳机。持有道具时优先使用道具，空槽时发射普通弹。常规射击遇到空弹匣或炮口被堵时，按住可等到条件满足后发射一次。发射成功、尝试使用道具或在己方手控弹在场时按下扳机后，至少执行一个 `fire=false` 物理步才可重新扣扳机。己方手控弹在场时扳机锁定，坦克和弹头仍可独立操控。没有手控弹时忽略弹头指令。`hold_ticks` 必须是 `1` 至 `time_left_ticks` 的整数。`serve` 默认填入 `hold_ticks=1`、`missile_move=0`、`missile_turn=0`。
+`move` 取 `-1` 倒车、`0` 停止、`1` 前进。`turn` 和 `missile_turn` 取 `-1` 左转、`0` 保持、`1` 右转。协议保留 `missile_move`（须为 `-1`、`0` 或 `1`），但在 v0.14 规则下手控弹速度锁定恒速前进，裁判忽略 `missile_move`、仅响应 `missile_turn`。`fire` 是统一的布尔扳机。持有道具时优先使用道具，空槽时发射普通弹。常规射击遇到空弹匣或炮口被堵时，按住可等到条件满足后发射一次。发射成功、尝试使用道具或在己方手控弹在场时按下扳机后，至少执行一个 `fire=false` 物理步才可重新扣扳机。己方手控弹在场时扳机锁定，坦克和弹头仍可独立操控。没有手控弹时忽略弹头指令。`hold_ticks` 必须是 `1` 至 `time_left_ticks` 的整数。`serve` 默认填入 `hold_ticks=1`、`missile_move=0`、`missile_turn=0`。
 
 通过 SDK 导入 `Walls`、`reflect_velocity` 和 `sweep_circle` 可复用裁判的几何计算。用 `Walls(arena["walls"], arena["wall_width"])` 构建墙体，再调用 `sweep(x, y, dx, dy, radius)` 查询给定位移的首个墙体接触。返回 `None` 或一个含位移比例 `fraction` 和外法向 `normals` 的 `WallHit`。将速度与这些法向传给 `reflect_velocity(vx, vy, normals)` 即可得到出射速度。预测普通弹时用其弹体半径，预测激光时用 0。`sweep_circle(x, y, dx, dy, cx, cy, radius)` 查询同一位移上与圆的首次接触，可用来比较命中坦克与碰墙的先后。
 

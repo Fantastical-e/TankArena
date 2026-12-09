@@ -2,7 +2,6 @@ import {createArena} from "/arena.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
 const canvas = document.querySelector("canvas");
-const next = document.querySelector("#next");
 const settle = document.querySelector("#settle");
 const status = document.querySelector("#status");
 const clockDisplay = document.querySelector("#clock");
@@ -19,7 +18,9 @@ const id = summary.id;
 const names = roster.map(row => row.name);
 const arena = createArena(canvas, {...initial,names});
 let run = null, settling = false, lastScoreboard = "";
+let nextTimer = null, countdownTimer = null;
 let inputQueue = Promise.resolve();
+const AUTO_NEXT_MS = 2000;
 
 fullscreen.hidden = !document.fullscreenEnabled;
 fullscreen.onclick = async () => {
@@ -87,6 +88,7 @@ function displayName({seat,kind,name}, color) {
   return {card,state,score,kills,ammoLabel,cells,heldItem};
 }
 const cards = roster.map(row => displayName(row, initial.colors[row.seat]));
+document.body.classList.toggle("five-teams", cards.length >= 5);
 const split = Math.ceil(cards.length / 2);
 document.querySelector("#teams-left").replaceChildren(...cards.slice(0, split).map(entry => entry.card));
 document.querySelector("#teams-right").replaceChildren(...cards.slice(split).map(entry => entry.card));
@@ -144,9 +146,38 @@ function showClock(ticks) {
   if (clockDisplay.textContent !== message) clockDisplay.textContent = message;
   clockDisplay.hidden = false;
 }
-function showReady() {
-  next.disabled = next.hidden = !initial.can_start;
-  next.textContent = summary.rounds.length ? "下一局" : "开始首局";
+function showBufferStatus(frame) {
+  const ticks = frame?.buffer_ticks || 0;
+  const tps = summary.ticks_per_second || 60;
+  const message = ticks > 0 ? "存活判定中 " + (ticks / tps).toFixed(1) + "s…" : "";
+  if (status.textContent !== message) status.textContent = message;
+}
+function cancelAutoNext() {
+  if (nextTimer !== null) {
+    clearTimeout(nextTimer);
+    nextTimer = null;
+  }
+  if (countdownTimer !== null) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+}
+function scheduleNextRound(prefix) {
+  cancelAutoNext();
+  if (settling || !initial.can_start) return;
+  let remaining = Math.ceil(AUTO_NEXT_MS / 1000);
+  const renderCountdown = () => {
+    status.textContent = prefix + " · " + remaining + " 秒后进入下一局";
+  };
+  renderCountdown();
+  countdownTimer = setInterval(() => {
+    remaining = Math.max(1, remaining - 1);
+    renderCountdown();
+  }, 1000);
+  nextTimer = setTimeout(() => {
+    cancelAutoNext();
+    if (!settling && initial.can_start) startRound();
+  }, AUTO_NEXT_MS);
 }
 function sendInput() {
   if (!run?.token || !player) return;
@@ -190,14 +221,13 @@ async function refreshSummary() {
       return;
     }
     scoreboard();
-    showReady();
   } catch {
     // The current screen remains usable if the connection comes back.
   }
 }
-next.onclick = () => {
-  next.disabled = true;
-  next.textContent = "下一局";
+function startRound() {
+  cancelAutoNext();
+  if (settling || !initial.can_start || run) return;
   status.textContent = "正在准备本局…";
   const stream = new EventSource("/api/live?id=" + encodeURIComponent(id));
   run = {stream};
@@ -219,6 +249,7 @@ next.onclick = () => {
       scoreboard(packet.frame, packet.kills);
       showPlayerItem(packet.frame);
       showClock(packet.frame.time_left_ticks);
+      showBufferStatus(packet.frame);
     } else if (packet.type === "round_end") {
       summary = packet.summary;
       arena.finish(packet.frame, packet.events);
@@ -226,29 +257,30 @@ next.onclick = () => {
       scoreboard(packet.frame, [], true);
       const finished = summary.rounds.at(-1);
       const winner = finished.entrants.find(row => row.score === 1);
-      const outcome = winner ? names[winner.seat]+"得 1 分" :
-        finished.reason === "practice_eliminated" ? "玩家出局" : "无人得分";
-      status.textContent = "第 " + finished.number + " 局结束 · " + outcome;
-      showReady();
+      const outcome = winner ? names[winner.seat]+"得 1 分" : "无人得分";
+      const prefix = "第 " + finished.number + " 局结束 · " + outcome;
+      status.textContent = prefix;
+      scheduleNextRound(prefix);
     } else if (packet.type === "failed") {
+      cancelAutoNext();
       arena.finish();
       closeRound();
       status.textContent = packet.message;
-      showReady();
     }
   };
   stream.onerror = () => {
     if (settling || run?.stream !== stream) return;
+    cancelAutoNext();
     arena.finish();
     closeRound();
     status.textContent = "对战连接已中断。";
-    showReady();
     refreshSummary();
   };
-};
+}
 settle.onclick = async () => {
   settling = true;
-  settle.disabled = next.disabled = true;
+  cancelAutoNext();
+  settle.disabled = true;
   try {
     const response = await fetch("/api/settle", {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id}),
@@ -260,10 +292,13 @@ settle.onclick = async () => {
     settling = false;
     settle.disabled = false;
     status.textContent = "结算失败，请重试。";
-    if (!run) showReady();
   }
 };
+window.addEventListener("pagehide", () => {
+  cancelAutoNext();
+  closeRound();
+});
 
 scoreboard();
-showReady();
-if (!initial.can_start) status.textContent = "历史对战";
+if (initial.can_start) startRound();
+else status.textContent = "历史对战";

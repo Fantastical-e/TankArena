@@ -99,6 +99,7 @@ class Game:
         self.hits = {}
         self.ids = count()
         self.reason = None
+        self.buffer_until = None
         self.scores = {tank.id: Fraction(0) for tank in self.tanks}
         self.box_contents = Random(derive_seed(item_seed, "contents"))
         self.box_locations = Random(derive_seed(item_seed, "sites"))
@@ -160,10 +161,11 @@ class Game:
         self.clear_inactive()
         tanks = self.alive()
 
-        if len(tanks) > 1:
+        if tanks:
             paths = self.move(tanks, actions)
             if self.rules.powerups_enabled:
-                self.spawn_box(tanks)
+                if len(tanks) > 1:
+                    self.spawn_box(tanks)
                 self.pickup(tanks, paths)
             guided_owners = {shot.owner_id for shot in self.projectiles if shot.kind == "guided"}
             for tank in tanks:
@@ -186,11 +188,24 @@ class Game:
         for tank in self.alive():
             self.refill_ammo(tank)
         remaining = [tank.id for tank in self.alive()]
-        if len(remaining) <= 1:
-            reason = "last_survivor" if remaining else (
-                "mutual_elimination" if eliminated else "all_forfeit"
+        if not remaining:
+            reason = (
+                "mutual_elimination"
+                if (eliminated or any(tank.state == "eliminated" for tank in self.tanks))
+                else "all_forfeit"
             )
-            self.finish(reason, remaining)
+            self.finish(reason, [])
+        elif len(remaining) == 1:
+            if self.buffer_until is None:
+                if self.rules.finish_buffer_ticks <= 0 or self.tick >= self.rules.round_limit_ticks:
+                    self.finish("last_survivor", remaining)
+                else:
+                    self.buffer_until = min(
+                        self.tick + self.rules.finish_buffer_ticks,
+                        self.rules.round_limit_ticks,
+                    )
+            elif self.tick >= self.buffer_until:
+                self.finish("last_survivor", remaining)
         elif self.tick >= self.rules.round_limit_ticks:
             self.finish("timeout", [])
         return self.events
@@ -210,7 +225,10 @@ class Game:
         self.emit("finished", reason=reason, scoring=scoring)
 
     def clear_inactive(self):
-        self.projectiles = [p for p in self.projectiles if self.tanks[p.owner_id].state == "alive"]
+        self.projectiles = [
+            p for p in self.projectiles
+            if p.kind != "guided" or self.tanks[p.owner_id].state == "alive"
+        ]
 
     def refill_ammo(self, tank):
         if tank.regen_at is None:
@@ -245,6 +263,12 @@ class Game:
         rules = self.rules.tank
         angle = (angle + turn * rules.turn_speed / self.rules.ticks_per_second) % tau
         speed = move * (rules.forward_speed if move >= 0 else rules.reverse_speed)
+        return angle, cos(angle) * speed, sin(angle) * speed
+
+    def steer_guided(self, angle, turn):
+        rules = self.rules.powerups
+        angle = (angle + turn * rules.guided_turn_speed / self.rules.ticks_per_second) % tau
+        speed = rules.guided_speed
         return angle, cos(angle) * speed, sin(angle) * speed
 
     def spawn_box(self, tanks):
@@ -379,7 +403,7 @@ class Game:
             start = self.muzzle(tank, self.rules.bullet.radius)
             if start is None:
                 return False
-            self.add_projectile(tank, "guided", start, 0, rules.guided_life_ticks)
+            self.add_projectile(tank, "guided", start, rules.guided_speed, rules.guided_life_ticks)
             return True
         if tank.item == "mine":
             active = sum(mine.owner_id == tank.id for mine in self.mines)
@@ -470,19 +494,21 @@ class Game:
             guided = shot.kind == "guided"
             if guided:
                 action = actions.get(shot.owner_id, IDLE)
-                shot.angle, shot.vx, shot.vy = self.steer(shot.angle, action.missile_move, action.missile_turn)
+                shot.angle, shot.vx, shot.vy = self.steer_guided(shot.angle, action.missile_turn)
             result = self.trace(shot.x, shot.y, shot.vx, shot.vy, duration, rules.radius,
                                 shot.bounces, 0 if guided else rules.max_bounces,
                                 shot.owner_id, tanks, bounce, owner_safe=guided)
-            exceeded = result.expired and not guided
-            if result.hits or exceeded or shot.life_ticks == 1:
+            if result.hits or result.expired or shot.life_ticks == 1:
                 self.mark_hits(result.hits, shot.owner_id, shot.kind, result.bounces)
-                self.emit("projectile_end", id=shot.id, x=result.x, y=result.y,
-                          cause="hit" if result.hits else "bounces" if exceeded else "lifetime")
+                cause = (
+                    "hit" if result.hits
+                    else "wall" if guided and result.expired
+                    else "bounces" if result.expired
+                    else "lifetime"
+                )
+                self.emit("projectile_end", id=shot.id, x=result.x, y=result.y, cause=cause)
             else:
                 shot.x, shot.y, shot.vx, shot.vy = result.x, result.y, result.vx, result.vy
-                if guided and result.expired:
-                    shot.vx = shot.vy = 0.0
                 shot.bounces = result.bounces
                 shot.life_ticks -= 1
                 active.append(shot)

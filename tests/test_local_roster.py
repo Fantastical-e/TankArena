@@ -50,6 +50,18 @@ class LocalRosterTests(unittest.TestCase):
             "bot_gemini.py", "bot_codex.py", "bot_deepseek.py", "bot_minimax.py", "bot_spare.py",
         ])
 
+    def test_human_mode_adds_fifth_black_tank_keeping_four_ai_seats(self):
+        (self.root / "bot_spare.py").unlink()
+        self.configure(green="bot_codex.py", red="bot_minimax.py", blue="bot_deepseek.py", purple="bot_gemini.py")
+        roster = make_roster(discover(self.root), NAMES, "human", None)
+        self.assertEqual([(e["name"], e["kind"], e["source"]) for e in roster], [
+            ("MiniMax", "ai", "bot_minimax.py"),
+            ("Codex", "ai", "bot_codex.py"),
+            ("DeepSeek", "ai", "bot_deepseek.py"),
+            ("Gemini", "ai", "bot_gemini.py"),
+            ("黑车", "human", "keyboard"),
+        ])
+
     def test_invalid_pins_rejected(self):
         for seats in (
             dict(green="bot_codex.py", blue="bot_deepseek.py"),

@@ -122,7 +122,7 @@ class LocalHistory:
     def list_series(self):
         with self.connection() as db:
             rows = db.execute(
-                """SELECT s.id, s.mode, s.started_at, s.settled_at, s.roster_json,
+                """SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.roster_json,
                           COUNT(r.number) AS completed_rounds
                    FROM series s LEFT JOIN rounds r ON r.series_id = s.id
                    GROUP BY s.id ORDER BY s.started_at DESC, s.rowid DESC"""

@@ -10,7 +10,8 @@ for (const match of series) {
   const row = document.createElement("tr");
   const mode = match.practice ? "道具练习" : match.mode === "human" ? "人机对战" : "全 AI 对战";
   const values = [format.format(new Date(match.started_at)), match.player ? mode+" · "+match.player : mode,
-                  match.completed_rounds, match.settled_at ? "已结算" : "未结算"];
+                  match.ruleset ? "v"+match.ruleset : "—", match.completed_rounds,
+                  match.settled_at ? "已结算" : "未结算"];
   for (const value of values) {
     const cell = row.insertCell();
     cell.textContent = value;

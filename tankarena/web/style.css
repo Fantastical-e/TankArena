@@ -100,6 +100,10 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:1128/648;outline:none}
 .battle-grid{--board-width:min(calc(100cqw - var(--rail) * 2 - var(--gap) * 2),calc((100cqh - 2px) * 1128 / 648 + 2px));height:100%;display:grid;gap:var(--gap);grid-template-columns:minmax(var(--rail),1fr) var(--board-width) minmax(var(--rail),1fr);align-items:center}
 .battle-board,.battle-board .arena{width:100%;min-width:0}
 .battle-sidebar{display:grid;align-content:center;gap:clamp(14px,3.2vh,32px);width:min(100%,220px);margin-inline:auto;min-width:0}
+.five-teams .battle-sidebar{gap:clamp(6px,1.4vh,14px)}
+.five-teams .team{padding:clamp(6px,.85vh,10px) clamp(7px,.9vw,14px)}
+.five-teams .team .tank-icon{max-width:44px}
+.five-teams .metrics strong{font-size:20px}
 .battle-footer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 10px}
 .battle-navigation{display:flex;align-items:center;gap:7px}
 .quiet-button{font:inherit;font-size:12px;color:var(--ink);border:1px solid var(--line);border-radius:5px;background:var(--surface);padding:3px 6px;white-space:nowrap}

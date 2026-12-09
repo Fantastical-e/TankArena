@@ -7,7 +7,7 @@ from tankarena_geometry import Walls
 
 from .rules import CELL_SIZE, WALL_WIDTH
 
-PLAYER_COUNTS = (2, 3, 4)
+PLAYER_COUNTS = (2, 3, 4, 5)
 MAP_SIZE = (14, 8)
 LOOP_CHANCE = 0.22
 CELLS_PER_ROOM = 45
@@ -54,14 +54,14 @@ class ArenaMap:
 
 def make_map(seed, players):
     if players not in PLAYER_COUNTS:
-        raise ValueError("a map supports 2 to 4 tanks")
+        raise ValueError("a map supports 2 to 5 tanks")
     cols, rows = MAP_SIZE
     for attempt in range(80):
         maze_rng = Random(derive_seed(seed, f"maze:{attempt}"))
         spawn_rng = Random(derive_seed(seed, f"spawn:{attempt}"))
         edges, closed = carve(cols, rows, maze_rng)
         walls = wall_segments(cols, rows, closed)
-        spawns = pick_spawns(cols, rows, edges, walls, spawn_rng)
+        spawns = pick_spawns(cols, rows, edges, walls, spawn_rng, players)
         if spawns is not None:
             return ArenaMap(cols, rows, walls, spawns[:players])
     raise ValueError("could not generate a map with valid spawns for this roster")
@@ -162,7 +162,7 @@ def wall_segments(cols, rows, closed):
     return tuple(walls)
 
 
-def pick_spawns(cols, rows, neighbors, walls, rng):
+def pick_spawns(cols, rows, neighbors, walls, rng, players=4):
     centers = [((cell % cols + 0.5) * CELL_SIZE, (cell // cols + 0.5) * CELL_SIZE)
                for cell in range(cols * rows)]
     sectors = [[] for _ in range(4)]
@@ -189,6 +189,20 @@ def pick_spawns(cols, rows, neighbors, walls, rng):
     selected = choose(())
     if selected is None:
         return None
+    if players > 4:
+        extras = [cell for cell in range(cols * rows) if len(neighbors[cell]) >= 2 and cell not in selected]
+        rng.shuffle(extras)
+        while len(selected) < players:
+            chosen = next(
+                (cell for cell in extras if cell not in selected and all(
+                    spawn_separated(centers[cell], centers[other])
+                    and not geometry.clear(*centers[cell], *centers[other]) for other in selected
+                )),
+                None,
+            )
+            if chosen is None:
+                return None
+            selected = (*selected, chosen)
     return tuple((*centers[cell], heading(cell, rng.choice(neighbors[cell]), cols))
                  for cell in selected)
 

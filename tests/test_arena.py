@@ -66,7 +66,7 @@ class ArenaTests(unittest.TestCase):
                 self.assertEqual((arena.width, arena.height), (1120, 640))
                 self.assertEqual(len(arena.spawns), size)
                 sectors = {spawn_sector(x, y, arena.width, arena.height) for x, y, _ in arena.spawns}
-                self.assertEqual(len(sectors), size)
+                self.assertEqual(len(sectors), min(size, 4))
                 graph = arena.passages()
                 seen, pending = {0}, [0]
                 while pending:
@@ -161,8 +161,9 @@ class ArenaTests(unittest.TestCase):
         self.assertAlmostEqual(shots[0]["x"], 45 + 17 * cos(aim))
         self.assertAlmostEqual(shots[0]["y"], 40 + 17 * sin(aim))
         shot, = game.projectiles
-        self.assertAlmostEqual(shot.vx, 200 * cos(aim))
-        self.assertAlmostEqual(shot.vy, 200 * sin(aim))
+        self.assertAlmostEqual(shot.vx, 270 * cos(aim))
+        self.assertAlmostEqual(shot.vy, 270 * sin(aim))
+        self.assertEqual(shot.life_ticks, 472)
         game.step({0: Action(turn=1)})
         self.assertFalse(game.snapshot(0)["tanks"][0]["fire_latched"])
         events = game.step({0: Action(turn=1, fire=True)})
@@ -332,6 +333,11 @@ class ArenaTests(unittest.TestCase):
         self.assertNotIn("shot", {e["kind"] for e in events})
         self.assertEqual(game.tanks[0].ammo, 8)
         self.assertEqual(game.tanks[0].item_ready_at, 13)
+        self.assertIsNone(game.reason)
+        self.assertEqual(game.scores, {0: 0, 1: 0})
+        for _ in range(game.rules.finish_buffer_ticks):
+            game.step({})
+        self.assertEqual(game.reason, "last_survivor")
         self.assertEqual(game.scores, {0: 1, 1: 0})
 
     def test_laser_travels_past_old_range_and_completes_twelve_reflections(self):
@@ -434,34 +440,56 @@ class ArenaTests(unittest.TestCase):
             targets.extend(targeted)
         self.assertEqual(targets[0], targets[1])
 
-    def test_guided_and_tank_control_are_independent_and_guided_expires(self):
+    def test_guided_locks_forward_speed_steers_only_and_explodes_on_wall(self):
         arena = open_arena(4, 2, ((45, 40, 0), (280, 120, pi)), ((80, 0, 80, 80),))
         game = new_game(arena, powerups=True)
         give(game.tanks[0], "guided")
-        game.step({0: Action(move=-1, fire=True, missile_move=1)})
+        game.step({0: Action(move=-1, fire=True, missile_move=-1)})
         shot = game.projectiles[0]
         self.assertEqual(shot.life_ticks, 359)
         self.assertEqual(game.snapshot(0)["guided_projectile"]["id"], shot.id)
         self.assertIsNone(game.snapshot(1)["guided_projectile"])
         self.assertLess(game.tanks[0].x, 45)
-        self.assertGreater(shot.x, 60)
+        # Spawned at 45 + 17 = 62 (after tank stepped left by 160/60) and moved forward at 180/60 = 3.0 even with missile_move=-1
+        self.assertAlmostEqual(shot.vx, 180)
+        self.assertAlmostEqual(shot.vy, 0)
+        prev_x = shot.x
+        game.step({0: Action(missile_move=0, missile_turn=1)})
+        self.assertAlmostEqual(shot.angle, game.rules.powerups.guided_turn_speed / game.rules.ticks_per_second)
+        self.assertGreater(shot.x, prev_x)
+        wall_end = None
         for _ in range(15):
-            game.step({0: Action(missile_move=1)})
-        self.assertAlmostEqual(shot.x, 74.5)
-        self.assertEqual(shot.vx, 0)
-        game.step({0: Action(missile_move=-1, missile_turn=1)})
-        self.assertLess(shot.x, 74.5)
-        self.assertGreater(shot.angle, 0)
-        firing = {0: Action(fire=True)}
-        for _ in range(shot.life_ticks):
-            self.assertNotIn("shot", {event["kind"] for event in game.step(firing)})
+            events = game.step({0: Action(fire=True, missile_move=-1)})
+            wall_end = next((e for e in events if e["kind"] == "projectile_end"), None)
+            if wall_end is not None:
+                break
+        self.assertIsNotNone(wall_end)
+        self.assertEqual(wall_end["cause"], "wall")
         self.assertFalse(game.projectiles)
         self.assertEqual(game.tanks[0].state, "alive")
+        firing = {0: Action(fire=True)}
         self.assertNotIn("shot", {event["kind"] for event in game.step(firing)})
         self.assertEqual(game.tanks[0].ammo, 8)
         game.step({})
         self.assertIn("shot", {event["kind"] for event in game.step(firing)})
         self.assertEqual(game.tanks[0].ammo, 7)
+
+    def test_guided_expires_after_lifetime_while_circling_in_open_space(self):
+        arena = open_arena(6, 4, ((240, 160, 0), (420, 260, pi)))
+        game = new_game(arena, powerups=True)
+        give(game.tanks[0], "guided")
+        game.step({0: Action(fire=True, missile_turn=1)})
+        self.assertEqual(len(game.projectiles), 1)
+        cause = None
+        for _ in range(360):
+            events = game.step({0: Action(fire=True, missile_turn=1)})
+            self.assertNotIn("shot", {event["kind"] for event in events})
+            end = next((e for e in events if e["kind"] == "projectile_end"), None)
+            if end is not None:
+                cause = end["cause"]
+                break
+        self.assertEqual(cause, "lifetime")
+        self.assertFalse(game.projectiles)
 
     def test_guided_hit_unlocks_only_the_owner_after_trigger_is_released(self):
         arena = open_arena(4, 2, ((40, 40, 0), (115, 40, pi), (280, 120, pi)))
@@ -478,11 +506,115 @@ class ArenaTests(unittest.TestCase):
         game.step({})
         self.assertIn("used", {event["kind"] for event in game.step(firing)})
 
-    def test_guided_can_hit_an_opponent_even_when_stationary(self):
+    def test_guided_can_hit_an_opponent_even_when_no_turn_input_given(self):
         game = new_game(powerups=True)
-        game.projectiles = [Projectile(3, 0, "guided", 110, 40, 0, 0, 5, angle=0)]
+        game.projectiles = [Projectile(3, 0, "guided", 110, 40, 180, 0, 5, angle=0)]
         game.step({})
+        self.assertEqual(game.tanks[1].state, "eliminated")
+        self.assertIsNone(game.reason)
+        self.assertEqual(game.scores, {0: 0, 1: 0})
+        for _ in range(game.rules.finish_buffer_ticks):
+            game.step({})
+        self.assertEqual(game.reason, "last_survivor")
         self.assertEqual(game.scores, {0: 1, 1: 0})
+
+    def test_last_survivor_buffer_cancels_score_if_survivor_dies_within_one_second(self):
+        # Post-mortem opponent bullet kills the last survivor 0.5s after final elimination.
+        game = new_game(open_arena(6, 1, ((45, 40, 0), (200, 40, pi))))
+        game.projectiles = [
+            Projectile(1, 0, "bullet", 188, 40, 270, 0, 100),
+            Projectile(2, 1, "bullet", 180, 40, -270, 0, 100),
+        ]
+        game.step({})
+        self.assertEqual(game.tanks[1].state, "eliminated")
+        self.assertEqual(game.tanks[0].state, "alive")
+        self.assertIsNone(game.reason)
+        self.assertEqual(game.buffer_until, 61)
+        # Dead tank's regular bullet remains in flight during the 1s buffer
+        self.assertEqual([p.id for p in game.projectiles], [2])
+        for _ in range(60):
+            if game.reason is not None:
+                break
+            game.step({})
+        self.assertEqual(game.reason, "mutual_elimination")
+        self.assertEqual(game.tanks[0].state, "eliminated")
+        self.assertEqual(game.scores, {0: 0, 1: 0})
+
+    def test_owner_death_clears_guided_but_keeps_regular_bullets(self):
+        game = new_game(open_arena(6, 2, ((45, 40, 0), (200, 40, pi), (400, 120, pi))), powerups=True)
+        game.projectiles = [
+            Projectile(1, 0, "bullet", 188, 40, 270, 0, 100),
+            Projectile(2, 1, "bullet", 260, 40, 270, 0, 100),
+            Projectile(3, 1, "guided", 260, 120, 180, 0, 100, angle=0),
+        ]
+        game.step({})
+        self.assertEqual(game.tanks[1].state, "eliminated")
+        self.assertEqual([p.id for p in game.projectiles], [2])
+
+    def test_shared_guided_and_buffer_evader_and_gemini_v3_guided_safety(self):
+        import ast
+        from pathlib import Path
+        from tankarena.rules import Rules as DefaultRules
+
+        root = Path(__file__).resolve().parent.parent
+        guided_sources = {}
+        evader_sources = {}
+        for name in ("bot_codex.py", "bot_deepseek.py", "bot_minimax.py"):
+            text = (root / name).read_text(encoding="utf-8")
+            tree = ast.parse(text)
+            g_cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "_SharedGuidedAutopilot")
+            e_cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "_SharedBufferEvader")
+            guided_sources[name] = ast.get_source_segment(text, g_cls)
+            evader_sources[name] = ast.get_source_segment(text, e_cls)
+        self.assertEqual(len(set(guided_sources.values())), 1)
+        self.assertEqual(len(set(evader_sources.values())), 1)
+
+        # Verify shared 1s-buffer evader actively dodges incoming bullet and pops shield when 0 enemies remain
+        ev_ns = {}
+        exec(evader_sources["bot_codex.py"], ev_ns)
+        Evader = ev_ns["_SharedBufferEvader"]
+        arena = open_arena(4, 2, ((120, 40, 0), (260, 120, pi)))
+        rules = DefaultRules(powerups_enabled=True)
+        evader = Evader({"self_id": 0, "arena": arena.public(), "rules": rules.public()}, lambda obs: {"move": 0, "turn": 0, "fire": False, "hold_ticks": 1, "missile_move": 0, "missile_turn": 0})
+        obs = {
+            "type": "observation", "tick": 100, "time_left_ticks": 500,
+            "tanks": [{"id": 0, "x": 120.0, "y": 40.0, "angle": 0.0, "vx": 0.0, "vy": 0.0,
+                       "shield_ticks": 0, "item": "shield", "item_charges": 1, "item_cooldown_ticks": 0,
+                       "fire_latched": False, "ammo": 8}],
+            "projectiles": [{"id": 9, "owner_id": 1, "kind": "bullet", "x": 180.0, "y": 40.0,
+                             "vx": -270.0, "vy": 0.0, "life_ticks": 80, "bounces": 0, "angle": None}],
+            "guided_projectile": None, "boxes": [], "mines": [],
+        }
+        act = evader(obs)
+        self.assertTrue(act["fire"])  # Pops held shield for 1s buffer survival!
+        self.assertEqual(act["hold_ticks"], 1)
+
+        # Verify Gemini v3 guided autopilot safely launches & steers around a corner to hit target
+        import bot_gemini
+        arena_g = open_arena(3, 2, ((40, 40, 0), (200, 120, pi)), ((80, 80, 160, 80),))
+        walls_g = bot_gemini.FastWalls(arena_g.walls, WALL_WIDTH, arena_g.width, arena_g.height, 80.0)
+        maze_g = bot_gemini.MazeGraph(walls_g)
+        pilot = bot_gemini._GeminiGuidedAutopilot(rules.public(), walls_g, maze_g)
+        enemy = bot_gemini.EnemyTrack(id=1, x=200.0, y=120.0, angle=pi, vx=0.0, vy=0.0, shield_ticks=0)
+        self.assertFalse(pilot.can_launch(23.0, 40.0, pi, [enemy]))
+        self.assertTrue(pilot.can_launch(40.0, 40.0, 0.0, [enemy]))
+        game = Game(arena_g, rules, (0, 1), 10)
+        give(game.tanks[0], "guided")
+        game.step({0: Action(fire=True)})
+        hit_enemy = False
+        for _ in range(180):
+            if not game.projectiles:
+                break
+            shot = game.snapshot(0)["guided_projectile"]
+            if shot is None:
+                break
+            e = game.tanks[1]
+            turn = pilot.choose_turn(shot, [bot_gemini.EnemyTrack(1, e.x, e.y, e.angle, e.vx, e.vy, 0)])
+            events = game.step({0: Action(missile_turn=turn)})
+            if any(ev["kind"] == "eliminated" and ev["seat"] == 1 for ev in events):
+                hit_enemy = True
+                break
+        self.assertTrue(hit_enemy)
 
     def test_decision_intervals_are_independent_and_actions_remain_held(self):
         bots = [self.mock_bot(3, move=1), self.mock_bot(2)]

@@ -58,22 +58,22 @@ def entrant(path):
     }
 
 
-def make_roster(paths, names, mode, player_seat):
+def make_roster(paths, names, mode, player_seat=None):
+    ai_names = names[:len(COLORS_ORDER)]
     if mode == "ai":
-        if player_seat is not None or not 2 <= len(paths) <= len(names):
+        if player_seat is not None or not 2 <= len(paths) <= len(ai_names):
             raise ValueError("全 AI 对战需要放入 2 至 4 份策略文件。")
         roster = [None] * len(paths)
         for seat, path in zip(COLORS_ORDER, paths):
             roster[seat] = entrant(path)
         return roster
-    if mode != "human" or type(player_seat) is not int or not 0 <= player_seat < len(names):
-        raise ValueError("请选择要接管的坦克。")
-    if paths and player_seat == COLORS_ORDER[0]:
-        raise ValueError("有 AI 策略时，绿车留给首选策略。请选择其他颜色。")
+    if mode != "human":
+        raise ValueError("未知的对战模式。")
+    # 5-tank player mode: seats 0..3 keep the exact 4 AI colors & strategies, seat 4 is the Black player tank.
     roster = [{"name": name, "kind": "ai", "source": "stationary", "controller": "stationary"}
-              for name in names]
-    roster[player_seat] = {"name": names[player_seat], "kind": "human", "source": "keyboard",
-                           "replaces": roster[player_seat]}
-    for seat, path in zip((seat for seat in COLORS_ORDER if seat != player_seat), paths):
+              for name in ai_names]
+    for seat, path in zip(COLORS_ORDER, paths):
         roster[seat] = entrant(path)
+    player_name = names[len(ai_names)] if len(names) > len(ai_names) else "黑车"
+    roster.append({"name": player_name, "kind": "human", "source": "keyboard"})
     return roster

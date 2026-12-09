@@ -1,12 +1,12 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 4
-RULESET = "0.13"
+RULESET = "0.14"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
 WALL_WIDTH = 6
-COLORS = ("#e34849", "#2baa65", "#387de0", "#b678e1")
+COLORS = ("#e34849", "#2baa65", "#387de0", "#b678e1", "#1e2028")
 
 
 @dataclass(frozen=True)
@@ -23,8 +23,8 @@ class TankRules:
 @dataclass(frozen=True)
 class BulletRules:
     radius: float = 2.5
-    speed: float = 200
-    life_ticks: int = 600
+    speed: float = 270
+    life_ticks: int = 480
     max_bounces: int = 12
     magazine_size: int = 8
     regen_ticks: int = TICKS
@@ -46,6 +46,8 @@ class PowerupRules:
     mine_charges: int = 3
     max_mines_per_tank: int = 3
     mine_arm_ticks: int = TICKS
+    guided_speed: float = 180
+    guided_turn_speed: float = 6.0
     guided_life_ticks: int = 6 * TICKS
 
 
@@ -53,6 +55,7 @@ class PowerupRules:
 class Rules:
     ticks_per_second: int = TICKS
     round_limit_ticks: int = ROUND_TICKS
+    finish_buffer_ticks: int = TICKS
     powerups_enabled: bool = False
     tank: TankRules = field(default_factory=TankRules)
     bullet: BulletRules = field(default_factory=BulletRules)

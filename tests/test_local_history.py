@@ -36,10 +36,10 @@ class LocalHistoryTests(unittest.TestCase):
         with TemporaryDirectory() as temporary, LocalServer(
             ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
         ) as server:
-            series_id = server.create_series("human", 2)
+            series_id = server.create_series("human")
             live = server.start_round(series_id)
             walls = ((0, 0, 160, 0), (160, 0, 160, 80), (160, 80, 0, 80), (0, 80, 0, 0))
-            arena = ArenaMap(2, 1, walls, ((84, 40, 0), (84, 40, 0), (40, 40, 0), (84, 40, 0)))
+            arena = ArenaMap(2, 1, walls, ((84, 40, 0), (84, 40, 0), (84, 40, 0), (84, 40, 0), (40, 40, 0)))
             live.plan = replace(live.plan, arena=arena)
 
             def idle_bot(_path):
@@ -57,15 +57,19 @@ class LocalHistoryTests(unittest.TestCase):
                 if kind == "round":
                     live.keyboard.update(live.plan.number, {"KeyJ"})
 
-            with patch("tankarena.local_play.trusted_bot", side_effect=idle_bot) as launch:
+            with (
+                patch("tankarena.local_play.trusted_bot", side_effect=idle_bot) as launch,
+                patch.object(live.stopped, "wait"),
+            ):
                 live.run(send, server.save_round)
             self.assertEqual(launch.call_count, 0)
-            self.assertEqual(packets["round"]["player_seat"], 2)
-            self.assertEqual(packets["round"]["frame"]["ammo"], [8, 8, 8, 8])
-            self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, 7, None])
+            self.assertEqual(packets["round"]["player_seat"], 4)
+            self.assertEqual(packets["round"]["frame"]["ammo"], [8, 8, 8, 8, 8])
+            # During the 1s post-kill survival buffer, the single fired round regenerates back to 8.
+            self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, None, None, 8])
             player = server.history.summary(series_id)["ranking"][0]
-            self.assertEqual((player["seat"], player["score"], player["kills"]), (2, 1, 3))
-            self.assertEqual(server.start_round(series_id).player_seat, 2)
+            self.assertEqual((player["seat"], player["score"], player["kills"]), (4, 1, 4))
+            self.assertEqual(server.start_round(series_id).player_seat, 4)
 
     def test_previous_roster_with_a_player_at_seat_zero_can_resume(self):
         with TemporaryDirectory() as temporary, LocalServer(
@@ -217,3 +221,59 @@ class LocalHistoryTests(unittest.TestCase):
             {"kind": "forfeit", "seat": 1},
         ])
         self.assertEqual(kills, [0, 0, 0])
+
+    def test_list_series_includes_ruleset_version_for_history_separation(self):
+        with TemporaryDirectory() as temporary:
+            history = LocalHistory(Path(temporary) / "arena.sqlite3")
+            roster = [{"name": name, "kind": "ai"} for name in ("A", "B")]
+            history.create("old_series", "ai", 1, "0.9.0", "0.13", Rules().public(), roster)
+            history.create("new_series", "ai", 2, "0.9.0", RULESET, Rules().public(), roster)
+            rows = {row["id"]: row for row in history.list_series()}
+            self.assertEqual(rows["old_series"]["ruleset"], "0.13")
+            self.assertEqual(rows["new_series"]["ruleset"], RULESET)
+
+    def test_settle_mid_round_excludes_in_progress_round(self):
+        with TemporaryDirectory() as temporary, LocalServer(
+            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
+        ) as server:
+            series_id = server.create_series("human", 2)
+            first = server.start_round(series_id)
+            scores = [[int(i == 2), 1] for i in range(len(NAMES))]
+            states = ["alive" if i == 2 else "eliminated" for i in range(len(NAMES))]
+            record = {"result": {"tick": 40, "reason": "last_survivor", "scores": scores, "states": states},
+                      "forfeits": {}}
+            server.save_round(first, record, [], [0, 0, 0, 0, 4])
+            second = server.start_round(series_id)
+            self.assertTrue(server.settle(series_id))
+            self.assertTrue(second.stopped.is_set())
+            with self.assertRaises(Exception):
+                server.save_round(second, record, [], [0, 0, 0, 0, 4])
+            summary = server.history.summary(series_id)
+            self.assertIsNotNone(summary["settled_at"])
+            self.assertEqual(len(summary["rounds"]), 1)
+
+    def test_player_elimination_does_not_end_round_early_until_last_survivor(self):
+        with TemporaryDirectory() as temporary, LocalServer(
+            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
+        ) as server:
+            series_id = server.create_series("human")
+            live = server.start_round(series_id)
+            # Seat 0 shoots seat 4 (player) at tick 0; seats 1,2,3 are out of line of fire -> round continues to tick 30!
+            walls = ((0, 0, 240, 0), (240, 0, 240, 160), (240, 160, 0, 160), (0, 160, 0, 0), (0, 80, 240, 80))
+            arena = ArenaMap(3, 2, walls, ((40, 40, 0), (40, 120, 0), (120, 120, 0), (200, 120, 0), (80, 40, 0)))
+            live.plan = replace(live.plan, arena=arena)
+            live.rules = replace(live.rules, round_limit_ticks=30)
+            packets = {}
+            with (
+                patch("tankarena.local_play.Stationary.receive",
+                      side_effect=lambda request, timeout, tick=None: (
+                          {"type": "ready", "protocol": PROTOCOL} if tick is None
+                          else {**IDLE.message(tick), "fire": tick == 0}, None
+                      )),
+                patch.object(live.stopped, "wait"),
+            ):
+                live.run(lambda kind, **pkt: packets.__setitem__(kind, pkt), server.save_round)
+            finished = server.history.summary(series_id)["rounds"][0]
+            self.assertEqual(finished["reason"], "timeout")
+            self.assertEqual(finished["duration_ticks"], 30)
+            self.assertEqual(finished["entrants"][4]["state"], "eliminated")

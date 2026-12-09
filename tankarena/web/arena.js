@@ -15,6 +15,7 @@ export function createArena(canvas, initial) {
   let buffer = [], marks = [], renderTick = 0, previousTime = null, running = false;
   const effectTicks = {
     bounce: 10,
+    projectile_end: 18,
     laser: 18,
     mine_exploded: 20,
     mine_placed: 16,
@@ -393,6 +394,18 @@ export function createArena(canvas, initial) {
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(mark.x, mark.y, 3.5 + p * 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mark.kind === "projectile_end" && mark.cause === "wall") {
+        ctx.globalAlpha = alpha * 0.45;
+        ctx.fillStyle = "#ff9d47";
+        ctx.beginPath();
+        ctx.arc(mark.x, mark.y, 5 + p * 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.strokeStyle = "#f1ade9";
+        ctx.lineWidth = 2.4 * (1 - p * 0.45);
+        ctx.beginPath();
+        ctx.arc(mark.x, mark.y, 4 + p * 18, 0, Math.PI * 2);
         ctx.stroke();
       } else if (mark.kind === "mine_exploded") {
         ctx.globalAlpha = alpha * 0.35;
