@@ -1,41 +1,15 @@
-"""TankArena autonomous tank strategy: Gemini v5 (Python 3.12, Protocol v4, Ruleset v0.14).
+"""TankArena autonomous tank strategy: Gemini v6 (Python 3.12, Protocol v4, Ruleset v0.15).
 
-Championship predator architecture built specifically for Ruleset v0.14
-(160 u/s symmetric tank, 4 rad/s turn, 270 u/s bullets with 8s life & 12 bounces,
-post-mortem bullets surviving owner death, 1-second post-kill survival buffer,
-1-second visible -> hidden mines, 12-bounce hitscan laser, reactive/push 8s shield,
-and 180 u/s 6.0 rad/s wall-exploding cruise guided missiles):
-
-1. FastWalls: Referee-exact continuous wall collision engine accelerated by a 14x8
-   spatial grid and DDA ray traversal.
-2. MazeGraph v3: Precomputed 112-cell connectivity, APSP distances & next-hops,
-   minimum 90-degree corner-turn matrix (turns_between) for wall-baiting 180 u/s
-   cruise missiles, dead-end depth peeling, center-to-center LOS matrix, mine-aware
-   Dijkstra routing, and corner-safe string-pulled waypoints.
-3. WorldTracker v3: Full 2-5+ tank kinematics, persistent hidden-mine memory with
-   detonation inference, inferred enemy items & guided-lock states, active bullet
-   prediction (including post-mortem bullets of eliminated tanks!) calibrated for
-   270 u/s speed, and enemy 1-bounce virtual barrel danger rays.
-4. _GeminiGuidedAutopilot: 25-primitive x 26-tick exact-physics constant-forward
-   cruise missile solver (180 u/s, 6.0 rad/s, wall-lethal) with corridor moving-target
-   intercept lead and proactive safe-launch angle discovery.
-5. BallisticsEngine v3:
-   - Exact 9-action same-tick laser killer with 10-tick bullet+mine safety guard &
-     shield-patience discipline; plus discrete-angle 1..30 step moving-target laser solver.
-   - Moving-target 1-bounce & 2-bounce mirror-image ricochet solver.
-   - Wall-aware anti-dodge pincer bracketing (fires into the enemy's actual open
-     perpendicular escape lane!) + dead-end/corridor exit-sealing volleys.
-   - Crate ambush aiming against enemy box-runners.
-   - Strict multi-bounce anti-self-kill verifier (up to 7 bounces, static + moving + end pose).
-6. MotionPlanner v3: 56-primitive x 40-tick exact-physics rollout evaluator (1-tick
-   resolution over critical ticks 0..19) optimizing:
-   - Dedicated 1-second buffer pure-survival mode (zero nav pull, max clearance, auto-shield)
-   - High-speed 270 u/s bullet & 1-bounce enemy barrel avoidance
-   - Enemy 180 u/s cruise missile counter: owner assassination OR multi-corner wall-baiting
-   - Top-safe-rollout snap-shot coupling (snap-fires lethal shots mid-dodge!)
-   - FFA third-party harvesting & crossfire avoidance (2-5 tanks)
-   - Proactive shield-push (eliminates unarmed shield-holding dead time)
-   - Clutch "放手一搏" system: unavoidable-death post-mortem counter-strike & endgame push.
+Championship predator architecture tuned for Ruleset v0.15
+(scaled 14u tank, 140 u/s symmetric tank, 4.5 rad/s turn, 2.0u 240 u/s bullets,
+12-bounce hitscan laser, reactive/push 8s shield, 160 u/s 6.6 rad/s cruise missile,
+and manual/auto-detonating 16-fragment friendly-fire Burst Bomb):
+- Aggressive predator hunting & tight multi-hypothesis ballistics (direct, full-lead,
+  half-lead, wall-aware pincer bracketing, 1-2 bounce moving mirror banks).
+- True "以退为进" (Reverse-Kite & Fire-While-Dodging): prefers reverse retreats keeping
+  muzzle trained on pursuers, uncapped safe snap-shot selection, and corridor counter-fire.
+- Predator Burst Bomb mastery: bank-shot room delivery + multi-tick 16-frag peak detonation
+  optimizer with strict 0-self-kill friendly-fire guard + corner-LOS burst evasion.
 """
 
 from __future__ import annotations
@@ -681,16 +655,6 @@ class MazeGraph:
 # =============================================================================
 
 @dataclass
-class KnownMine:
-    id: int
-    owner_id: int
-    x: float
-    y: float
-    arm_at: int
-    last_seen: int
-
-
-@dataclass
 class EnemyTrack:
     id: int
     x: float
@@ -703,6 +667,7 @@ class EnemyTrack:
     inferred_item: str | None = None
     inferred_charges: int = 0
     has_guided_active: bool = False
+    has_burst_active: bool = False
     last_shot_tick: int = -999
     last_seen: int = 0
     shot_ticks: deque[int] = field(default_factory=deque)
@@ -723,6 +688,7 @@ class BulletSeg:
     bounces: int
     can_hit_self: bool
     proj_id: int
+    radius: float
 
 
 @dataclass(slots=True)
@@ -738,7 +704,7 @@ class BarrelDangerSeg:
 
 
 class WorldTracker:
-    """Tracks enemy kinematics, hidden mines, inferred items, post-mortem bullets & 1-bounce rays."""
+    """Tracks enemy kinematics, inferred items, burst shells, friendly-fire frags & 1-bounce rays."""
 
     def __init__(self, self_id: int, rules: dict, walls: FastWalls, maze: MazeGraph):
         self.self_id = self_id
@@ -759,17 +725,19 @@ class WorldTracker:
         self.box_interval = int(power["box_interval_ticks"])
         self.box_interval_max = int(power.get("box_interval_max_ticks", self.box_interval))
         self.box_life_ticks = int(power["box_life_ticks"])
+        self.burst_r = float(power.get("burst_radius", 4.0))
+        self.burst_max_bounces = int(power.get("burst_max_bounces", 8))
+        self.frag_r = float(power.get("burst_frag_radius", 1.5))
+        self.frag_max_bounces = int(power.get("burst_frag_max_bounces", 3))
         self.guided_speed = float(power.get("guided_speed", self.fwd_speed))
         self.guided_turn_speed = float(power.get("guided_turn_speed", self.turn_speed))
         self.last_box_spawn_tick = 0
 
-        self.mines: dict[int, KnownMine] = {}
         self.enemies: dict[int, EnemyTrack] = {}
         self.prev_boxes: dict[int, dict] = {}
         self.prev_proj_ids: set[int] = set()
         self.prev_tanks: dict[int, dict] = {}
         self.last_tick = -1
-        self.own_last_mine_drop_tick = -999
         self.own_last_bullet_tick = -999
         self.own_last_shot_angle = 0.0
         self.own_last_shot_target = -1
@@ -782,18 +750,19 @@ class WorldTracker:
         self.own_bullet_segs: list[BulletSeg] = []
         self.own_close_bullets: int = 0
         self.enemy_guided: list[dict] = []
+        self.active_bursts: list[dict] = []
+        self.enemy_bursts: list[dict] = []
         self.enemy_barrel_segs: list[BarrelDangerSeg] = []
-        self.mine_cell_costs: dict[int, float] = {}
 
     def is_shot_spaced(self, tick: int, angle: float, target_dist: float, target_in_trap: bool) -> bool:
-        """Prevent wasted same-line bullet stacking while still allowing angled escape-lane pincers."""
+        """Fast aggressive cadence: prevents identical-line stacking while enabling rapid pincer volleys."""
         dt = tick - self.own_last_bullet_tick
-        if dt >= 10 or target_dist < 115.0 or target_in_trap:
+        if dt >= 7 or target_dist < 130.0 or target_in_trap:
             return True
         ang_delta = abs(angle_diff(angle, self.own_last_shot_angle))
-        if ang_delta < 0.08:
+        if ang_delta < 0.06:
             return False
-        return dt >= 6 and ang_delta >= 0.10
+        return dt >= 4 and ang_delta >= 0.075
 
     def update(self, obs: dict, self_tank: dict):
         tick = obs["tick"]
@@ -808,42 +777,7 @@ class WorldTracker:
         if self.prev_tanks and len(alive_ids) < len(self.prev_tanks):
             self.last_kill_tick = tick
 
-        # 1. Persistent mine memory
-        for m in obs["mines"]:
-            mid = m["id"]
-            self.mines[mid] = KnownMine(
-                id=mid, owner_id=m["owner_id"],
-                x=float(m["x"]), y=float(m["y"]),
-                arm_at=tick + int(m["arm_ticks"]), last_seen=tick,
-            )
-
-        # 2. Infer mine detonation when a tank dies or pops shield next to an armed mine
-        if self.mines and self.prev_tanks:
-            detonated = []
-            for mid, mine in self.mines.items():
-                if tick < mine.arm_at:
-                    continue
-                for tid, prev_t in self.prev_tanks.items():
-                    cur_t = alive_tanks.get(tid)
-                    eliminated = cur_t is None
-                    shield_popped = (
-                        cur_t is not None
-                        and prev_t["shield_ticks"] > 2
-                        and cur_t["shield_ticks"] == 0
-                    )
-                    if not (eliminated or shield_popped):
-                        continue
-                    px, py = prev_t["x"], prev_t["y"]
-                    cx = cur_t["x"] if cur_t is not None else px + prev_t["vx"] * self.dt
-                    cy = cur_t["y"] if cur_t is not None else py + prev_t["vy"] * self.dt
-                    if (point_seg_dist_sq(mine.x, mine.y, px, py, cx, cy) <= (self.tank_r + 5.0) ** 2
-                            and self.walls.clear(px, py, mine.x, mine.y)):
-                        detonated.append(mid)
-                        break
-            for mid in detonated:
-                self.mines.pop(mid, None)
-
-        # 3. Track box spawns & infer enemy box pickups
+        # 1. Track box spawns & infer enemy box pickups
         cur_boxes = {b["id"]: b for b in obs["boxes"]}
         for bid, b in cur_boxes.items():
             if bid not in self.prev_boxes:
@@ -853,7 +787,7 @@ class WorldTracker:
         for bid, old_b in self.prev_boxes.items():
             if bid not in cur_boxes and old_b["life_ticks"] > 2:
                 best_tid = None
-                best_d = 58.0
+                best_d = self.tank_r * 3.4
                 for tid, t in alive_tanks.items():
                     if tid == self.self_id:
                         continue
@@ -864,14 +798,15 @@ class WorldTracker:
                 if best_tid is not None and best_tid in self.enemies:
                     tr = self.enemies[best_tid]
                     tr.inferred_item = old_b["kind"]
-                    tr.inferred_charges = 3 if old_b["kind"] == "mine" else 1
+                    tr.inferred_charges = 1
         self.prev_boxes = cur_boxes
 
-        # 4. Update enemy tracks (supports arbitrary seat IDs, 2-5+ tanks)
+        # 2. Update enemy tracks (supports 2-5+ tanks)
         cur_proj_ids = {p["id"] for p in obs["projectiles"]}
         new_projs = [p for p in obs["projectiles"] if p["id"] not in self.prev_proj_ids]
         self.prev_proj_ids = cur_proj_ids
         guided_owners = {p["owner_id"] for p in obs["projectiles"] if p["kind"] == "guided"}
+        burst_owners = {p["owner_id"] for p in obs["projectiles"] if p["kind"] == "burst"}
 
         for tid in list(self.enemies.keys()):
             if tid not in alive_ids:
@@ -885,7 +820,9 @@ class WorldTracker:
                 self.enemies[tid] = EnemyTrack(
                     id=tid, x=t["x"], y=t["y"], angle=t["angle"],
                     vx=t["vx"], vy=t["vy"], shield_ticks=t["shield_ticks"],
-                    has_guided_active=(tid in guided_owners), last_seen=tick,
+                    has_guided_active=(tid in guided_owners),
+                    has_burst_active=(tid in burst_owners),
+                    last_seen=tick,
                 )
             else:
                 dt_ticks = max(1, tick - prev.last_seen)
@@ -901,6 +838,7 @@ class WorldTracker:
                     prev.inferred_charges = 0
                 prev.shield_ticks = t["shield_ticks"]
                 prev.has_guided_active = (tid in guided_owners)
+                prev.has_burst_active = (tid in burst_owners)
                 prev.last_seen = tick
 
         for p in new_projs:
@@ -910,10 +848,12 @@ class WorldTracker:
                 if p["kind"] == "guided" and tr.inferred_item == "guided":
                     tr.inferred_item = None
                     tr.inferred_charges = 0
+                elif p["kind"] == "burst" and tr.inferred_item == "burst":
+                    tr.inferred_item = None
+                    tr.inferred_charges = 0
                 elif p["kind"] == "bullet":
                     tr.last_shot_tick = tick
                     tr.shot_ticks.append(tick)
-                    # Firing a regular bullet PROVES any previously inferred item has been consumed!
                     if tr.inferred_item is not None:
                         tr.inferred_item = None
                         tr.inferred_charges = 0
@@ -921,28 +861,14 @@ class WorldTracker:
             while tr.shot_ticks and tick - tr.shot_ticks[0] > 180:
                 tr.shot_ticks.popleft()
             tr.recent_shots = len(tr.shot_ticks)
-        for m in obs["mines"]:
-            if m["arm_ticks"] >= 58 and m["owner_id"] in self.enemies:
-                tr = self.enemies[m["owner_id"]]
-                if tr.inferred_item == "mine":
-                    tr.inferred_charges = max(0, tr.inferred_charges - 1)
-                    if tr.inferred_charges == 0:
-                        tr.inferred_item = None
 
         self.prev_tanks = {tid: dict(t) for tid, t in alive_tanks.items()}
         self.last_tick = tick
 
-        # 5. Mine cell cost map
-        self.mine_cell_costs = {}
-        for mine in self.mines.values():
-            if mine.arm_at <= tick + 80:
-                mc = self.maze.cell_of(mine.x, mine.y)
-                self.mine_cell_costs[mc] = self.mine_cell_costs.get(mc, 0.0) + 18.0
-
-        # 6. Predict all active projectiles (including post-mortem bullets of eliminated tanks!)
+        # 3. Predict all active projectiles (bullets, burst shells, friendly-fire frags)
         self._predict_projectiles(obs, self_tank)
 
-        # 7. Predict 0-bounce & 1-bounce enemy barrel danger rays
+        # 4. Predict 0-bounce & 1-bounce enemy barrel danger rays
         self._predict_enemy_barrels(self_tank)
 
     def _predict_projectiles(self, obs: dict, self_tank: dict):
@@ -950,18 +876,25 @@ class WorldTracker:
         own_segs: list[BulletSeg] = []
         own_close_bullets = 0
         enemy_guided: list[dict] = []
+        active_bursts: list[dict] = []
+        enemy_bursts: list[dict] = []
         sx, sy = self_tank["x"], self_tank["y"]
         dt = self.dt
-        b_rad = self.bullet_r
-        max_b = self.bullet_max_bounces
         walls = self.walls
         in_buffer = (len(self.enemies) == 0)
 
         for p in obs["projectiles"]:
-            if p["kind"] == "guided":
+            kind = p["kind"]
+            if kind == "guided":
                 if p["owner_id"] != self.self_id:
                     enemy_guided.append(p)
                 continue
+            is_burst = (kind == "burst")
+            is_frag = (kind == "frag")
+            if is_burst:
+                active_bursts.append(p)
+                if p["owner_id"] != self.self_id:
+                    enemy_bursts.append(p)
             px, py = float(p["x"]), float(p["y"])
             vx, vy = float(p["vx"]), float(p["vy"])
             cur_b = int(p["bounces"])
@@ -969,27 +902,44 @@ class WorldTracker:
             owner = int(p["owner_id"])
             pid = int(p["id"])
             dist_self = hypot(px - sx, py - sy)
-            if owner == self.self_id and dist_self <= 165.0:
+            if kind == "bullet" and owner == self.self_id and dist_self <= 145.0:
                 own_close_bullets += 1
-            # Calibrated for 270 u/s bullets (4.5 u/tick): cover 400+ units nearby!
-            if in_buffer:
-                horizon_ticks = min(life, 72)
-            elif dist_self < 500.0:
-                horizon_ticks = min(life, 96)
-            elif dist_self < 760.0:
-                horizon_ticks = min(life, 72)
+
+            # Spatial culling for distant short-lived frags to stay well within <15ms budget
+            if is_frag and dist_self > 390.0:
+                continue
+
+            if is_burst:
+                p_rad = self.burst_r
+                max_b = self.burst_max_bounces
+                horizon_ticks = min(life, 54)
+            elif is_frag:
+                p_rad = self.frag_r
+                max_b = self.frag_max_bounces
+                horizon_ticks = min(life, 42 if not in_buffer else 54)
             else:
-                horizon_ticks = min(life, 46)
+                p_rad = self.bullet_r
+                max_b = self.bullet_max_bounces
+                if in_buffer:
+                    horizon_ticks = min(life, 72)
+                elif dist_self < 480.0:
+                    horizon_ticks = min(life, 88)
+                elif dist_self < 740.0:
+                    horizon_ticks = min(life, 64)
+                else:
+                    horizon_ticks = min(life, 40)
+
             rem_time = horizon_ticks * dt
             t_cur = 0.0
             while rem_time > EPS:
                 dx = vx * rem_time
                 dy = vy * rem_time
-                hit = walls.sweep(px, py, dx, dy, b_rad)
+                hit = walls.sweep(px, py, dx, dy, p_rad)
+                # Friendly fire: frags hit owner even at bounces == 0!
+                can_hit = is_frag or (owner != self.self_id) or (cur_b >= 1)
                 if hit is None:
-                    can_hit = (owner != self.self_id) or (cur_b >= 1)
                     seg = BulletSeg(t_cur, t_cur + rem_time, px, py, dx, dy, vx, vy,
-                                    owner, cur_b, can_hit, pid)
+                                    owner, cur_b, can_hit, pid, p_rad)
                     segs.append(seg)
                     if owner == self.self_id:
                         own_segs.append(seg)
@@ -998,10 +948,9 @@ class WorldTracker:
                 seg_dt = rem_time * frac
                 nx = px + dx * frac
                 ny = py + dy * frac
-                can_hit = (owner != self.self_id) or (cur_b >= 1)
                 if seg_dt > EPS:
                     seg = BulletSeg(t_cur, t_cur + seg_dt, px, py, nx - px, ny - py, vx, vy,
-                                    owner, cur_b, can_hit, pid)
+                                    owner, cur_b, can_hit, pid, p_rad)
                     segs.append(seg)
                     if owner == self.self_id:
                         own_segs.append(seg)
@@ -1017,9 +966,11 @@ class WorldTracker:
         self.own_bullet_segs = own_segs
         self.own_close_bullets = own_close_bullets
         self.enemy_guided = enemy_guided
+        self.active_bursts = active_bursts
+        self.enemy_bursts = enemy_bursts
 
     def _predict_enemy_barrels(self, self_tank: dict):
-        """Trace 0..1 bounce virtual barrel rays AND 0..6 bounce predictive laser cones (current + turning lead)."""
+        """Trace 0..1 bounce virtual barrel rays AND 0..6 bounce predictive laser cones."""
         out: list[BarrelDangerSeg] = []
         sx, sy = self_tank["x"], self_tank["y"]
         walls = self.walls
@@ -1027,7 +978,7 @@ class WorldTracker:
         muzzle = self.muzzle_offset
         is_duel = (len(self.enemies) == 1)
         for e in self.enemies.values():
-            if e.has_guided_active or e.inferred_item == "mine":
+            if e.has_guided_active or e.has_burst_active:
                 continue
             d_self = hypot(e.x - sx, e.y - sy)
             is_laser = (e.inferred_item == "laser")
@@ -1038,13 +989,15 @@ class WorldTracker:
             # For enemy lasers, trace current heading (6 bounces) + turning lead (4 bounces) + ±1 discrete tick threat!
             if is_laser:
                 lead_da = clamp(e.d_angle, -0.075, 0.075) * 3.0
+                step_a = self.turn_speed * self.dt
                 headings = [(e.angle, 6, 980.0)]
                 if abs(lead_da) > 0.015:
                     headings.append(((e.angle + lead_da) % tau, 4, 720.0))
-                elif d_self < 460.0:
-                    step_a = self.turn_speed * self.dt
-                    headings.append(((e.angle + step_a) % tau, 3, 560.0))
-                    headings.append(((e.angle - step_a) % tau, 3, 560.0))
+                if d_self < 540.0:
+                    headings.append(((e.angle + step_a) % tau, 4, 620.0))
+                    headings.append(((e.angle - step_a) % tau, 4, 620.0))
+                    headings.append(((e.angle + 2.0 * step_a) % tau, 3, 480.0))
+                    headings.append(((e.angle - 2.0 * step_a) % tau, 3, 480.0))
             else:
                 headings = [(e.angle, 1, 320.0 if is_duel else 260.0)]
             for h_ang, max_b, total_budget in headings:
@@ -1348,20 +1301,22 @@ class BallisticsEngine:
         self.bullet_max_bounces = int(rules["bullet"]["max_bounces"])
         self.laser_max_bounces = int(rules["powerups"]["laser_max_bounces"])
         self.laser_budget = (self.laser_max_bounces + 1) * hypot(walls.width, walls.height)
-        self.mine_max = int(rules["powerups"]["max_mines_per_tank"])
+        power = rules["powerups"]
+        self.burst_r = float(power.get("burst_radius", 4.0))
+        self.burst_speed = float(power.get("burst_speed", 195.0))
+        self.burst_life = int(power.get("burst_life_ticks", 150))
+        self.burst_max_bounces = int(power.get("burst_max_bounces", 8))
+        self.frag_count = int(power.get("burst_frag_count", 16))
+        self.frag_r = float(power.get("burst_frag_radius", 1.5))
+        self.frag_speed = float(power.get("burst_frag_speed", 320.0))
+        self.frag_life = int(power.get("burst_frag_life_ticks", 60))
+        self.frag_max_bounces = int(power.get("burst_frag_max_bounces", 3))
         self.guided_autopilot = _GeminiGuidedAutopilot(rules, walls, maze)
 
     def muzzle_point(self, x: float, y: float, angle: float, radius: float) -> tuple[float, float] | None:
         mx = x + cos(angle) * self.muzzle_offset
         my = y + sin(angle) * self.muzzle_offset
         if self.walls.clear(x, y, mx, my, radius):
-            return mx, my
-        return None
-
-    def mine_point(self, x: float, y: float, angle: float) -> tuple[float, float] | None:
-        mx = x - cos(angle) * self.muzzle_offset
-        my = y - sin(angle) * self.muzzle_offset
-        if self.walls.clear(x, y, mx, my, 0.0):
             return mx, my
         return None
 
@@ -1520,8 +1475,9 @@ class BallisticsEngine:
         predict_enemy: bool = True,
         eff_radius_pad: float = 0.0,
         allow_self_risk: bool = False,
+        vel_scale: float = 1.0,
     ) -> tuple[int, int, float, bool, float]:
-        """Simulate a 270 u/s bullet from (x, y, angle) against moving enemies and self."""
+        """Simulate a bullet from (x, y, angle) against moving enemies (scaled vel hypothesis) and self."""
         start = self.muzzle_point(x, y, angle, self.bullet_r)
         if start is None:
             return -1, 0, 99.0, False, 999.0
@@ -1534,7 +1490,7 @@ class BallisticsEngine:
         walls = self.walls
         b_rad = self.bullet_r
         hit_rad = self.tank_r + b_rad + eff_radius_pad
-        safe_rad = self.tank_r + b_rad + 15.0
+        safe_rad = self.tank_r + b_rad + 8.0
         sf_x, sf_y = self_future_pos
         min_self_d = 999.0
 
@@ -1548,11 +1504,17 @@ class BallisticsEngine:
             seg_dy = dy * wall_t
 
             if bounces >= 1 and seg_dt > EPS and not allow_self_risk:
-                for cx, cy in ((x, y), (sf_x, sf_y)):
-                    d = sqrt(point_seg_dist_sq(cx, cy, px, py, px + seg_dx, py + seg_dy))
-                    if d < min_self_d:
-                        min_self_d = d
-                    if t_cur < 1.85 and d <= safe_rad:
+                if t_cur < 0.78:
+                    d0 = sqrt(point_seg_dist_sq(x, y, px, py, px + seg_dx, py + seg_dy))
+                    if d0 < min_self_d:
+                        min_self_d = d0
+                    if d0 <= safe_rad:
+                        return -1, bounces, t_cur, True, min_self_d
+                if t_cur < 1.25:
+                    d1 = sqrt(point_seg_dist_sq(sf_x, sf_y, px, py, px + seg_dx, py + seg_dy))
+                    if d1 < min_self_d:
+                        min_self_d = d1
+                    if d1 <= safe_rad:
                         return -1, bounces, t_cur, True, min_self_d
 
             if seg_dt > EPS:
@@ -1560,20 +1522,22 @@ class BallisticsEngine:
                 best_eid = -1
                 for e in enemies:
                     if predict_enemy:
-                        ex0 = e.x + e.vx * t_cur
-                        ey0 = e.y + e.vy * t_cur
-                        rdx = seg_dx - e.vx * seg_dt
-                        rdy = seg_dy - e.vy * seg_dt
-                        eff_r = max(16.0, hit_rad - min(2.6, t_cur * 1.8))
+                        evx = e.vx * vel_scale
+                        evy = e.vy * vel_scale
+                        ex0 = e.x + evx * t_cur
+                        ey0 = e.y + evy * t_cur
+                        rdx = seg_dx - evx * seg_dt
+                        rdy = seg_dy - evy * seg_dt
+                        eff_r = max(self.tank_r * 0.85, hit_rad - min(1.8, t_cur * 1.25))
                         ht = sweep_circle(px, py, rdx, rdy, ex0, ey0, eff_r)
                         if ht is not None and ht < best_t:
-                            ix = e.x + e.vx * (t_cur + ht * seg_dt)
-                            iy = e.y + e.vy * (t_cur + ht * seg_dt)
-                            if walls.clear(e.x, e.y, ix, iy, self.tank_r - 2.0):
+                            ix = e.x + evx * (t_cur + ht * seg_dt)
+                            iy = e.y + evy * (t_cur + ht * seg_dt)
+                            if walls.clear(e.x, e.y, ix, iy, self.tank_r - 1.5):
                                 best_t = ht
                                 best_eid = e.id
                     else:
-                        ht = sweep_circle(px, py, seg_dx, seg_dy, e.x, e.y, max(16.5, hit_rad - 1.0))
+                        ht = sweep_circle(px, py, seg_dx, seg_dy, e.x, e.y, max(self.tank_r * 0.90, hit_rad - 0.6))
                         if ht is not None and ht < best_t:
                             best_t = ht
                             best_eid = e.id
@@ -1595,8 +1559,8 @@ class BallisticsEngine:
         return -1, bounces, 99.0, False, min_self_d
 
     def is_shot_self_safe(self, x: float, y: float, vx_self: float, vy_self: float,
-                          angle: float, horizon: float = 2.1) -> bool:
-        """Surgical v0.14 anti-suicide check: blocks close-wall rebound traps without choking offense."""
+                          angle: float, horizon: float = 1.45) -> bool:
+        """Surgical v0.15 anti-suicide check calibrated for smaller tank without choking offense."""
         start = self.muzzle_point(x, y, angle, self.bullet_r)
         if start is None:
             return False
@@ -1609,14 +1573,14 @@ class BallisticsEngine:
         bounces = 0
         walls = self.walls
         b_rad = self.bullet_r
-        danger_r = self.tank_r + b_rad + 14.0
+        danger_r = self.tank_r + b_rad + 7.2
         danger_r2 = danger_r * danger_r
-        fx1_dx, fx1_dy = vx_self * 0.28, vy_self * 0.28
+        fx1_dx, fx1_dy = vx_self * 0.24, vy_self * 0.24
         fw1 = walls.sweep(x, y, fx1_dx, fx1_dy, self.tank_r)
         fsp1 = fw1[0] if fw1 is not None else 1.0
         fx1, fy1 = x + fx1_dx * fsp1, y + fx1_dy * fsp1
 
-        while rem > EPS and bounces <= 6:
+        while rem > EPS and bounces <= 5:
             dx = vx * rem
             dy = vy * rem
             wall = walls.sweep(px, py, dx, dy, b_rad)
@@ -1625,10 +1589,11 @@ class BallisticsEngine:
             seg_dx = dx * wall_t
             seg_dy = dy * wall_t
             if bounces >= 1 and seg_dt > EPS:
-                if t_cur < 1.45:
+                if t_cur < 0.72:
                     if point_seg_dist_sq(x, y, px, py, px + seg_dx, py + seg_dy) <= danger_r2:
                         return False
-                    if point_seg_dist_sq(fx1, fy1, px, py, px + seg_dx, py + seg_dy) <= (danger_r - 1.0) ** 2:
+                if t_cur < 1.08:
+                    if point_seg_dist_sq(fx1, fy1, px, py, px + seg_dx, py + seg_dy) <= (danger_r - 0.4) ** 2:
                         return False
                 sx0 = x + vx_self * t_cur
                 sy0 = y + vy_self * t_cur
@@ -1645,10 +1610,9 @@ class BallisticsEngine:
             t_cur += seg_dt
             bounces += 1
             nvx, nvy = reflect_velocity(vx, vy, normals)
-            # Reject shooting nearly head-on into a very close wall (instant ricochet back at self!)
             if bounces == 1 and seg_len < 42.0:
                 back_dot = (nvx * (-init_ux) + nvy * (-init_uy)) / max(1.0, self.bullet_speed)
-                if back_dot > 0.58:
+                if back_dot > 0.52:
                     return False
             vx, vy = nvx, nvy
             rem *= (1.0 - frac)
@@ -1809,47 +1773,49 @@ class BallisticsEngine:
             dist = hypot(e.x - sx, e.y - sy)
             ec = self.maze.cell_of(e.x, e.y)
             in_trap = (self.maze.dead_depth[ec] > 0) or (self.maze.degree[ec] <= 2)
-            # Target value bonuses: unshielded, guided-locked, mine-locked (unarmed!), distracted, trapped
-            val_bonus = 28.0 if in_trap else 0.0
+            # Target value bonuses: unshielded, guided-locked, burst-locked, distracted, trapped
+            val_bonus = 32.0 if in_trap else 0.0
             if e.has_guided_active:
-                val_bonus += 60.0
-            elif e.inferred_item == "mine":
-                val_bonus += 45.0  # Unarmed while placing mines!
+                val_bonus += 68.0
+            elif e.has_burst_active:
+                val_bonus += 48.0  # Trigger locked on burst detonation!
             if e.shield_ticks > 25:
-                # At safe medium-long range with >= 6 ammo, allow safe shield-strip shot + follow-up kill!
-                if dist >= 175.0 and ammo >= 6:
-                    val_bonus -= 6.0
+                if dist >= 145.0 and ammo >= 5:
+                    val_bonus -= 4.0
                 else:
-                    val_bonus -= 46.0
+                    val_bonus -= 42.0
             ang_from_e = atan2(sy - e.y, sx - e.x)
-            if abs(angle_diff(ang_from_e, e.angle)) > 1.35:
-                val_bonus += 24.0  # Distracted / third-party backstab!
+            if abs(angle_diff(ang_from_e, e.angle)) > 1.25:
+                val_bonus += 28.0  # Distracted / side-shot!
 
             direct_ang = atan2(e.y - sy, e.x - sx)
-            cand_angles.append((direct_ang, 14.0 + val_bonus, False))
+            cand_angles.append((direct_ang, 18.0 + val_bonus, False))
             lead = self.solve_lead_angle(sx, sy, e.x, e.y, e.vx, e.vy)
             if lead is not None:
                 l_ang, l_tti = lead
-                cand_angles.append((l_ang, 34.0 + val_bonus, False))
+                cand_angles.append((l_ang, 38.0 + val_bonus, False))
+                # Half-lead hypothesis catches weaving/braking small tanks!
+                half_lead = self.solve_lead_angle(sx, sy, e.x, e.y, e.vx * 0.48, e.vy * 0.48)
+                if half_lead is not None:
+                    cand_angles.append((half_lead[0], 26.0 + val_bonus, False))
                 # WALL-AWARE ANTI-DODGE PINCER BRACKETING
-                if ammo >= 4 and dist < 440.0:
-                    spread = clamp(34.0 / max(85.0, dist), 0.10, 0.25)
+                if ammo >= 3 and dist < 440.0:
+                    spread = clamp(28.0 / max(75.0, dist), 0.085, 0.23)
                     wall_bias = self._open_escape_bias(sx, sy, e.x, e.y)
                     if recent_shot and tracker.own_last_shot_target == e.id:
                         if wall_bias != 0.0:
-                            # Force shot #2 straight into their ONLY open escape lane!
-                            cand_angles.append(((l_ang + wall_bias * spread) % tau, 44.0 + val_bonus, True))
-                            cand_angles.append(((l_ang - wall_bias * spread) % tau, 14.0 + val_bonus, True))
+                            cand_angles.append(((l_ang + wall_bias * spread) % tau, 48.0 + val_bonus, True))
+                            cand_angles.append(((l_ang - wall_bias * spread) % tau, 16.0 + val_bonus, True))
                         else:
                             side = 1.0 if (tracker.own_volley_index % 2 == 0) else -1.0
-                            cand_angles.append(((l_ang + side * spread) % tau, 36.0 + val_bonus, True))
-                            cand_angles.append(((l_ang - side * spread) % tau, 20.0 + val_bonus, True))
+                            cand_angles.append(((l_ang + side * spread) % tau, 40.0 + val_bonus, True))
+                            cand_angles.append(((l_ang - side * spread) % tau, 22.0 + val_bonus, True))
                     elif in_trap and dist < 340.0:
-                        cand_angles.append(((l_ang + spread * 0.8) % tau, 24.0 + val_bonus, True))
-                        cand_angles.append(((l_ang - spread * 0.8) % tau, 24.0 + val_bonus, True))
+                        cand_angles.append(((l_ang + spread * 0.78) % tau, 28.0 + val_bonus, True))
+                        cand_angles.append(((l_ang - spread * 0.78) % tau, 28.0 + val_bonus, True))
                     else:
-                        cand_angles.append(((l_ang + spread) % tau, 6.0 + val_bonus, True))
-                        cand_angles.append(((l_ang - spread) % tau, 6.0 + val_bonus, True))
+                        cand_angles.append(((l_ang + spread) % tau, 10.0 + val_bonus, True))
+                        cand_angles.append(((l_ang - spread) % tau, 10.0 + val_bonus, True))
 
             if dist < 560.0:
                 for mang in self._mirror_angles(sx, sy, e.x, e.y, e.vx, e.vy):
@@ -1893,49 +1859,344 @@ class BallisticsEngine:
             if len(filtered) >= 38:
                 break
 
-        cand_max_t = 0.58 if ammo <= 2 else (1.80 if ammo >= 4 else 1.30)
+        cand_max_t = 0.64 if ammo <= 2 else (1.85 if ammo >= 4 else 1.35)
         cand_max_b = 1 if (ammo <= 2 or own_close >= 2) else (4 if ammo >= 5 else 3)
+        any_fast_enemy = any(hypot(e.vx, e.vy) > 45.0 for e in enemies)
+        tested_steps: set[int] = set()
         for ang, bonus, is_br in filtered:
+            if perf_counter() > deadline:
+                break
+            raw_err = angle_diff(ang, sa)
+            f_steps = raw_err / self.d_ang
+            n0 = int(floor(f_steps))
+            n1 = n0 + 1
+            step_cands = (n0, n1) if abs(f_steps - n0) <= abs(n1 - f_steps) else (n1, n0)
+            for n_steps in step_cands:
+                if n_steps in tested_steps:
+                    continue
+                tested_steps.add(n_steps)
+                turn_ticks = abs(n_steps)
+                if turn_ticks > 40:
+                    continue
+                disc_ang = (sa + n_steps * self.d_ang) % tau
+                err = n_steps * self.d_ang
+                pad = 14.0 if is_br else 0.0
+                eid, bnc, tti, hits_self, _ = self.trace_bullet_vs_tanks(
+                    sx, sy, disc_ang, sf_pos, enemies,
+                    max_time=cand_max_t,
+                    max_bounces=cand_max_b,
+                    predict_enemy=True,
+                    eff_radius_pad=pad,
+                    vel_scale=1.0,
+                )
+                multi_bonus = 0.0
+                if eid == -1 and not hits_self and any_fast_enemy and turn_ticks <= 14:
+                    eid, bnc, tti, hits_self, _ = self.trace_bullet_vs_tanks(
+                        sx, sy, disc_ang, sf_pos, enemies,
+                        max_time=min(cand_max_t, 1.05),
+                        max_bounces=min(cand_max_b, 2),
+                        predict_enemy=True,
+                        eff_radius_pad=pad,
+                        vel_scale=0.45,
+                    )
+                    if eid != -1:
+                        multi_bonus = -10.0
+                elif eid != -1 and not hits_self and any_fast_enemy and turn_ticks <= 10:
+                    eid_h, _, _, _, _ = self.trace_bullet_vs_tanks(
+                        sx, sy, disc_ang, sf_pos, enemies,
+                        max_time=min(cand_max_t, tti + 0.20),
+                        max_bounces=bnc,
+                        predict_enemy=True,
+                        eff_radius_pad=2.0,
+                        vel_scale=0.45,
+                    )
+                    if eid_h == eid:
+                        multi_bonus = 30.0
+                if eid == -1 or hits_self:
+                    continue
+                e_hit = enemy_map.get(eid)
+                if e_hit is not None and e_hit.shield_ticks > 25 and ammo <= 2:
+                    continue
+                if n_steps == 0 and e_hit is not None:
+                    t_dist = hypot(e_hit.x - sx, e_hit.y - sy)
+                    t_trap = self.maze.dead_depth[self.maze.cell_of(e_hit.x, e_hit.y)] > 0
+                    if not tracker.is_shot_spaced(tick, disc_ang, t_dist, t_trap):
+                        continue
+                if not self.is_shot_self_safe(sx, sy, svx, svy, disc_ang):
+                    continue
+                sc = 225.0 + bonus + multi_bonus - turn_ticks * 3.0 - tti * 68.0 - bnc * 22.0
+                if ammo <= 2 and turn_ticks > 10:
+                    sc -= 60.0
+                if duel or low_time:
+                    sc += 24.0
+                if best is None or sc > best.score:
+                    fire_now = (n_steps == 0)
+                    rec_turn = 1 if n_steps > 0 else (-1 if n_steps < 0 else 0)
+                    best = ShotPlan("bullet", disc_ang, err, sc, fire_now, eid, bnc, tti, rec_turn)
+
+        return best
+
+    def eval_burst_launch(
+        self, sx: float, sy: float, ang: float, enemies: list[EnemyTrack],
+    ) -> tuple[float, int, int, float]:
+        """Score launching a Burst Bomb along angle (supports 0-2 bounce room/corner clearing)."""
+        start = self.muzzle_point(sx, sy, ang, self.burst_r)
+        if start is None:
+            return -1e9, -1, 0, 99.0
+        px, py = start
+        vx = cos(ang) * self.burst_speed
+        vy = sin(ang) * self.burst_speed
+        rem = min(self.burst_life * self.dt, 2.05)
+        t_cur = 0.0
+        bnc = 0
+        best_sc = -60.0
+        best_eid = -1
+        best_bnc = 0
+        best_tti = 99.0
+        walls = self.walls
+        first_leg = True
+
+        while rem > EPS and bnc <= 2:
+            dx, dy = vx * rem, vy * rem
+            wall = walls.sweep(px, py, dx, dy, self.burst_r)
+            w_frac = wall[0] if wall is not None else 1.0
+            seg_dx, seg_dy = dx * w_frac, dy * w_frac
+            seg_dt = rem * w_frac
+            seg_len = hypot(seg_dx, seg_dy)
+            if first_leg:
+                if seg_len < 34.0:
+                    return -1e9, -1, 0, 99.0
+                first_leg = False
+            # Reject rebounding right back into self
+            if bnc >= 1 and t_cur < 0.72:
+                d_self = sqrt(point_seg_dist_sq(sx, sy, px, py, px + seg_dx, py + seg_dy))
+                if d_self < 68.0:
+                    return -1e9, -1, 0, 99.0
+
+            l2 = seg_dx * seg_dx + seg_dy * seg_dy
+            for e in enemies:
+                # Predict enemy mid-segment position (wall-clamped)
+                t_est = t_cur + seg_dt * 0.45
+                ex_p = e.x + e.vx * t_est
+                ey_p = e.y + e.vy * t_est
+                we = walls.sweep(e.x, e.y, ex_p - e.x, ey_p - e.y, self.tank_r)
+                if we is not None:
+                    ex_p = e.x + (ex_p - e.x) * we[0]
+                    ey_p = e.y + (ey_p - e.y) * we[0]
+                pu = 0.0 if l2 <= EPS else clamp(((ex_p - px) * seg_dx + (ey_p - py) * seg_dy) / l2, 0.0, 1.0)
+                cx, cy = px + pu * seg_dx, py + pu * seg_dy
+                d_e = hypot(cx - ex_p, cy - ey_p)
+                d_s = hypot(cx - sx, cy - sy)
+                if d_e < 110.0 and d_s > 62.0 and walls.clear(cx, cy, ex_p, ey_p):
+                    tti = t_cur + pu * seg_dt
+                    # Check multi-enemy splash bonus!
+                    splash = sum(
+                        1 for oe in enemies
+                        if oe.id != e.id and hypot(cx - oe.x, cy - oe.y) < 125.0 and walls.clear(cx, cy, oe.x, oe.y)
+                    )
+                    ec = self.maze.cell_of(e.x, e.y)
+                    trap_bonus = 35.0 if self.maze.dead_depth[ec] > 0 else 0.0
+                    sc = 230.0 - d_e * 1.15 - tti * 52.0 - bnc * 16.0 + splash * 85.0 + trap_bonus
+                    if e.shield_ticks > 25:
+                        sc -= 25.0
+                    if sc > best_sc:
+                        best_sc = sc
+                        best_eid = e.id
+                        best_bnc = bnc
+                        best_tti = tti
+            if wall is None:
+                break
+            px += seg_dx
+            py += seg_dy
+            t_cur += seg_dt
+            bnc += 1
+            vx, vy = reflect_velocity(vx, vy, wall[1])
+            rem *= (1.0 - w_frac)
+        return best_sc, best_eid, best_bnc, best_tti
+
+    def find_best_burst_shot(
+        self, self_tank: dict, enemies: list[EnemyTrack], deadline: float,
+    ) -> ShotPlan | None:
+        """Find best direct or 1-2 bounce bank-shot Burst Bomb launch angle."""
+        if not enemies:
+            return None
+        sx, sy, sa = float(self_tank["x"]), float(self_tank["y"]), float(self_tank["angle"])
+        cands: list[float] = [sa]
+        for e in enemies:
+            if hypot(e.x - sx, e.y - sy) > 620.0:
+                continue
+            cands.append(atan2(e.y - sy, e.x - sx))
+            # Lead + 1-2 bounce mirror banks to lob burst around corners!
+            for mang in self._mirror_angles(sx, sy, e.x, e.y, e.vx * 0.7, e.vy * 0.7):
+                cands.append(mang)
+        for n in range(-10, 11):
+            if n != 0:
+                cands.append((sa + n * self.d_ang) % tau)
+        filtered: list[float] = []
+        for ang in cands:
+            if not any(abs(angle_diff(ang, pa)) < 0.045 for pa in filtered):
+                filtered.append(ang)
+            if len(filtered) >= 28:
+                break
+        best: ShotPlan | None = None
+        for ang in filtered:
             if perf_counter() > deadline:
                 break
             raw_err = angle_diff(ang, sa)
             n_steps = round(raw_err / self.d_ang)
             turn_ticks = abs(n_steps)
-            if turn_ticks > 48:
+            if turn_ticks > 36:
                 continue
             disc_ang = (sa + n_steps * self.d_ang) % tau
-            err = n_steps * self.d_ang
-            pad = 16.0 if is_br else 0.0
-            eid, bnc, tti, hits_self, _ = self.trace_bullet_vs_tanks(
-                sx, sy, disc_ang, sf_pos, enemies,
-                max_time=cand_max_t,
-                max_bounces=cand_max_b,
-                predict_enemy=True,
-                eff_radius_pad=pad,
-            )
-            if eid == -1 or hits_self:
+            sc, eid, bnc, tti = self.eval_burst_launch(sx, sy, disc_ang, enemies)
+            if eid == -1 or sc < 40.0:
                 continue
-            e_hit = enemy_map.get(eid)
-            if e_hit is not None and e_hit.shield_ticks > 25 and ammo <= 2:
-                continue
-            if n_steps == 0 and e_hit is not None:
-                t_dist = hypot(e_hit.x - sx, e_hit.y - sy)
-                t_trap = self.maze.dead_depth[self.maze.cell_of(e_hit.x, e_hit.y)] > 0
-                if not tracker.is_shot_spaced(tick, disc_ang, t_dist, t_trap):
-                    continue
-            if not self.is_shot_self_safe(sx, sy, svx, svy, disc_ang):
-                continue
-            sc = 220.0 + bonus - turn_ticks * 3.0 - tti * 68.0 - bnc * 22.0
-            if ammo <= 2 and turn_ticks > 10:
-                sc -= 60.0
-            if duel or low_time:
-                sc += 24.0
-            if best is None or sc > best.score:
-                fire_now = (n_steps == 0)
+            total_sc = sc - turn_ticks * 3.2
+            if best is None or total_sc > best.score:
                 rec_turn = 1 if n_steps > 0 else (-1 if n_steps < 0 else 0)
-                best = ShotPlan("bullet", disc_ang, err, sc, fire_now, eid, bnc, tti, rec_turn)
-
+                best = ShotPlan("burst", disc_ang, n_steps * self.d_ang, total_sc, n_steps == 0, eid, bnc, tti, rec_turn)
         return best
+
+    def eval_burst_detonation(
+        self, bx: float, by: float, bvx: float, bvy: float,
+        self_tank: dict, enemies: list[EnemyTrack],
+    ) -> tuple[bool, int, int, float, float]:
+        """Exact 16-fragment detonation simulator with 0-bounce friendly-fire self check."""
+        walls = self.walls
+        base = atan2(bvy, bvx) if (bvx or bvy) else 0.0
+        n = self.frag_count
+        f_spd = self.frag_speed
+        f_r = self.frag_r
+        f_life = min(self.frag_life, 50) * self.dt
+        f_max_b = self.frag_max_bounces
+        sx, sy = float(self_tank["x"]), float(self_tank["y"])
+        svx, svy = float(self_tank["vx"]), float(self_tank["vy"])
+        sfx, sfy = sx + svx * 0.16, sy + svy * 0.16
+        self_r = self.tank_r + f_r + 5.2
+        enemy_r = self.tank_r + f_r + 1.2
+        hit_ids: set[int] = set()
+        frag_hits = 0
+        best_tti = 99.0
+        kill_score = 0.0
+        has_shield = int(self_tank.get("shield_ticks", 0)) > 12
+
+        for idx in range(n):
+            ang = (base + idx * tau / n) % tau
+            px, py = bx, by
+            vx, vy = cos(ang) * f_spd, sin(ang) * f_spd
+            rem = f_life
+            t_cur = 0.0
+            bnc = 0
+            while rem > EPS:
+                dx, dy = vx * rem, vy * rem
+                wall = walls.sweep(px, py, dx, dy, f_r)
+                w_frac = wall[0] if wall is not None else 1.0
+                seg_dx, seg_dy = dx * w_frac, dy * w_frac
+                seg_dt = rem * w_frac
+                # Strict friendly-fire self-hit check (0-bounce included!)
+                if not has_shield:
+                    if (sweep_circle(px, py, seg_dx, seg_dy, sx, sy, self_r) is not None
+                            or sweep_circle(px, py, seg_dx, seg_dy, sfx, sfy, self_r) is not None):
+                        return True, 0, 0, 99.0, -1e9
+                best_t = 2.0
+                best_e: EnemyTrack | None = None
+                for e in enemies:
+                    ex0 = e.x + e.vx * t_cur
+                    ey0 = e.y + e.vy * t_cur
+                    rdx = seg_dx - e.vx * seg_dt
+                    rdy = seg_dy - e.vy * seg_dt
+                    ht = sweep_circle(px, py, rdx, rdy, ex0, ey0, enemy_r)
+                    if ht is not None and ht < best_t:
+                        best_t = ht
+                        best_e = e
+                if best_e is not None:
+                    tti = t_cur + best_t * seg_dt
+                    first_for_e = best_e.id not in hit_ids
+                    hit_ids.add(best_e.id)
+                    frag_hits += 1
+                    if tti < best_tti:
+                        best_tti = tti
+                    # Reward fast guaranteed kills, multi-frag bracketing, and multi-kills!
+                    w = (120.0 if first_for_e else 38.0) - tti * 95.0 - bnc * 12.0
+                    if best_e.shield_ticks > 20 and first_for_e:
+                        w *= 0.45
+                    kill_score += max(8.0, w)
+                    break
+                if wall is None or bnc >= f_max_b:
+                    break
+                px += seg_dx
+                py += seg_dy
+                t_cur += seg_dt
+                bnc += 1
+                vx, vy = reflect_velocity(vx, vy, wall[1])
+                rem *= (1.0 - w_frac)
+        return False, len(hit_ids), frag_hits, best_tti, kill_score
+
+    def should_detonate_burst(
+        self, own_burst: dict, self_tank: dict, enemies: list[EnemyTrack],
+    ) -> bool:
+        """Multi-tick peak-kill detonation optimizer calibrated to the 78u inescapable 16-frag ring."""
+        if not enemies:
+            return False
+        bx, by = float(own_burst["x"]), float(own_burst["y"])
+        bvx, bvy = float(own_burst["vx"]), float(own_burst["vy"])
+        life = int(own_burst["life_ticks"])
+        self_hit0, e0, f0, tti0, sc0 = self.eval_burst_detonation(bx, by, bvx, bvy, self_tank, enemies)
+        if self_hit0:
+            return False
+
+        # Compute closest enemy distance now vs next tick to avoid premature detonation before entering 78u kill ring!
+        nbx, nby = bx + bvx * self.dt, by + bvy * self.dt
+        min_los_d0 = 9999.0
+        approaching_los = False
+        passing_close_los = False
+        for e in enemies:
+            if self.walls.clear(bx, by, e.x, e.y):
+                d0 = hypot(bx - e.x, by - e.y)
+                d1 = hypot(nbx - (e.x + e.vx * self.dt), nby - (e.y + e.vy * self.dt))
+                if d0 < min_los_d0:
+                    min_los_d0 = d0
+                if d0 > 74.0 and d1 < d0 - 0.5 and life > 8:
+                    approaching_los = True
+                if d0 < 88.0 and d1 > d0 + 0.3:
+                    passing_close_los = True
+
+        # Wait while actively closing into the inescapable <=74u shrapnel wall (unless multi-kill now!)
+        if approaching_los and e0 < 2 and min_los_d0 > 76.0 and f0 < 2:
+            return False
+
+        if passing_close_los:
+            return True
+        if e0 == 0:
+            return False
+        # Multi-kill, inside 78u inescapable ring, or about to expire -> detonate now!
+        if e0 >= 2 or min_los_d0 <= 74.0 or (f0 >= 2 and tti0 <= 0.28) or life <= 5:
+            return True
+        # Compare against future positions (+1, +2, +3 ticks) to trigger at exact local peak!
+        fx, fy, fvx, fvy = bx, by, bvx, bvy
+        better_soon = False
+        for step in range(1, 4):
+            if step >= life:
+                break
+            dx, dy = fvx * self.dt, fvy * self.dt
+            w = self.walls.sweep(fx, fy, dx, dy, self.burst_r)
+            if w is not None:
+                fx += dx * w[0]
+                fy += dy * w[0]
+                fvx, fvy = reflect_velocity(fvx, fvy, w[1])
+                rem = 1.0 - w[0]
+                fx += fvx * self.dt * rem
+                fy += fvy * self.dt * rem
+            else:
+                fx += dx
+                fy += dy
+            sh_k, ek, fk, _, sck = self.eval_burst_detonation(fx, fy, fvx, fvy, self_tank, enemies)
+            if not sh_k and (ek > e0 or sck > sc0 + 15.0):
+                better_soon = True
+                break
+        if not better_soon and (tti0 <= 0.55 or f0 >= 2 or sc0 >= 78.0):
+            return True
+        return False
 
     def pilot_guided(self, guided: dict, enemies: list[EnemyTrack]) -> tuple[int, int]:
         if not enemies:
@@ -2041,8 +2302,6 @@ class MotionPlanner:
             if d_ec > 6:
                 continue
             d_me = self.maze.dist[my_cell][c]
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
-                continue
             min_other = 99
             other_los_cnt = 0
             laser_danger = 0.0
@@ -2060,11 +2319,11 @@ class MotionPlanner:
             sc = -abs(d_ec - desired_dist_cells) * 24.0 - d_me * 13.0 - laser_danger
             if want_los:
                 if has_los and d_ec >= 2:
-                    sc += 68.0
+                    sc += 72.0
                 elif d_ec == 1 and has_los:
-                    sc += 36.0 if (enemy_in_trap or target.has_guided_active) else 14.0
+                    sc += 46.0 if (enemy_in_trap or target.has_guided_active or target.has_burst_active) else 32.0
                 elif not has_los and d_ec == 2:
-                    sc += 16.0
+                    sc += 18.0
             else:
                 if not has_los:
                     sc += 38.0
@@ -2091,19 +2350,19 @@ class MotionPlanner:
             d = self.maze.dist[my_cell][ec] * 80.0 + hypot(e.x - sx, e.y - sy) * 0.25
             if e.has_guided_active:
                 d -= 195.0  # Unarmed trigger-locked prey!
-            elif e.inferred_item == "mine":
-                d -= 130.0  # Unarmed while placing mines!
+            elif e.has_burst_active:
+                d -= 130.0  # Trigger locked on burst detonation!
             if self.maze.dead_depth[ec] > 0:
-                d -= 80.0   # Trapped in dead-end!
+                d -= 90.0   # Trapped in dead-end!
             if not has_shield and not has_laser:
                 if e.inferred_item == "laser":
-                    d += 280.0  # Don't charge an enemy holding hitscan laser when other targets exist!
+                    d += 260.0
                 elif e.inferred_item == "guided":
-                    d += 150.0  # Don't charge point-blank into unlaunched guided missile!
+                    d += 140.0
                 elif e.shield_ticks > 25:
-                    d += 210.0  # Let shielded enemy burn their 8s timer!
+                    d += 195.0
             elif e.shield_ticks > 25:
-                d += 120.0
+                d += 110.0
             ang_from_e = atan2(sy - e.y, sx - e.x)
             if abs(angle_diff(ang_from_e, e.angle)) > 1.4:
                 d -= 60.0   # Distracted / back turned!
@@ -2121,8 +2380,6 @@ class MotionPlanner:
                 continue
             d_box = self.maze.dist[box_cell][c]
             if d_box < 1 or d_box > 4:
-                continue
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
                 continue
             d_me = self.maze.dist[my_cell][c]
             min_ed = min(self.maze.dist[self.maze.cell_of(e.x, e.y)][c] for e in enemies)
@@ -2147,8 +2404,6 @@ class MotionPlanner:
                 continue
             d_me = self.maze.dist[my_cell][c]
             if d_me > 6:
-                continue
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
                 continue
             d_th = self.maze.dist[tc][c]
             turns_th = self.maze.turns_between[tc][c]
@@ -2206,6 +2461,16 @@ class MotionPlanner:
                 cx, cy = self.maze.centers[esc_cell]
                 return cx, cy, "flee_guided", 0.0
 
+        # 0.2. Enemy Burst Bomb shell nearby in LOS -> duck behind nearest corner to block 16-frag blast!
+        if self.tracker.enemy_bursts and not has_shield:
+            near_b = min(self.tracker.enemy_bursts, key=lambda b: hypot(b["x"] - sx, b["y"] - sy))
+            bd = hypot(near_b["x"] - sx, near_b["y"] - sy)
+            if bd < 215.0 and (self.walls.clear(sx, sy, near_b["x"], near_b["y"]) or int(near_b["life_ticks"]) <= 40):
+                b_cell = self.maze.cell_of(near_b["x"], near_b["y"])
+                esc_c = self._find_guided_escape_cell(my_cell, b_cell, enemies)
+                cx, cy = self.maze.centers[esc_c]
+                return cx, cy, "evade_burst", 0.0
+
         # 0.5. DEAD-END ESCAPE OVERRIDE: Never get trapped in a dead-end while an enemy is nearby!
         if self.maze.dead_depth[my_cell] > 0 and near_cell_dist <= 4 and not has_shield:
             exit_c = self.maze.dead_exit[my_cell]
@@ -2225,34 +2490,16 @@ class MotionPlanner:
             ambush_target_box = None
             best_box = None
             best_box_score = -1e9
-            item_priority = {"laser": 2.10, "guided": 1.65, "shield": 1.55, "mine": 0.90}
+            item_priority = {"laser": 2.15, "burst": 1.92, "guided": 1.65, "shield": 1.58}
             for b in obs["boxes"]:
                 bx, by = float(b["x"]), float(b["y"])
                 bc = self.maze.cell_of(bx, by)
                 my_d = self.maze.dist[my_cell][bc]
-                if my_d * 34 > b["life_ticks"] - 10:
+                if my_d * 38 > b["life_ticks"] - 10:
                     continue
                 min_enemy_d = min((self.maze.dist[self.maze.cell_of(e.x, e.y)][bc] for e in enemies), default=99)
                 kind = b["kind"]
 
-                # Contextual MINE pickup filter: NEVER disarm ourselves in close fights, 1v1, or endgame!
-                if kind == "mine":
-                    should_take_mine = (
-                        held_item is None
-                        and num_enemies >= 2
-                        and near_cell_dist >= 4
-                        and time_left > 3000
-                        and my_d <= 4
-                        and my_d <= min_enemy_d
-                        and self.maze.dead_depth[bc] == 0
-                    )
-                    if not should_take_mine:
-                        # If an enemy IS rushing to grab the mine box, ambush them while their gun locks!
-                        if held_item is None and self_tank["ammo"] >= 3 and min_enemy_d <= 3 and my_d <= 6:
-                            ambush_target_box = (bc, bx, by)
-                        continue
-
-                # If an enemy will clearly beat us to a high-value box -> ambush instead of running into it!
                 if min_enemy_d + 2 <= my_d:
                     if held_item is None and self_tank["ammo"] >= 3 and my_d <= 6 and min_enemy_d <= 4:
                         ambush_target_box = (bc, bx, by)
@@ -2260,7 +2507,6 @@ class MotionPlanner:
 
                 if held_item is not None:
                     continue
-                # Avoid racing into a dead-end box if enemy is right next to it
                 if self.maze.dead_depth[bc] > 0 and min_enemy_d <= my_d + 1:
                     continue
                 prio = item_priority.get(kind, 1.0)
@@ -2275,14 +2521,14 @@ class MotionPlanner:
                 bc, bx, by = ambush_target_box
                 amb_c = self._find_box_ambush_cell(my_cell, bc, enemies)
                 cx, cy = self.maze.centers[amb_c]
-                return cx, cy, "box_ambush", 130.0
+                return cx, cy, "box_ambush", 120.0
 
         # 3. Pre-box central staging (~2.5s before next 16-20s box window if not mid-duel)
         if self.rules["powerups_enabled"] and held_item is None and not obs["boxes"]:
             base = self.tracker.last_box_spawn_tick
             win_lo = base + self.tracker.box_interval
             win_hi = win_lo if base == 0 else (base + self.tracker.box_interval_max)
-            if (win_lo - 150 <= tick <= win_hi + 10) and time_left > 1500 and near_cell_dist >= 4:
+            if (win_lo - 150 <= tick <= win_hi + 10) and time_left > 1500 and near_cell_dist >= 3:
                 cx, cy = self.maze.centers[self.maze.best_center_cell]
                 return cx, cy, "stage_box", 0.0
 
@@ -2319,11 +2565,11 @@ class MotionPlanner:
             cx, cy = self.maze.centers[safe_cell]
             return cx, cy, "cover", 0.0
 
-        # 8. Holding Mines: navigate through high-choke arteries / pursuit cutoff / dead-end mouths!
-        if held_item == "mine":
-            best_j = self._find_mine_deploy_cell(my_cell, enemies)
-            cx, cy = self.maze.centers[best_j]
-            return cx, cy, "mine_deploy", 170.0
+        # 8. Holding Burst Bomb: position 2-3 cells from prey for clean direct or 1-bounce delivery!
+        if held_item == "burst":
+            atk_c = self._find_tactical_attack_cell(my_cell, prey, enemies, desired_dist_cells=2, want_los=True)
+            cx, cy = self.maze.centers[atk_c]
+            return cx, cy, "burst_hunt", 115.0
 
         # 9. ENEMY POWERUP COUNTERPLAY (when we have no shield & no laser & clock is not desperate!)
         if not has_shield and not has_laser and time_left > 1500:
@@ -2365,31 +2611,29 @@ class MotionPlanner:
                 cx, cy = self.maze.centers[flank]
                 return cx, cy, "flank", 195.0
 
-        # 12. Tempo escalation, 1v1 enemy reload-window press & "放手一搏" endgame pressure!
+        # 12. Aggressive predator tempo, 1v1 reload-window press & relentless hunt!
         stale_ticks = tick - self.tracker.last_kill_tick
-        endgame_push = time_left < 3200
-        desperate_clock = time_left < 1600
-        duel_stale = (num_enemies == 1 and stale_ticks > 420)
+        endgame_push = time_left < 3600
+        desperate_clock = time_left < 1800
+        duel_stale = (num_enemies == 1 and stale_ticks > 300)
         enemy_low_ammo_push = (
             num_enemies == 1
-            and prey.recent_shots >= 5
-            and self_tank["ammo"] >= 5
+            and prey.recent_shots >= 4
+            and self_tank["ammo"] >= 4
             and prey.shield_ticks <= 20
             and prey.inferred_item not in ("laser", "guided")
         )
         high_tempo = desperate_clock or endgame_push or duel_stale or enemy_low_ammo_push
-        if desperate_clock or (num_enemies == 1 and stale_ticks > 720) or (enemy_low_ammo_push and prey.recent_shots >= 6):
+        if desperate_clock or (num_enemies == 1 and stale_ticks > 540) or (enemy_low_ammo_push and prey.recent_shots >= 5):
             desired_cells = 1
         else:
-            desired_cells = 2
+            desired_cells = 2 if num_enemies >= 2 else 1
         if desperate_clock:
-            standoff = 64.0
-        elif enemy_low_ammo_push:
-            standoff = 86.0
-        elif high_tempo:
-            standoff = 82.0
+            standoff = 52.0
+        elif enemy_low_ammo_push or high_tempo:
+            standoff = 68.0
         else:
-            standoff = 122.0 if num_enemies == 1 else 150.0
+            standoff = 88.0 if num_enemies == 1 else 112.0
 
         # Anti-stall watchdog
         if hypot(sx - self.anchor_x, sy - self.anchor_y) > 22.0 or tick - self.tracker.own_last_bullet_tick <= 12:
@@ -2429,8 +2673,6 @@ class MotionPlanner:
             d_me = self.maze.dist[my_cell][c]
             if d_me == 0 or d_me > 6:
                 continue
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
-                continue
             d_g = self.maze.dist[g_cell][c]
             turns_from_g = self.maze.turns_between[g_cell][c]
             los_to_g = self.maze.cell_los[g_cell][c]
@@ -2446,50 +2688,6 @@ class MotionPlanner:
                 best_c = c
         return best_c
 
-    def _find_mine_deploy_cell(self, my_cell: int, enemies: list[EnemyTrack]) -> int:
-        """Route through high-betweenness chokepoints, dead-end mouths, or pursuit cutoffs spaced from existing mines."""
-        existing_mines = list(self.tracker.mines.values())
-        # Priority 1: Seal an enemy trapped in a dead-end branch if reachable safely!
-        for e in enemies:
-            ec = self.maze.cell_of(e.x, e.y)
-            if self.maze.dead_depth[ec] > 0:
-                mouth = self.maze.dead_exit[ec]
-                if self.maze.dist[my_cell][mouth] <= 4 and self.maze.dist[ec][mouth] >= 1:
-                    mx, my = self.maze.centers[mouth]
-                    if all(hypot(m.x - mx, m.y - my) >= 85.0 for m in existing_mines):
-                        return mouth
-
-        # Priority 2: Choose highest-traffic chokepoint / central artery spaced >= 100u from existing mines!
-        best_c = self.maze.dead_exit[my_cell] if self.maze.dead_depth[my_cell] > 0 else my_cell
-        best_s = -1e9
-        for c in range(self.maze.n):
-            if self.maze.dead_depth[c] > 0:
-                continue
-            d_me = self.maze.dist[my_cell][c]
-            if d_me == 0 or d_me > 6:
-                continue
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
-                continue
-            cx, cy = self.maze.centers[c]
-            # Must be spaced away from existing mines so our 3 mines seal 3 DIFFERENT arteries!
-            if any(hypot(m.x - cx, m.y - cy) < 95.0 for m in existing_mines):
-                continue
-            min_ed = min(self.maze.dist[self.maze.cell_of(e.x, e.y)][c] for e in enemies)
-            choke = self.maze.choke_score[c]
-            exposed = any(self.walls.clear(cx, cy, e.x, e.y) for e in enemies)
-            sc = (choke * 140.0
-                  + self.maze.degree[c] * 14.0
-                  - d_me * 15.0
-                  - (45.0 if exposed else 0.0))
-            if min_ed <= 1:
-                sc -= 120.0
-            elif 2 <= min_ed <= 4:
-                sc += 32.0  # Right in active enemy traffic lane!
-            if sc > best_s:
-                best_s = sc
-                best_c = c
-        return best_c
-
     def _find_cover_cell(self, my_cell: int, enemies: list[EnemyTrack]) -> int:
         best_c = self.maze.dead_exit[my_cell] if self.maze.dead_depth[my_cell] > 0 else my_cell
         best_s = -1e9
@@ -2498,8 +2696,6 @@ class MotionPlanner:
                 continue
             d_me = self.maze.dist[my_cell][c]
             if d_me > 5:
-                continue
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
                 continue
             cx, cy = self.maze.centers[c]
             min_e_dist = min(self.maze.dist[self.maze.cell_of(e.x, e.y)][c] for e in enemies)
@@ -2521,8 +2717,6 @@ class MotionPlanner:
                 continue
             d_me = self.maze.dist[my_cell][c]
             if d_me > 5:
-                continue
-            if self.tracker.mine_cell_costs.get(c, 0.0) > 0.0:
                 continue
             cx, cy = self.maze.centers[c]
             min_ed = min(self.maze.dist[self.maze.cell_of(e.x, e.y)][c] for e in enemies)
@@ -2561,58 +2755,58 @@ class MotionPlanner:
         else:
             wx, wy = self.maze.next_waypoint(
                 sx, sy, tx, ty,
-                clearance=self.tank_r + 3.5,
-                blocked_costs=self.tracker.mine_cell_costs if self.tracker.mine_cell_costs else None,
+                clearance=self.tank_r + 3.0,
+                blocked_costs=None,
             )
             start_wp_dist = hypot(wx - sx, wy - sy)
             wp_angle = atan2(wy - sy, wx - sx) if start_wp_dist > 1.0 else sa
 
-        # Rollout horizon: 40 ticks (~0.67s -> 107u tank travel, 180u bullet travel at 270 u/s)
-        horizon = 40
+        horizon = 38
         horizon_s = horizon * self.dt
-        # Flatten bullet segments to tuples for 2x+ faster hot-loop collision checks
-        local_segs: list[tuple[float, float, float, float, float, float, float, float, float]] = []
+        local_segs: list[tuple[float, float, float, float, float, float, float, float, float, float]] = []
         for seg in self.tracker.bullet_segs:
             if not seg.can_hit_self or seg.t0 > horizon_s + 0.06:
                 continue
             mx = seg.x0 + seg.dx * 0.5
             my = seg.y0 + seg.dy * 0.5
             half_len = hypot(seg.dx, seg.dy) * 0.5
-            if hypot(mx - sx, my - sy) <= half_len + 255.0:
+            if hypot(mx - sx, my - sy) <= half_len + 235.0:
                 inv_dur = 1.0 / max(EPS, seg.t1 - seg.t0)
-                local_segs.append((seg.t0, seg.t1, seg.x0, seg.y0, seg.dx, seg.dy, seg.vx, seg.vy, inv_dur))
+                local_segs.append((seg.t0, seg.t1, seg.x0, seg.y0, seg.dx, seg.dy, seg.vx, seg.vy, inv_dur, seg.radius))
 
-        local_mines: list[KnownMine] = [
-            mine for mine in self.tracker.mines.values()
-            if mine.arm_at <= tick + horizon + 6 and hypot(mine.x - sx, mine.y - sy) <= 185.0
-        ]
-        enemy_guided = [g for g in self.tracker.enemy_guided if hypot(g["x"] - sx, g["y"] - sy) <= 320.0]
+        near_bursts = [b for b in self.tracker.active_bursts if hypot(b["x"] - sx, b["y"] - sy) <= 245.0]
+        enemy_guided = [g for g in self.tracker.enemy_guided if hypot(g["x"] - sx, g["y"] - sy) <= 300.0]
 
         near_enemies: list[tuple[EnemyTrack, bool, float, float]] = []
         for e in enemies:
             d = hypot(e.x - sx, e.y - sy)
-            if d < 480.0:
+            if d < 460.0:
                 has_los = self.walls.clear(sx, sy, e.x, e.y)
                 near_enemies.append((e, has_los, cos(e.angle), sin(e.angle)))
 
-        # 1-bounce virtual barrel rays from nearby armed enemies
+        # Primary threat for "以退为进" (reverse-kite) barrel orientation!
+        kite_target: EnemyTrack | None = None
+        kite_target_ang: float | None = None
+        if near_enemies:
+            los_enemies = [e for e, hl, _, _ in near_enemies if hl]
+            pool = los_enemies if los_enemies else [e for e, _, _, _ in near_enemies]
+            kite_target = min(pool, key=lambda e: hypot(e.x - sx, e.y - sy))
+            if hypot(kite_target.x - sx, kite_target.y - sy) < 340.0:
+                kite_target_ang = atan2(kite_target.y - sy, kite_target.x - sx)
+
         local_barrels = [b for b in self.tracker.enemy_barrel_segs if b.bounces >= 1 or b.is_laser]
         is_duel = (len(enemies) == 1)
-        under_fire = bool(local_segs) or bool(enemy_guided)
+        under_fire = bool(local_segs) or bool(enemy_guided) or bool(near_bursts)
 
         walls = self.walls
         dt = self.dt
         tank_r = self.tank_r
-        lethal_r = self.hit_r + 2.2      # 23.7 (actual 21.5 + safety margin)
-        warn_r = self.hit_r + 17.5       # 39.0 soft buffer (wider for 270 u/s)
-        mine_r = tank_r + 3.5            # 22.5
-        mine_warn_r = tank_r + 18.0
+        warn_r = self.hit_r + 14.5
 
-        # Tier-1 strict threat flag: bullet trajectory actually passes near us OR enemy guided missile nearby
-        warn_detect_r2 = (warn_r + 24.0) ** 2
-        threat_under_fire = bool(enemy_guided) or any(
+        warn_detect_r2 = (warn_r + 22.0) ** 2
+        threat_under_fire = bool(enemy_guided) or bool(near_bursts) or any(
             point_seg_dist_sq(sx, sy, s_x0, s_y0, s_x0 + s_dx, s_y0 + s_dy) <= warn_detect_r2
-            for _, _, s_x0, s_y0, s_dx, s_dy, _, _, _ in local_segs
+            for _, _, s_x0, s_y0, s_dx, s_dy, _, _, _, _ in local_segs
         )
 
         best_score = -1e18
@@ -2626,33 +2820,30 @@ class MotionPlanner:
             and shot_plan is not None
             and not shot_plan.fire_now
             and abs(shot_plan.angle_err) >= self.ballistics.d_ang * 0.65
-            and shot_plan.score > (50.0 if shot_plan.kind == "bullet" else 100.0)
+            and shot_plan.score > (42.0 if shot_plan.kind == "bullet" else 85.0)
         )
-        # Tier-2 clean separation: commit to fast high-certainty kills without nav fighting the turn
         commit_kill_aim = (
             want_aim
             and shot_plan is not None
             and not threat_under_fire
-            and mode not in ("box", "flee_guided", "escape_dead_end", "evade_laser")
+            and mode not in ("box", "flee_guided", "escape_dead_end", "evade_laser", "evade_burst")
             and (
-                shot_plan.kind == "laser"
+                shot_plan.kind in ("laser", "burst")
                 or (
-                    shot_plan.tti <= 0.62
-                    and abs(shot_plan.angle_err) <= self.ballistics.d_ang * 6.5
+                    shot_plan.tti <= 0.72
+                    and abs(shot_plan.angle_err) <= self.ballistics.d_ang * 7.5
                     and shot_plan.bounces <= 1
                 )
             )
         )
-        # Proactive guided missile launch-angle unblocking!
         guided_launch_target_ang: float | None = None
         if (not in_buffer and held_item == "guided" and own_guided is None and enemies
                 and not self.ballistics.guided_autopilot.can_launch(sx, sy, sa, enemies)):
             guided_launch_target_ang = self.ballistics.guided_autopilot.best_launch_angle(sx, sy, sa, enemies)
 
-        goal_deadband = 4.0 if mode == "box" else 20.0
+        goal_deadband = 4.0 if mode == "box" else 18.0
         eff_start_dist = start_path_dist if start_path_dist > goal_deadband else goal_deadband
 
-        # Keep top zero-hit candidate actions for quick post-move snap-shot bonus (only when an enemy is within 340u!)
         min_enemy_euclid = min((hypot(e.x - sx, e.y - sy) for e in enemies), default=9999.0)
         ammo_cur = int(self_tank["ammo"])
         own_close = self.tracker.own_close_bullets
@@ -2660,7 +2851,7 @@ class MotionPlanner:
         can_snap_bullet = (
             not in_buffer and held_item is None and own_guided is None
             and not self_tank["fire_latched"] and ammo_cur > 0
-            and min_enemy_euclid <= 340.0
+            and min_enemy_euclid <= 460.0
         )
         snap_cache: dict[tuple[int, int], float] = {}
 
@@ -2673,8 +2864,7 @@ class MotionPlanner:
             first_hit_tick = 999
             min_bullet_clearance = 99.0
             early_bullet_clearance = 99.0
-            mine_hit = False
-            min_mine_dist = 99.0
+            burst_zone_pen = 0.0
             wall_snags = 0
             min_wall_d = 99.0
             muzzle_zone_pen = 0.0
@@ -2684,9 +2874,8 @@ class MotionPlanner:
             step_t = 0.0
 
             t_idx = 0
-            lethal_r2 = lethal_r * lethal_r
             while t_idx < horizon:
-                step_ticks = 1 if t_idx < 20 else 2
+                step_ticks = 1 if t_idx < 18 else 2
                 if t_idx + step_ticks > horizon:
                     step_ticks = horizon - t_idx
                 mv = m1 if t_idx < k1 else m2
@@ -2710,12 +2899,12 @@ class MotionPlanner:
                 ny = y + dy
                 t_end = step_t + sub_dt
 
-                # 1. Exact bullet sweep & clearance over [step_t, t_end] (flattened hot loop)
+                # 1. Exact bullet / burst / friendly-fire frag sweep over [step_t, t_end]
                 if local_segs:
                     inv_sub = 1.0 / sub_dt
                     tvx = dx * inv_sub
                     tvy = dy * inv_sub
-                    for s_t0, s_t1, s_x0, s_y0, s_dx, s_dy, s_vx, s_vy, s_inv in local_segs:
+                    for s_t0, s_t1, s_x0, s_y0, s_dx, s_dy, s_vx, s_vy, s_inv, s_pr in local_segs:
                         if s_t1 < step_t - EPS or s_t0 > t_end + EPS:
                             continue
                         ov0 = step_t if step_t > s_t0 else s_t0
@@ -2744,7 +2933,8 @@ class MotionPlanner:
                             ex_d = bx0 + proj_u * rdx - tx0
                             ey_d = by0 + proj_u * rdy - ty0
                         d2 = ex_d * ex_d + ey_d * ey_d
-                        if d2 <= lethal_r2:
+                        lr = tank_r + s_pr + 1.8
+                        if d2 <= lr * lr:
                             ht = t_idx + int((ov0 - step_t) * self.tps)
                             if ht < first_hit_tick:
                                 first_hit_tick = ht
@@ -2757,21 +2947,18 @@ class MotionPlanner:
                             if t_idx < 16 and d2 < early_bullet_clearance * early_bullet_clearance:
                                 early_bullet_clearance = sqrt(d2)
 
-                # 2. Remembered armed/arming mines
-                if local_mines:
-                    cur_tick = tick + t_idx + step_ticks
-                    for mine in local_mines:
-                        if cur_tick < mine.arm_at:
-                            continue
-                        d = sqrt(point_seg_dist_sq(mine.x, mine.y, x, y, nx, ny))
-                        if d < min_mine_dist:
-                            min_mine_dist = d
-                        if d <= mine_r and walls.clear(nx, ny, mine.x, mine.y):
-                            mine_hit = True
-                            if t_idx < first_hit_tick:
-                                first_hit_tick = t_idx
+                # 2. Active Burst Bomb blast-zone avoidance (duck behind walls to block 16 frags!)
+                if near_bursts and t_idx in (3, 9, 17, 27) and not shielded:
+                    for b in near_bursts:
+                        bx_p = float(b["x"]) + float(b["vx"]) * t_end
+                        by_p = float(b["y"]) + float(b["vy"]) * t_end
+                        bd = hypot(nx - bx_p, ny - by_p)
+                        if bd < 185.0 and walls.clear(nx, ny, float(b["x"]), float(b["y"])):
+                            is_enemy_b = (int(b["owner_id"]) != self.self_id)
+                            urg = 2.2 if int(b["life_ticks"]) <= 42 else (1.5 if is_enemy_b else 0.9)
+                            burst_zone_pen += (185.0 - bd) * 2.5 * urg
 
-                # 3. Enemy 180 u/s cruise guided missile threat
+                # 3. Enemy cruise guided missile threat
                 if enemy_guided:
                     for g in enemy_guided:
                         ga = float(g.get("angle", 0.0))
@@ -2780,65 +2967,57 @@ class MotionPlanner:
                         gx_p = g["x"] + gvx * t_end
                         gy_p = g["y"] + gvy * t_end
                         gd = hypot(nx - gx_p, ny - gy_p)
-                        # Faster closing radius for 180 u/s cruise missile!
-                        chase_r = self.hit_r + 9.0 + min(52.0, t_end * 115.0)
+                        chase_r = self.hit_r + 8.0 + min(46.0, t_end * 105.0)
                         if gd < chase_r and walls.clear(nx, ny, g["x"], g["y"]):
-                            if gd < self.hit_r + 8.0 and t_idx < first_hit_tick:
+                            if gd < self.hit_r + 7.0 and t_idx < first_hit_tick:
                                 first_hit_tick = t_idx
                             elif gd < min_bullet_clearance:
                                 min_bullet_clearance = gd * 0.72
 
-                # 4. Point-blank muzzle zone + Tier-1 anti-trade barrel ray + 1-bounce bank ray
+                # 4. Angle-aware muzzle zone & barrel rays (fearless when enemy barrel is turned away!)
                 if near_enemies and t_idx in (2, 7, 14, 24) and not shielded:
                     for e, has_los, bdx, bdy in near_enemies:
-                        if e.has_guided_active or e.inferred_item == "mine":
+                        if e.has_guided_active or e.has_burst_active:
                             continue
                         ex_p = e.x + e.vx * t_end
                         ey_p = e.y + e.vy * t_end
                         de = hypot(nx - ex_p, ny - ey_p)
-                        if de < 98.0 and walls.clear(nx, ny, e.x, e.y):
-                            if de < 65.0:
-                                muzzle_zone_pen += (65.0 - de) * 28.0
+                        rx = nx - ex_p
+                        ry = ny - ey_p
+                        proj = rx * bdx + ry * bdy
+                        facing_me = (proj > 0.0 and abs(rx * bdy - ry * bdx) < max(24.0, de * 0.42))
+                        if de < 78.0 and walls.clear(nx, ny, e.x, e.y):
+                            danger_scale = 1.0 if facing_me else 0.25
+                            if de < 50.0:
+                                muzzle_zone_pen += (50.0 - de) * 24.0 * danger_scale
                             else:
-                                muzzle_zone_pen += (98.0 - de) * 5.0
+                                muzzle_zone_pen += (78.0 - de) * 4.0 * danger_scale
                         if has_los:
                             enemy_laser = (e.inferred_item == "laser")
-                            ray_range = 380.0 if enemy_laser else (235.0 if is_duel else 215.0)
-                            if de < ray_range:
-                                rx = nx - ex_p
-                                ry = ny - ey_p
-                                proj = rx * bdx + ry * bdy
-                                if proj > 0.0:
-                                    perp = abs(rx * bdy - ry * bdx)
-                                    if perp < 28.0 and (t_idx < 7 or walls.clear(nx, ny, e.x, e.y)):
-                                        weight = 0.45 + 0.55 * (ray_range - de) / ray_range
-                                        if enemy_laser:
-                                            muzzle_zone_pen += (28.0 - perp) * 14.0 * weight
-                                        else:
-                                            box_scale = 0.55 if (mode == "box" and de > 135.0) else 1.0
-                                            muzzle_zone_pen += (28.0 - perp) * (5.4 if is_duel else 4.2) * weight * box_scale
+                            ray_range = 420.0 if enemy_laser else (245.0 if is_duel else 220.0)
+                            if de < ray_range and proj > 0.0:
+                                perp = abs(rx * bdy - ry * bdx)
+                                ray_w = tank_r + 12.0
+                                if perp < ray_w and (t_idx < 7 or walls.clear(nx, ny, e.x, e.y)):
+                                    weight = 0.45 + 0.55 * (ray_range - de) / ray_range
+                                    if enemy_laser:
+                                        muzzle_zone_pen += (ray_w - perp) * 18.0 * weight
+                                    else:
+                                        box_scale = 0.55 if (mode == "box" and de > 120.0) else 1.0
+                                        muzzle_zone_pen += (ray_w - perp) * (7.2 if is_duel else 5.5) * weight * box_scale
                     if local_barrels and t_idx in (1, 3, 7, 14):
                         for br in local_barrels:
                             if not br.is_laser and t_idx in (1, 3):
                                 continue
                             bd2 = point_seg_dist_sq(nx, ny, br.x0, br.y0, br.x0 + br.dx, br.y0 + br.dy)
-                            rad_br = 30.0 if br.is_laser else 26.0
+                            rad_br = (tank_r + 12.0) if br.is_laser else (tank_r + 9.0)
                             if bd2 < rad_br * rad_br:
                                 bd = sqrt(bd2)
                                 if br.is_laser:
-                                    # Heavy pre-fire evasion so we snap-step out of predicted multi-bounce laser rays!
                                     mult = 42.0 if t_idx <= 3 else 22.0
                                     muzzle_zone_pen += (rad_br - bd) * mult
                                 else:
-                                    muzzle_zone_pen += (rad_br - bd) * (2.4 if is_duel else 1.8)
-                    # Anti-tailing against enemy mine layers: don't ride right behind their rear!
-                    if t_idx in (7, 14):
-                        for e, _, bdx, bdy in near_enemies:
-                            if e.inferred_item == "mine":
-                                rx_m, ry_m = nx - e.x, ny - e.y
-                                proj_behind = -(rx_m * bdx + ry_m * bdy)
-                                if 12.0 < proj_behind < 110.0 and abs(rx_m * bdy - ry_m * bdx) < 32.0:
-                                    muzzle_zone_pen += 55.0
+                                    muzzle_zone_pen += (rad_br - bd) * (2.2 if is_duel else 1.6)
 
                 if t_idx in (3, 10, 20, 32) and (t_idx <= 4 or not reached_goal):
                     wd = walls.min_wall_dist(nx, ny)
@@ -2865,38 +3044,38 @@ class MotionPlanner:
                 best_hit_tick = first_hit_tick
 
             # --- Score rollout ---
-            score = 0.0
+            score = -burst_zone_pen
 
             # A. Survival (absolute top priority!)
             if first_hit_tick < 999:
                 hit_pen = 5200.0 if not shielded else 460.0
                 score -= hit_pen - first_hit_tick * (88.0 if not shielded else 10.0)
-            if mine_hit:
-                score -= 4400.0 if not shielded else 380.0
             if min_bullet_clearance < warn_r:
-                score -= (warn_r - min_bullet_clearance) * ((28.0 if in_buffer else 18.0) if not shielded else 3.0)
+                score -= (warn_r - min_bullet_clearance) * ((28.0 if in_buffer else 17.0) if not shielded else 3.0)
             elif in_buffer:
                 score += min(min_bullet_clearance, 90.0) * 3.5
             if early_bullet_clearance < warn_r and not shielded:
-                score -= (warn_r - early_bullet_clearance) * (16.0 if in_buffer else 11.0)
-            if min_mine_dist < mine_warn_r:
-                score -= (mine_warn_r - min_mine_dist) * (24.0 if in_buffer else 16.0)
+                score -= (warn_r - early_bullet_clearance) * (16.0 if in_buffer else 10.5)
             score -= muzzle_zone_pen
 
-            # If in 1s survival buffer, skip offensive/nav distractions completely!
             if in_buffer:
                 score -= wall_snags * 18.0
-                if min_wall_d < tank_r + 5.0:
-                    score -= (tank_r + 5.0 - min_wall_d) * 9.0
+                if min_wall_d < tank_r + 4.0:
+                    score -= (tank_r + 4.0 - min_wall_d) * 9.0
                 if m1 == self.last_move and t1 == self.last_turn:
                     score += 2.0
                 if score > best_score:
                     best_score = score
                     best_action = (m1, t1)
-                    best_clearance = min(min_bullet_clearance, min_mine_dist)
+                    best_clearance = min_bullet_clearance
                 continue
 
-            # B. Enemy 180 u/s guided missile kiting (break LOS & duck behind corners!)
+            # B. Enemy burst shell & guided missile cover breaking!
+            for b in near_bursts:
+                if not walls.clear(x, y, float(b["x"]), float(b["y"])):
+                    score += 125.0
+                else:
+                    score += (hypot(x - b["x"], y - b["y"]) - hypot(sx - b["x"], sy - b["y"])) * 2.4
             for g in enemy_guided:
                 d_after = hypot(x - g["x"], y - g["y"])
                 d_before = hypot(sx - g["x"], sy - g["y"])
@@ -2915,66 +3094,88 @@ class MotionPlanner:
                 if not has_los_after:
                     if enemy_has_laser:
                         score += 135.0
-                    elif mode in ("cover", "reload_kite", "flee_guided") or under_fire:
-                        score += 55.0
+                    elif mode in ("cover", "reload_kite", "flee_guided", "evade_burst") or under_fire:
+                        score += 48.0
                 else:
                     d_e = hypot(x - e.x, y - e.y)
-                    if e_aim_err < 0.24 and not e.has_guided_active:
+                    if e_aim_err < 0.24 and not e.has_guided_active and not e.has_burst_active:
                         if enemy_has_laser:
                             score -= 75.0
-                        elif d_e < 185.0:
-                            score -= 28.0
-                    if mode in ("hunt", "laser_hunt", "flank") and d_e < standoff and not shielded:
-                        score -= (standoff - d_e) * 1.15
+                        elif d_e < 160.0:
+                            score -= 22.0
+                    if mode in ("hunt", "laser_hunt", "burst_hunt", "flank") and d_e < standoff and not shielded:
+                        score -= (standoff - d_e) * 0.90
 
-            # D. Time-discounted MPC navigation progress (Tier 2: yields cleanly during fast kill-aim commits!)
+            # D. Time-discounted MPC navigation progress + Reverse-Kite ("以退为进") orientation!
             early_prog = eff_start_dist - dist_at_early
             best_prog = eff_start_dist - min_path_dist
             progress = 0.55 * early_prog + 0.75 * best_prog
-            nav_w = (3.9 if mode in ("box", "flee_guided", "escape_dead_end")
+            nav_w = (3.9 if mode in ("box", "flee_guided", "escape_dead_end", "evade_burst")
                      else (2.9 if mode in ("evade_laser", "kite_shield", "cover", "reload_kite", "aggressive", "stage_box")
-                           else (2.3 if mode in ("box_ambush", "mine_deploy") else 2.0)))
+                           else (2.3 if mode in ("box_ambush", "burst_hunt") else 2.2)))
             if commit_kill_aim:
-                nav_w *= 0.45
+                nav_w *= 0.42
             score += progress * nav_w
             if any(e.inferred_item == "laser" for e in enemies) and m1 == 0:
-                score -= 78.0
+                score -= 220.0
 
-            if start_wp_dist > 22.0 and not reached_goal and not commit_kill_aim:
+            if start_wp_dist > 20.0 and not reached_goal and not commit_kill_aim:
                 a_nav = (sa + t1 * self.turn_speed * dt * min(5, k1)) % tau
                 err_fwd = abs(angle_diff(wp_angle, a_nav))
                 err_rev = abs(angle_diff((wp_angle + pi) % tau, a_nav))
-                score -= (err_fwd if err_fwd < err_rev else err_rev) * (18.0 if mode == "box" else 13.0)
+                # If retreating/kiting with a close threat, prefer reversing with barrel facing enemy!
+                if kite_target_ang is not None and held_item is None and ammo_cur >= 2:
+                    kite_err_fwd = abs(angle_diff(kite_target_ang, wp_angle))
+                    kite_err_rev = abs(angle_diff(kite_target_ang, (wp_angle + pi) % tau))
+                    if kite_err_rev + 0.35 < kite_err_fwd:
+                        err_rev -= 0.25
+                score -= (err_fwd if err_fwd < err_rev else err_rev) * (17.0 if mode == "box" else 12.0)
 
-            # E. Strict 3-tier aim assist (Tier 1 survival/anti-trade > Tier 2 clean kill commit / nav)
+            # D2. Explicit "以退为进" Reverse-Kite Bonus: reversing away while keeping muzzle aimed at threat!
+            if (kite_target is not None and kite_target_ang is not None
+                    and first_hit_tick == 999 and held_item is None and ammo_cur >= 2
+                    and (under_fire or mode in ("cover", "flank", "reload_kite", "kite_shield", "evade_burst"))):
+                if m1 == -1:
+                    d_now = hypot(sx - kite_target.x, sy - kite_target.y)
+                    d_end = hypot(x - kite_target.x, y - kite_target.y)
+                    if d_end > d_now + 8.0:
+                        a_early = (sa + t1 * self.turn_speed * dt * min(5, k1)) % tau
+                        k_err = abs(angle_diff(kite_target_ang, a_early))
+                        if k_err < 0.75:
+                            score += (0.75 - k_err) * 58.0
+
+            # E. Aggressive Parallel Aim-While-Dodging (never freeze against enemy fire!)
             in_enemy_crosshair = (muzzle_zone_pen >= 120.0)
+            grazing_bullet = (not shielded and min_bullet_clearance < self.hit_r + 6.0)
             if want_aim and shot_plan is not None and first_hit_tick == 999:
                 a_early = (sa + t1 * self.turn_speed * dt * min(6, k1)) % tau
                 aim_gain = abs(shot_plan.angle_err) - abs(angle_diff(shot_plan.angle, a_early))
-                if threat_under_fire or in_enemy_crosshair:
-                    score += aim_gain * 15.0
+                if grazing_bullet:
+                    score += aim_gain * 45.0
+                elif threat_under_fire or in_enemy_crosshair:
+                    score += aim_gain * 95.0
                 elif commit_kill_aim:
-                    if shot_plan.kind == "laser":
-                        score += aim_gain * 260.0
+                    if shot_plan.kind in ("laser", "burst"):
+                        score += aim_gain * 265.0
                         if shot_plan.recommended_turn != 0 and t1 == shot_plan.recommended_turn:
                             score += 65.0
                     else:
-                        score += aim_gain * 250.0
+                        score += aim_gain * 255.0
                         if shot_plan.recommended_turn != 0 and t1 == shot_plan.recommended_turn:
-                            score += 42.0
-                elif shot_plan.kind == "laser":
-                    score += aim_gain * 220.0
+                            score += 46.0
+                elif shot_plan.kind in ("laser", "burst"):
+                    score += aim_gain * 225.0
                     if shot_plan.recommended_turn != 0 and t1 == shot_plan.recommended_turn:
-                        score += 45.0
-                elif start_path_dist <= 55.0 and shot_plan.score >= 135.0:
-                    score += aim_gain * 135.0
-                elif mode != "box" and shot_plan.score >= 165.0:
-                    score += aim_gain * 55.0
-                if m1 == 0 and threat_under_fire:
-                    score -= 22.0
+                        score += 48.0
+                elif start_path_dist <= 60.0 and shot_plan.score >= 125.0:
+                    score += aim_gain * 150.0
+                elif mode != "box" and shot_plan.score >= 145.0:
+                    score += aim_gain * 85.0
+                if m1 == 0 and (threat_under_fire or in_enemy_crosshair):
+                    score -= 38.0
 
-            # E2. Post-move instant snap-shot bonus (consistent with ammo discipline + capped under fire/crosshair!)
-            if can_snap_bullet and first_hit_tick == 999 and idx < 22:
+            # E2. Fast Clearance-Gated Post-Move Snap-Shot Coupling (Fire-While-Dodging & Retreating!)
+            if can_snap_bullet and first_hit_tick == 999:
                 key_act = (m1, t1)
                 snap_b = snap_cache.get(key_act)
                 if snap_b is None:
@@ -2983,11 +3184,11 @@ class MotionPlanner:
                     w1 = walls.sweep(sx, sy, dx1, dy1, tank_r)
                     sp1 = w1[0] if w1 is not None else 1.0
                     px1, py1 = sx + dx1 * sp1, sy + dy1 * sp1
-                    snap_max_t = 0.58 if ammo_cur <= 2 else 0.95
+                    snap_max_t = 0.72 if ammo_cur <= 2 else 1.15
                     snap_max_b = 1 if (ammo_cur <= 2 or own_close >= 2) else 2
                     eid_s, bnc_s, tti_s, hself_s, _ = self.ballistics.trace_bullet_vs_tanks(
-                        px1, py1, a1, (px1 + vx1 * 0.25, py1 + vy1 * 0.25), enemies,
-                        max_time=snap_max_t, max_bounces=snap_max_b, predict_enemy=True,
+                        px1, py1, a1, (px1 + vx1 * 0.22, py1 + vy1 * 0.22), enemies,
+                        max_time=snap_max_t, max_bounces=snap_max_b, predict_enemy=True, vel_scale=1.0,
                     )
                     snap_ok = False
                     if eid_s != -1 and not hself_s and self.ballistics.is_shot_self_safe(px1, py1, vx1, vy1, a1):
@@ -2999,11 +3200,11 @@ class MotionPlanner:
                                 if self.tracker.is_shot_spaced(tick, a1, t_dist, t_trap):
                                     snap_ok = True
                     if snap_ok:
-                        snap_b = max(0.0, 138.0 - tti_s * 82.0 - bnc_s * 22.0)
+                        snap_b = max(0.0, 155.0 - tti_s * 76.0 - bnc_s * 20.0)
                     else:
                         snap_b = 0.0
                     snap_cache[key_act] = snap_b
-                score += min(snap_b, 35.0) if (threat_under_fire or in_enemy_crosshair) else snap_b
+                score += (snap_b * 0.55) if grazing_bullet else snap_b
 
             # F. Proactive guided missile launch-lane turning!
             if guided_launch_target_ang is not None and first_hit_tick == 999:
@@ -3012,40 +3213,37 @@ class MotionPlanner:
                 score += l_gain * 210.0
 
             # G. Wall-snag, STRICT anti-dead-end trap & micro-corner pin protection!
-            score -= wall_snags * 20.0
-            if min_wall_d < tank_r + 4.5:
-                score -= (tank_r + 4.5 - min_wall_d) * 8.0
+            score -= wall_snags * 19.0
+            if min_wall_d < tank_r + 3.5:
+                score -= (tank_r + 3.5 - min_wall_d) * 7.5
 
             end_cell = self.maze.cell_of(x, y)
             end_dd = self.maze.dead_depth[end_cell]
             if end_dd > 0 and mode != "box":
-                near_danger = under_fire or (min_enemy_euclid < 280.0)
-                score -= end_dd * (340.0 if near_danger else 170.0)
-                # Lethal trap check: if an enemy is guarding our dead-end's sole exit cell!
+                near_danger = under_fire or (min_enemy_euclid < 260.0)
+                score -= end_dd * (320.0 if near_danger else 155.0)
                 exit_c = self.maze.dead_exit[end_cell]
                 if any(self.maze.dist[self.maze.cell_of(e.x, e.y)][exit_c] <= 2 for e in enemies):
-                    score -= 420.0
+                    score -= 400.0
             else:
-                # Favor open multi-exit junctions (degree 3-4) so we always have escape lanes!
                 if self.maze.degree[end_cell] >= 3:
                     score += 14.0
-                # Micro-corner pin check only when actually near a wall (fast + zero corner traps!)
-                if (under_fire or min_enemy_euclid < 240.0) and min_wall_d < tank_r + 13.0:
+                if (under_fire or min_enemy_euclid < 220.0) and min_wall_d < tank_r + 10.0:
                     open_axes = 0
-                    for odx, ody in ((44.0, 0.0), (-44.0, 0.0), (0.0, 44.0), (0.0, -44.0)):
+                    for odx, ody in ((36.0, 0.0), (-36.0, 0.0), (0.0, 36.0), (0.0, -36.0)):
                         if walls.sweep(x, y, odx, ody, tank_r) is None:
                             open_axes += 1
                     if open_axes <= 1:
-                        score -= 90.0
+                        score -= 80.0
 
             # H. Anti-jitter hysteresis
             if m1 == self.last_move and t1 == self.last_turn:
-                score += 2.5
+                score += 2.2
 
             if score > best_score:
                 best_score = score
                 best_action = (m1, t1)
-                best_clearance = min(min_bullet_clearance, min_mine_dist)
+                best_clearance = min_bullet_clearance
 
         self.last_move, self.last_turn = best_action
         return best_action[0], best_action[1], all_hit_soon, best_hit_tick, best_clearance
@@ -3099,11 +3297,9 @@ class GeminiBot:
         return out
 
     def _is_action_immediately_safe(self, sx: float, sy: float, sa: float, mv: int, tn: int, tick: int) -> bool:
-        """10-tick bullet & armed-mine safety guard before overriding motion for instant laser kill."""
+        """10-tick bullet/burst/frag safety guard before overriding motion for instant laser kill."""
         x, y, a = sx, sy, sa
         dt = self.dt
-        lethal_r2 = (self.tank_r + self.ballistics.bullet_r + 2.8) ** 2
-        mine_r2 = (self.tank_r + 3.5) ** 2
         for k in range(10):
             a, vx, vy = self.ballistics.steer(a, mv if k == 0 else 0, tn if k == 0 else 0)
             dx, dy = vx * dt, vy * dt
@@ -3120,76 +3316,11 @@ class GeminiBot:
                 bu = clamp((t0 - seg.t0) / max(EPS, seg.t1 - seg.t0), 0.0, 1.0)
                 bx = seg.x0 + seg.dx * bu
                 by = seg.y0 + seg.dy * bu
-                if point_seg_dist_sq(nx, ny, bx, by, bx + seg.vx * dt, by + seg.vy * dt) <= lethal_r2:
+                lr = self.tank_r + seg.radius + 2.4
+                if point_seg_dist_sq(nx, ny, bx, by, bx + seg.vx * dt, by + seg.vy * dt) <= lr * lr:
                     return False
-            for mine in self.tracker.mines.values():
-                if tick + k + 1 >= mine.arm_at:
-                    if point_seg_dist_sq(mine.x, mine.y, x, y, nx, ny) <= mine_r2:
-                        return False
             x, y = nx, ny
         return True
-
-    def _should_drop_mine(self, obs: dict, enemies: list[EnemyTrack], move: int, post_self: dict) -> bool:
-        tick = obs["tick"]
-        if tick - self.tracker.own_last_mine_drop_tick < 18:
-            return False
-        own_active = sum(1 for m in self.tracker.mines.values() if m.owner_id == self.self_id)
-        if own_active >= self.ballistics.mine_max:
-            return False
-        mp = self.ballistics.mine_point(post_self["x"], post_self["y"], post_self["angle"])
-        if mp is None:
-            return False
-        mx, my = mp
-        # Space our mines out (>= 88u) so 3 mines seal 3 DIFFERENT arteries instead of piling in one spot!
-        min_spacing = 88.0
-        held_for = tick - self.tracker.own_item_held_since
-        if held_for > 190:
-            min_spacing = 56.0
-        for m in self.tracker.mines.values():
-            if hypot(m.x - mx, m.y - my) < min_spacing:
-                return False
-        if move < 0:
-            return False
-        my_cell = self.maze.cell_of(post_self["x"], post_self["y"])
-        if self.maze.dead_depth[my_cell] > 0:
-            return False
-
-        min_e_dist = min((self.maze.dist[my_cell][self.maze.cell_of(e.x, e.y)] for e in enemies), default=99)
-        # Emergency unlock: if an enemy rushes within <= 2 cells or held too long, dump along escape to unlock gun!
-        if min_e_dist <= 2 and move > 0:
-            return True
-        if held_for > 190 and move >= 0:
-            return True
-        if move <= 0:
-            return False
-
-        # 1. Dead-end seal: an enemy is inside a dead-end branch whose mouth is right here!
-        for e in enemies:
-            ec = self.maze.cell_of(e.x, e.y)
-            if self.maze.dead_depth[ec] > 0 and self.maze.dead_exit[ec] == my_cell:
-                return True
-
-        # 2. Pursuit cutoff: enemy 2-4 cells behind us along our rear corridor!
-        rear_ux, rear_uy = -cos(post_self["angle"]), -sin(post_self["angle"])
-        for e in enemies:
-            ed = self.maze.dist[my_cell][self.maze.cell_of(e.x, e.y)]
-            if 2 <= ed <= 4:
-                ex_d, ey_d = e.x - mx, e.y - my
-                dist_e = hypot(ex_d, ey_d)
-                if dist_e > 1.0 and (ex_d * rear_ux + ey_d * rear_uy) / dist_e > 0.35:
-                    return True
-
-        # 3. High-traffic chokepoint / central artery (prefer placing out of close direct enemy LOS!)
-        choke = self.maze.choke_score[my_cell]
-        watched_close = any(
-            hypot(e.x - mx, e.y - my) < 165.0 and self.walls.clear(mx, my, e.x, e.y)
-            for e in enemies
-        )
-        if choke >= 0.36 and not watched_close:
-            return True
-        if self.maze.degree[my_cell] >= 3 and choke >= 0.24 and not watched_close and held_for > 60:
-            return True
-        return False
 
     def _should_fire_guided(self, enemies: list[EnemyTrack], post_self: dict, imminent_hit: bool) -> bool:
         if imminent_hit or not enemies:
@@ -3204,22 +3335,19 @@ class GeminiBot:
     ) -> bool:
         if self_tank["shield_ticks"] > 0:
             return False
-        # 1. 1-second survival buffer insurance: ANY threat -> pop shield to guarantee the win!
         if not enemies:
-            return (best_hit_tick < 65) or (best_clearance < 44.0) or bool(self.tracker.bullet_segs)
-        # 2. Emergency reactive parry
+            return (best_hit_tick < 65) or (best_clearance < 40.0) or bool(self.tracker.bullet_segs) or bool(self.tracker.active_bursts)
         if imminent_hit or best_hit_tick <= 14:
             return True
         psx, psy = post_self["x"], post_self["y"]
         my_cell = self.maze.cell_of(psx, psy)
-        # 3. Enemy guided missile closing fast
-        if any(hypot(g["x"] - psx, g["y"] - psy) < 210.0 for g in self.tracker.enemy_guided):
+        if any(hypot(g["x"] - psx, g["y"] - psy) < 195.0 for g in self.tracker.enemy_guided):
             return True
-        # 4. Enemy holds laser with LOS
+        if any(hypot(b["x"] - psx, b["y"] - psy) < 130.0 and self.walls.clear(psx, psy, b["x"], b["y"])
+               for b in self.tracker.enemy_bursts):
+            return True
         if any(e.inferred_item == "laser" and self.walls.clear(psx, psy, e.x, e.y) for e in enemies):
             return True
-        # 5. Proactive Shield-Push! Don't waste 8s timer walking across empty map,
-        #    but pop IMMEDIATELY once entering combat range (<= 3 cells) to unlock 8-round cannon!
         min_cell_d = min(self.maze.dist[my_cell][self.maze.cell_of(e.x, e.y)] for e in enemies)
         min_euclid = min(hypot(e.x - psx, e.y - psy) for e in enemies)
         has_los_any = any(self.walls.clear(psx, psy, e.x, e.y) for e in enemies)
@@ -3228,14 +3356,14 @@ class GeminiBot:
         if min_cell_d <= 2 and min_euclid < 225.0:
             return True
         held_for = obs["tick"] - self.tracker.own_item_held_since
-        if held_for > 120 and min_cell_d <= 3:
+        if held_for > 110 and min_cell_d <= 3:
             return True
         return False
 
     def decide(self, obs: dict) -> dict:
         t_start = perf_counter()
-        ballistics_deadline = t_start + 0.0100
-        motion_deadline = t_start + 0.0245
+        ballistics_deadline = t_start + 0.0085
+        motion_deadline = t_start + 0.0320
 
         try:
             self_tank = next((t for t in obs["tanks"] if t["id"] == self.self_id), None)
@@ -3245,6 +3373,9 @@ class GeminiBot:
             self.tracker.update(obs, self_tank)
             enemies = list(self.tracker.enemies.values())
             own_guided = obs.get("guided_projectile")
+            own_burst = obs.get("burst_projectile")
+            if own_burst is None:
+                own_burst = next((p for p in self.tracker.active_bursts if p["owner_id"] == self.self_id), None)
             tick = obs["tick"]
 
             # 1. Independent cruise guided missile autopilot
@@ -3257,8 +3388,8 @@ class GeminiBot:
             latched = bool(self_tank["fire_latched"])
             can_trigger = (not latched) and (own_guided is None)
 
-            # 2. INSTANT SAME-TICK LASER KILL OVERRIDE (with 10-tick bullet+mine safety check!)
-            if held_item == "laser" and item_ready and can_trigger and enemies:
+            # 2. INSTANT SAME-TICK LASER KILL OVERRIDE (only when own_burst is not occupying trigger!)
+            if own_burst is None and held_item == "laser" and item_ready and can_trigger and enemies:
                 urgent = (obs["time_left_ticks"] < 1500)
                 instant = self.ballistics.find_instant_laser_action(self_tank, obs["tanks"], enemies, urgent=urgent)
                 if instant is not None:
@@ -3275,10 +3406,14 @@ class GeminiBot:
 
             # 3. Compute optimal weapon plan (only when enemies exist!)
             shot_plan: ShotPlan | None = None
-            if enemies:
+            if enemies and own_burst is None:
                 if held_item == "laser" and item_ready:
                     shot_plan = self.ballistics.find_discrete_laser_plan(
                         self_tank, obs["tanks"], enemies, ballistics_deadline
+                    )
+                elif held_item == "burst" and item_ready:
+                    shot_plan = self.ballistics.find_best_burst_shot(
+                        self_tank, enemies, ballistics_deadline
                     )
                 elif held_item is None and self_tank["ammo"] > 0:
                     shot_plan = self.ballistics.find_best_bullet_shot(
@@ -3286,18 +3421,29 @@ class GeminiBot:
                         len(obs["tanks"]), int(obs["time_left_ticks"]), obs["boxes"], ballistics_deadline
                     )
 
-            # 4. Run 56-primitive x 40-tick exact-physics motion rollout planner
+            # 4. Run 56-primitive x 38-tick exact-physics motion rollout planner (with Reverse-Kite & Snap-Shot!)
             move, turn, imminent_hit, best_hit_tick, best_clearance = self.planner.evaluate_and_choose(
                 obs, self_tank, enemies, shot_plan, own_guided, motion_deadline
             )
 
-            # 5. Exact post-move firing / item decision
+            # 5. Exact post-move firing / manual burst detonation / item decision
             fire = False
             if can_trigger:
                 post_tanks = self._predict_post_move_tanks(obs, move, turn)
                 post_self = next(t for t in post_tanks if t["id"] == self.self_id)
 
-                if held_item == "shield":
+                if own_burst is not None:
+                    # Trigger is dedicated to manual Burst Bomb detonation while own_burst is in flight!
+                    if enemies:
+                        post_self_full = {
+                            **self_tank, "x": post_self["x"], "y": post_self["y"], "angle": post_self["angle"],
+                            "vx": cos(post_self["angle"]) * (move * self.ballistics.fwd_speed),
+                            "vy": sin(post_self["angle"]) * (move * self.ballistics.fwd_speed),
+                        }
+                        if self.ballistics.should_detonate_burst(own_burst, post_self_full, enemies):
+                            fire = True
+
+                elif held_item == "shield":
                     if item_ready and self._should_activate_shield(
                         obs, self_tank, enemies, post_self, imminent_hit, best_hit_tick, best_clearance
                     ):
@@ -3315,6 +3461,15 @@ class GeminiBot:
                             if unshielded or imminent_hit or not any(e.shield_ticks == 0 for e in enemies):
                                 fire = True
 
+                elif held_item == "burst" and enemies:
+                    if item_ready:
+                        sc_b, eid_b, _, _ = self.ballistics.eval_burst_launch(
+                            post_self["x"], post_self["y"], post_self["angle"], enemies
+                        )
+                        held_for = tick - self.tracker.own_item_held_since
+                        if sc_b >= 42.0 or (held_for > 125 and sc_b > -55.0):
+                            fire = True
+
                 elif held_item == "guided" and enemies:
                     if item_ready and self._should_fire_guided(enemies, post_self, imminent_hit):
                         fire = True
@@ -3322,29 +3477,23 @@ class GeminiBot:
                             post_self["x"], post_self["y"], post_self["angle"], enemies
                         )
 
-                elif held_item == "mine" and enemies:
-                    if item_ready and self._should_drop_mine(obs, enemies, move, post_self):
-                        fire = True
-                        self.tracker.own_last_mine_drop_tick = tick
-
                 elif held_item is None and self_tank["ammo"] > 0 and enemies:
                     psx, psy, psa = post_self["x"], post_self["y"], post_self["angle"]
                     svx = cos(psa) * (move * self.ballistics.fwd_speed)
                     svy = sin(psa) * (move * self.ballistics.fwd_speed)
-                    sf_pos = (psx + svx * 0.25, psy + svy * 0.25)
+                    sf_pos = (psx + svx * 0.22, psy + svy * 0.22)
                     ammo = int(self_tank["ammo"])
-                    recent_shot = (tick - self.tracker.own_last_bullet_tick) <= 16
+                    recent_shot = (tick - self.tracker.own_last_bullet_tick) <= 14
                     desperation = imminent_hit and (self_tank["shield_ticks"] == 0)
-                    pad = 14.0 if (ammo >= 4 and recent_shot) else (10.0 if desperation else 0.0)
+                    pad = 12.0 if (ammo >= 4 and recent_shot) else (10.0 if desperation else 0.0)
 
-                    # "放手一搏" unavoidable-death counter-strike: fire post-mortem bullet to trade/deny point!
                     if desperation:
-                        eid_d, _, _, hself_d, _ = self.ballistics.trace_bullet_vs_tanks(
+                        eid_d, _, _, _, _ = self.ballistics.trace_bullet_vs_tanks(
                             psx, psy, psa, sf_pos, enemies,
                             max_time=1.4, max_bounces=3, predict_enemy=True,
                             eff_radius_pad=pad, allow_self_risk=True,
                         )
-                        if eid_d != -1 and self.ballistics.is_shot_self_safe(psx, psy, svx, svy, psa, horizon=0.30):
+                        if eid_d != -1 and self.ballistics.is_shot_self_safe(psx, psy, svx, svy, psa, horizon=0.28):
                             fire = True
                             self.tracker.own_last_bullet_tick = tick
                             self.tracker.own_last_shot_angle = psa
@@ -3353,7 +3502,7 @@ class GeminiBot:
                     else:
                         enemy_map = {e.id: e for e in enemies}
                         own_close = self.tracker.own_close_bullets
-                        max_t = 0.58 if ammo <= 2 else (1.80 if ammo >= 4 else 1.28)
+                        max_t = 0.72 if ammo <= 2 else (1.85 if ammo >= 4 else 1.35)
                         max_b = 1 if (ammo <= 2 or own_close >= 2) else (3 if ammo >= 5 else 2)
                         eid, bnc, tti, hits_self, _ = self.ballistics.trace_bullet_vs_tanks(
                             psx, psy, psa, sf_pos, enemies,
@@ -3361,40 +3510,55 @@ class GeminiBot:
                             max_bounces=max_b,
                             predict_enemy=True,
                             eff_radius_pad=pad,
+                            vel_scale=1.0,
                         )
+                        if eid == -1 and not hits_self:
+                            eid, bnc, tti, hits_self, _ = self.ballistics.trace_bullet_vs_tanks(
+                                psx, psy, psa, sf_pos, enemies,
+                                max_time=min(max_t, 1.15),
+                                max_bounces=min(max_b, 2),
+                                predict_enemy=True,
+                                eff_radius_pad=pad,
+                                vel_scale=0.45,
+                            )
                         if eid != -1 and not hits_self and self.ballistics.is_shot_self_safe(psx, psy, svx, svy, psa):
                             e_hit = enemy_map.get(eid)
                             t_dist = hypot(e_hit.x - psx, e_hit.y - psy) if e_hit is not None else 999.0
                             t_trap = (self.maze.dead_depth[self.maze.cell_of(e_hit.x, e_hit.y)] > 0) if e_hit is not None else False
                             shield_ok = (
                                 e_hit is None or e_hit.shield_ticks <= 25
-                                or ammo >= 5 or (ammo >= 3 and t_dist >= 165.0)
+                                or ammo >= 5 or (ammo >= 3 and t_dist >= 140.0)
                             )
-                            ammo_ok = (tti <= 0.58 and bnc <= 1) if ammo <= 2 else (ammo >= 4 or tti <= 1.15 or bnc <= 1)
+                            ammo_ok = (tti <= 0.68 and bnc <= 1) if ammo <= 2 else (ammo >= 4 or tti <= 1.25 or bnc <= 1)
                             if shield_ok and ammo_ok and self.tracker.is_shot_spaced(tick, psa, t_dist, t_trap):
                                 fire = True
                                 self.tracker.own_last_bullet_tick = tick
                                 self.tracker.own_last_shot_angle = psa
                                 self.tracker.own_last_shot_target = eid
                                 self.tracker.own_volley_index += 1
+
+                        # Parallel Counter-Fire & Retreat Suppression ("以退为进" 反打压制!)
                         if not fire and ammo >= 3:
+                            # Check current-pose hit OR wider pressure corridor when retreating/under pressure!
+                            retreating = (move == -1)
+                            fb_pad = 11.0 if (retreating and ammo >= 4) else (7.0 if ammo >= 5 else 2.0)
                             fb_max_b = 1 if own_close >= 2 else (2 if ammo >= 4 else 1)
-                            fb_max_t = 1.15 if ammo >= 4 else 0.78
+                            fb_max_t = 1.20 if ammo >= 4 else 0.82
                             eid2, bnc2, tti2, hits_self2, _ = self.ballistics.trace_bullet_vs_tanks(
                                 psx, psy, psa, sf_pos, enemies,
                                 max_time=fb_max_t,
                                 max_bounces=fb_max_b,
                                 predict_enemy=False,
+                                eff_radius_pad=fb_pad,
                             )
                             if (eid2 != -1 and not hits_self2
                                     and self.ballistics.is_shot_self_safe(psx, psy, svx, svy, psa)):
                                 e_hit2 = enemy_map.get(eid2)
                                 if e_hit2 is not None:
                                     t_dist2 = hypot(e_hit2.x - psx, e_hit2.y - psy)
-                                    t_spd2 = hypot(e_hit2.vx, e_hit2.vy)
                                     t_trap2 = self.maze.dead_depth[self.maze.cell_of(e_hit2.x, e_hit2.y)] > 0
-                                    shield_ok2 = (e_hit2.shield_ticks <= 25 or ammo >= 5 or t_dist2 >= 165.0)
-                                    if ((t_spd2 < 40.0 or t_dist2 < 190.0) and shield_ok2
+                                    shield_ok2 = (e_hit2.shield_ticks <= 25 or ammo >= 5 or t_dist2 >= 140.0)
+                                    if ((retreating or t_dist2 < 270.0 or t_trap2 or ammo >= 5) and shield_ok2
                                             and self.tracker.is_shot_spaced(tick, psa, t_dist2, t_trap2)):
                                         fire = True
                                         self.tracker.own_last_bullet_tick = tick

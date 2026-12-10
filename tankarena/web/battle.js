@@ -129,11 +129,16 @@ function showPlayerItem(frame) {
       parts.push("护盾激活 " + (vehicle.shield_ticks / tps).toFixed(1) + "s");
     }
     if (item?.kind) {
-      const hint = row.kind === "human" && item.kind === "shield" ? " (按J开启)" : "";
+      const hint = row.kind === "human"
+        ? (item.kind === "shield" ? " (按J开启)" : item.kind === "burst" ? " (按J发射)" : "")
+        : "";
       parts.push(initial.items[item.kind] + " ×" + item.charges + hint);
     }
     if (frame?.projectiles?.some(shot => shot.kind === "guided" && shot.owner_id === row.seat)) {
       parts.push("手控弹飞行中");
+    }
+    if (frame?.projectiles?.some(shot => shot.kind === "burst" && shot.owner_id === row.seat)) {
+      parts.push(row.kind === "human" ? "爆裂弹飞行中 (按J引爆)" : "爆裂弹飞行中");
     }
     const label = parts.join(" · ");
     if (label !== heldItem.textContent) heldItem.textContent = label;

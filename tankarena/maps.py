@@ -7,7 +7,7 @@ from tankarena_geometry import Walls
 
 from .rules import CELL_SIZE, WALL_WIDTH
 
-PLAYER_COUNTS = (2, 3, 4, 5)
+PLAYER_COUNTS = (2, 3, 4, 5, 6)
 MAP_SIZE = (14, 8)
 LOOP_CHANCE = 0.22
 CELLS_PER_ROOM = 45
@@ -54,7 +54,7 @@ class ArenaMap:
 
 def make_map(seed, players):
     if players not in PLAYER_COUNTS:
-        raise ValueError("a map supports 2 to 5 tanks")
+        raise ValueError("a map supports 2 to 6 tanks")
     cols, rows = MAP_SIZE
     for attempt in range(80):
         maze_rng = Random(derive_seed(seed, f"maze:{attempt}"))

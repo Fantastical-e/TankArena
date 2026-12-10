@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from itertools import count
-from math import cos, hypot, sin, tau
+from math import atan2, cos, hypot, sin, tau
 from random import Random
 
 from tankarena_geometry import EPS, Walls, reflect_velocity, sweep_circle
@@ -45,15 +45,6 @@ class Projectile:
 
 
 @dataclass
-class Mine:
-    id: int
-    owner_id: int
-    x: float
-    y: float
-    arm_at: int
-
-
-@dataclass
 class Box:
     id: int
     kind: str
@@ -93,7 +84,6 @@ class Game:
                       for i, spawn in enumerate(spawns)]
         self.projectiles = []
         self.boxes = []
-        self.mines = []
         self.tick = 0
         self.events = []
         self.hits = {}
@@ -104,7 +94,6 @@ class Game:
         self.box_contents = Random(derive_seed(item_seed, "contents"))
         self.box_locations = Random(derive_seed(item_seed, "sites"))
         self.box_schedule = Random(derive_seed(item_seed, "schedule"))
-        self.mine_ties = Random(derive_seed(item_seed, "mine-ties"))
         self.next_box = rules.powerups.box_interval_ticks
 
     def emit(self, kind, **data):
@@ -140,12 +129,11 @@ class Game:
             "projectiles": projectiles,
             "guided_projectile": next((shot for shot in projectiles
                                       if shot["kind"] == "guided" and shot["owner_id"] == self_id), None),
+            "burst_projectile": next((shot for shot in projectiles
+                                     if shot["kind"] == "burst" and shot["owner_id"] == self_id), None),
             "boxes": [{"id": box.id, "kind": box.kind, "x": box.x, "y": box.y,
                        "life_ticks": box.expire_at - self.tick} for box in self.boxes
                       if box.expire_at > self.tick],
-            "mines": [{"id": mine.id, "owner_id": mine.owner_id, "x": mine.x, "y": mine.y,
-                       "arm_ticks": mine.arm_at - self.tick} for mine in self.mines
-                      if self.tick < mine.arm_at],
         }
 
     def step(self, actions, forfeits=None):
@@ -168,10 +156,11 @@ class Game:
                     self.spawn_box(tanks)
                 self.pickup(tanks, paths)
             guided_owners = {shot.owner_id for shot in self.projectiles if shot.kind == "guided"}
+            burst_by_owner = {shot.owner_id: shot for shot in self.projectiles if shot.kind == "burst"}
             for tank in tanks:
-                self.weapon(tank, actions.get(tank.id, IDLE), tanks, tank.id in guided_owners)
+                self.weapon(tank, actions.get(tank.id, IDLE), tanks,
+                            tank.id in guided_owners, burst_by_owner.get(tank.id))
             self.advance_projectiles(tanks, actions)
-            self.advance_mines(tanks, paths)
         eliminated = []
         for tank in tanks:
             hits = self.hits.get(tank.id, [])
@@ -219,7 +208,6 @@ class Game:
 
     def finish(self, reason, scoring):
         self.reason = reason
-        self.mines.clear()
         for seat in scoring:
             self.scores[seat] = Fraction(1)
         self.emit("finished", reason=reason, scoring=scoring)
@@ -300,8 +288,6 @@ class Game:
         rules = self.rules.powerups
         return (all(hypot(t.x - x, t.y - y) >= rules.spawn_clearance for t in tanks)
                 and all(hypot(box.x - x, box.y - y) >= 2 * rules.box_radius for box in self.boxes)
-                and all(hypot(mine.x - x, mine.y - y) > self.rules.tank.radius
-                        or not self.walls.clear(x, y, mine.x, mine.y) for mine in self.mines)
                 and not self.walls.contains(x, y, rules.box_radius))
 
     @staticmethod
@@ -342,9 +328,9 @@ class Game:
 
     def equip_item(self, tank, kind):
         tank.item = kind
-        tank.item_charges = self.rules.powerups.mine_charges if kind == "mine" else 1
+        tank.item_charges = 1
 
-    def weapon(self, tank, action, tanks, guided_in_flight):
+    def weapon(self, tank, action, tanks, guided_in_flight, own_burst=None):
         if not action.fire:
             tank.fire_latched = False
             return
@@ -352,6 +338,13 @@ class Game:
             return
         if guided_in_flight:
             tank.fire_latched = True
+            return
+        if own_burst is not None:
+            tank.fire_latched = True
+            if own_burst in self.projectiles:
+                self.projectiles.remove(own_burst)
+                self.emit("projectile_end", id=own_burst.id, x=own_burst.x, y=own_burst.y, cause="detonated")
+                self.projectiles.extend(self.detonate_burst(own_burst, own_burst.x, own_burst.y, "manual"))
             return
         if not self.rules.powerups_enabled or tank.item is None:
             tank.fire_latched = self.fire(tank)
@@ -405,19 +398,31 @@ class Game:
                 return False
             self.add_projectile(tank, "guided", start, rules.guided_speed, rules.guided_life_ticks)
             return True
-        if tank.item == "mine":
-            active = sum(mine.owner_id == tank.id for mine in self.mines)
-            if active >= rules.max_mines_per_tank:
+        if tank.item == "burst":
+            start = self.muzzle(tank, rules.burst_radius)
+            if start is None:
                 return False
-            offset = self.rules.tank.muzzle_offset
-            x, y = tank.x - cos(tank.angle) * offset, tank.y - sin(tank.angle) * offset
-            if not self.walls.clear(tank.x, tank.y, x, y):
-                return False
-            mine = Mine(next(self.ids), tank.id, x, y, self.tick + rules.mine_arm_ticks)
-            self.mines.append(mine)
-            self.emit("mine_placed", id=mine.id, seat=tank.id, x=x, y=y)
+            self.add_projectile(tank, "burst", start, rules.burst_speed, rules.burst_life_ticks)
             return True
         return tank.item == "laser" and self.fire_laser(tank, tanks)
+
+    def detonate_burst(self, shot, x, y, cause):
+        rules = self.rules.powerups
+        count = rules.burst_frag_count
+        speed = rules.burst_frag_speed
+        life = rules.burst_frag_life_ticks
+        base_angle = atan2(shot.vy, shot.vx) if (shot.vx or shot.vy) else 0.0
+        self.emit("burst_exploded", id=shot.id, seat=shot.owner_id, x=x, y=y, cause=cause)
+        frags = []
+        for idx in range(count):
+            ang = (base_angle + idx * tau / count) % tau
+            frag = Projectile(
+                next(self.ids), shot.owner_id, "frag", x, y,
+                cos(ang) * speed, sin(ang) * speed, life,
+            )
+            frags.append(frag)
+            self.emit("shot", id=frag.id, seat=shot.owner_id, projectile="frag", x=x, y=y)
+        return frags
 
     def fire_laser(self, tank, tanks):
         rules = self.rules.powerups
@@ -445,7 +450,7 @@ class Game:
             )
 
     def trace(self, x, y, vx, vy, time, radius, bounces, max_bounces, owner, tanks, on_bounce,
-              *, owner_safe=False):
+              *, owner_safe=False, hit_owner_direct=False):
         hits = []
         expired = False
         while time > EPS:
@@ -454,7 +459,7 @@ class Game:
             wall_time = wall.fraction if wall is not None else float("inf")
             hit_time = float("inf")
             for tank in tanks:
-                if tank.id == owner and (owner_safe or bounces == 0):
+                if tank.id == owner and (owner_safe or (bounces == 0 and not hit_owner_direct)):
                     continue
                 hit = sweep_circle(x, y, dx, dy, tank.x, tank.y,
                                    radius + self.rules.tank.radius)
@@ -485,19 +490,32 @@ class Game:
 
     def advance_projectiles(self, tanks, actions):
         rules = self.rules.bullet
+        power = self.rules.powerups
         active = []
+        spawned_frags = []
         duration = 1 / self.rules.ticks_per_second
         for shot in self.projectiles:
             def bounce(x, y):
                 self.emit("bounce", id=shot.id, seat=shot.owner_id, x=x, y=y)
 
             guided = shot.kind == "guided"
+            is_burst = shot.kind == "burst"
+            is_frag = shot.kind == "frag"
             if guided:
                 action = actions.get(shot.owner_id, IDLE)
                 shot.angle, shot.vx, shot.vy = self.steer_guided(shot.angle, action.missile_turn)
-            result = self.trace(shot.x, shot.y, shot.vx, shot.vy, duration, rules.radius,
-                                shot.bounces, 0 if guided else rules.max_bounces,
-                                shot.owner_id, tanks, bounce, owner_safe=guided)
+            if is_burst:
+                shot_radius, shot_max_b = power.burst_radius, power.burst_max_bounces
+            elif is_frag:
+                shot_radius, shot_max_b = power.burst_frag_radius, power.burst_frag_max_bounces
+            elif guided:
+                shot_radius, shot_max_b = rules.radius, 0
+            else:
+                shot_radius, shot_max_b = rules.radius, rules.max_bounces
+            result = self.trace(shot.x, shot.y, shot.vx, shot.vy, duration, shot_radius,
+                                shot.bounces, shot_max_b,
+                                shot.owner_id, tanks, bounce,
+                                owner_safe=guided, hit_owner_direct=is_frag)
             if result.hits or result.expired or shot.life_ticks == 1:
                 self.mark_hits(result.hits, shot.owner_id, shot.kind, result.bounces)
                 cause = (
@@ -507,37 +525,13 @@ class Game:
                     else "lifetime"
                 )
                 self.emit("projectile_end", id=shot.id, x=result.x, y=result.y, cause=cause)
+                if is_burst:
+                    shot.vx, shot.vy = result.vx, result.vy
+                    spawned_frags.extend(self.detonate_burst(shot, result.x, result.y, cause))
             else:
                 shot.x, shot.y, shot.vx, shot.vy = result.x, result.y, result.vx, result.vy
                 shot.bounces = result.bounces
                 shot.life_ticks -= 1
                 active.append(shot)
+        active.extend(spawned_frags)
         self.projectiles = active
-
-    def advance_mines(self, tanks, paths):
-        active = []
-        for mine in self.mines:
-            contacts = []
-            if self.tick >= mine.arm_at:
-                for tank in tanks:
-                    time = self.mine_contact(paths[tank.id], mine)
-                    if time is not None:
-                        contacts.append((time, tank.id))
-            if not contacts:
-                active.append(mine)
-                continue
-            first = min(time for time, _ in contacts)
-            tied = sorted(seat for time, seat in contacts if time <= first + EPS)
-            target = self.mine_ties.choice(tied) if len(tied) > 1 else tied[0]
-            self.mark_hits([target], mine.owner_id, "mine")
-            self.emit("mine_exploded", id=mine.id, seat=mine.owner_id, target=target, x=mine.x, y=mine.y)
-        self.mines = active
-
-    def mine_contact(self, path, mine):
-        radius = self.rules.tank.radius
-        time = (0.0 if hypot(path.x - mine.x, path.y - mine.y) <= radius
-                else self.contact(path, mine.x, mine.y, radius))
-        if time is None or not self.walls.clear(path.x + time * path.dx, path.y + time * path.dy,
-                                                mine.x, mine.y):
-            return None
-        return time * path.span

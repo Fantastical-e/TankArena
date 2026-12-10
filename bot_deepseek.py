@@ -395,9 +395,11 @@ class Strategy:
         self.laser_bounces = int(power_rules.get("laser_max_bounces", 12))
         self.guided_life = int(power_rules.get("guided_life_ticks", 360))
         self.shield_life = int(power_rules.get("shield_life_ticks", 480))
-        self.mine_arm = int(power_rules.get("mine_arm_ticks", 60))
-        self.max_mines = int(power_rules.get("max_mines_per_tank", 3))
-        self.box_radius = float(power_rules.get("box_radius", 7))
+        self.burst_radius = float(power_rules.get("burst_radius", 4.0))
+        self.burst_bounces = int(power_rules.get("burst_max_bounces", 8))
+        self.frag_radius = float(power_rules.get("burst_frag_radius", 1.5))
+        self.frag_bounces = int(power_rules.get("burst_frag_max_bounces", 3))
+        self.box_radius = float(power_rules.get("box_radius", 6))
 
         self.cols = max(1, int(round(self.width / self.cell_size)))
         self.rows = max(1, int(round(self.height / self.cell_size)))
@@ -639,27 +641,8 @@ class Strategy:
         self.guided = observation.get("guided_projectile")
         self.boxes = list(observation.get("boxes", []))
         self.own_bullet_segments = self._build_own_bullet_paths()
-        is_mine_item = self.me.get("item") == "mine"
-        if is_mine_item and not self.was_mine_item:
-            self.mine_hold_since = self.tick
-        self.was_mine_item = is_mine_item
 
         alive_enemy_ids = {int(t["id"]) for t in self.enemies}
-        for item in observation.get("mines", []):
-            mid = int(item["id"])
-            self.mine_memory[mid] = (float(item["x"]), float(item["y"]),
-                                     int(item["owner_id"]), int(item.get("arm_ticks", 0)) + self.tick)
-            self.vision_mines.add(mid)
-        # A mine that vanished from the public window is still live until it
-        # explodes.  Remove only when an eliminated tank was on top of it.
-        dead = {int(t["id"]) for t in observation.get("tanks", [])}
-        eliminated = [eid for eid in self.enemy_last_item if eid not in alive_enemy_ids]
-        for eid in eliminated:
-            for mid, (mx, my, owner, _) in list(self.mine_memory.items()):
-                if owner == eid or any(
-                        int(t["id"]) == eid and dist2(float(t["x"]), float(t["y"]), mx, my) < 42 * 42
-                        for t in observation.get("tanks", [])):
-                    self.mine_memory.pop(mid, None)
 
         # Box books and opponent item inference.
         seen = set()
@@ -682,9 +665,6 @@ class Strategy:
         for shot in self.projectiles:
             if shot.get("kind") == "guided" and int(shot.get("owner_id", -1)) != self.self_id:
                 self.enemy_item_guess[int(shot["owner_id"])] = "guided"
-        for mid, (_, _, owner, _) in self.mine_memory.items():
-            if owner != self.self_id:
-                self.enemy_item_guess[owner] = "mine"
 
         # Track our own displacement to detect a wall wedge.
         self.last_positions.append((self.tick, float(self.me["x"]), float(self.me["y"])))
@@ -945,7 +925,9 @@ class Strategy:
         paths = []
         mx, my = float(self.me["x"]), float(self.me["y"])
         for shot in self.projectiles:
-            if int(shot.get("owner_id", -1)) == self.self_id and int(shot.get("bounces", 0)) == 0:
+            kind = shot.get("kind")
+            is_frag = kind == "frag"
+            if not is_frag and int(shot.get("owner_id", -1)) == self.self_id and int(shot.get("bounces", 0)) == 0:
                 continue
             sx, sy = float(shot["x"]), float(shot["y"])
             if dist2(sx, sy, mx, my) > 620 * 620:
@@ -955,7 +937,6 @@ class Strategy:
                 continue
             life = int(shot.get("life_ticks", 1))
             bounces = int(shot.get("bounces", 0))
-            kind = shot.get("kind")
             x, y = sx, sy
             path = []
             if kind == "guided":
@@ -979,18 +960,20 @@ class Strategy:
                 if path:
                     paths.append((int(shot.get("id", -1)), int(shot.get("owner_id", -1)), path))
                 continue
+            pr = self.burst_radius if kind == "burst" else (self.frag_radius if is_frag else self.bullet_radius)
+            mb = self.burst_bounces if kind == "burst" else (self.frag_bounces if is_frag else self.max_bounces)
             for t in range(1, min(horizon, life) + 1):
                 remaining = 1.0
                 for _ in range(3):
                     dx, dy = vx * remaining / self.ticks_per_second, vy * remaining / self.ticks_per_second
-                    wall = self.walls.sweep(x, y, dx, dy, self.bullet_radius)
+                    wall = self.walls.sweep(x, y, dx, dy, pr)
                     if wall is None:
                         x += dx
                         y += dy
                         break
                     x += dx * wall.fraction
                     y += dy * wall.fraction
-                    if bounces >= self.max_bounces:
+                    if bounces >= mb:
                         vx = vy = 0.0
                         break
                     bounces += 1
@@ -1577,7 +1560,7 @@ class Strategy:
             if life <= 25 and d > 260:
                 continue
             kind = box.get("kind")
-            value = {"laser": 210.0, "shield": 230.0, "guided": 190.0, "mine": 135.0}.get(kind, 150.0)
+            value = {"laser": 210.0, "shield": 230.0, "burst": 205.0, "guided": 190.0}.get(kind, 150.0)
             # Do not suicide into a contested crate when an enemy is much closer.
             closest_enemy = min((dist(float(e["x"]), float(e["y"]), bx, by) for e in self.enemies),
                                 default=INF)
@@ -1615,10 +1598,6 @@ class Strategy:
             # while evading eventually frees the cannon instead of leaving the
             # tank unarmed for the entire exchange.
             fire = self._counterfire(move, turn)
-            if (not fire and me.get("item") == "mine"
-                    and self._dump_mine(target_dist)):
-                self.last_mine_place = self.tick
-                fire = True
             return self._finish(move, turn, fire, self._guided_action())
         if threat < 10 and self._try_shield(threat, True):
             return self._finish(0, 0, True, self._guided_action())
@@ -1663,14 +1642,9 @@ class Strategy:
             )
             return self._finish(0, 0, True, (1, launch_t))
 
-        # 5. Mine the corridor behind a close pursuer.  If the pursuer is in
-        #    front, spend the last charges anyway rather than staying unarmed.
-        if me.get("item") == "mine" and self._try_mine(target, target_dist):
-            self.last_mine_place = self.tick
-            return self._finish(0, 0, True, None)
-        if me.get("item") == "mine" and self._dump_mine(target_dist):
-            self.last_mine_place = self.tick
-            return self._finish(0, 0, True, None)
+        # 5. Burst item is handled by the shared burst adapter.
+        if me.get("item") == "burst":
+            pass
 
         # 6. Crate economy.  With an item already in hand a crate is only a
         #    destination after the item is spent, so this check is intentionally
@@ -1760,14 +1734,14 @@ class Strategy:
 
 
 class _SharedBufferEvader:
-    """Identical v0.14 1-second post-kill survival buffer evader (active ONLY when 0 enemies remain)."""
+    """Identical v0.15 burst-bomb usage/evasion & 1s survival buffer adapter (fair across Codex/DeepSeek/MiniMax)."""
 
     _PRIMS = (
-        (0, 0, 36, 0, 0),
-        (1, 0, 36, 1, 0), (-1, 0, 36, -1, 0),
-        (1, -1, 36, 1, -1), (1, 1, 36, 1, 1),
-        (-1, -1, 36, -1, -1), (-1, 1, 36, -1, 1),
-        (0, -1, 36, 0, -1), (0, 1, 36, 0, 1),
+        (0, 0, 34, 0, 0),
+        (1, 0, 34, 1, 0), (-1, 0, 34, -1, 0),
+        (1, -1, 34, 1, -1), (1, 1, 34, 1, 1),
+        (-1, -1, 34, -1, -1), (-1, 1, 34, -1, 1),
+        (0, -1, 34, 0, -1), (0, 1, 34, 0, 1),
         (1, -1, 6, 1, 0), (1, 1, 6, 1, 0),
         (-1, -1, 6, -1, 0), (-1, 1, 6, -1, 0),
         (1, -1, 12, 1, 0), (1, 1, 12, 1, 0),
@@ -1780,63 +1754,102 @@ class _SharedBufferEvader:
     )
 
     def __init__(self, init_msg, inner):
-        from math import cos, hypot, sin, sqrt, tau
-        from tankarena_geometry import Walls, reflect_velocity
+        from math import atan2, cos, hypot, pi, sin, sqrt, tau
+        from tankarena_geometry import Walls, reflect_velocity, sweep_circle
 
+        self._atan2 = atan2
         self._cos = cos
         self._hypot = hypot
+        self._pi = pi
         self._sin = sin
         self._sqrt = sqrt
         self._tau = tau
         self._reflect = reflect_velocity
+        self._sweep_circle = sweep_circle
 
         self.inner = inner
         self.self_id = int(init_msg["self_id"])
         arena = init_msg["arena"]
         rules = init_msg["rules"]
         self.walls = Walls(arena["walls"], float(arena.get("wall_width", 6)))
+        self.h_walls = []
+        self.v_walls = []
+        seen_h, seen_v = set(), set()
+        for x1, y1, x2, y2 in arena["walls"]:
+            if abs(y1 - y2) <= 1e-6:
+                k = int(round(y1))
+                if k not in seen_h:
+                    seen_h.add(k)
+                    self.h_walls.append(float(y1))
+            elif abs(x1 - x2) <= 1e-6:
+                k = int(round(x1))
+                if k not in seen_v:
+                    seen_v.add(k)
+                    self.v_walls.append(float(x1))
         self.tps = float(rules["ticks_per_second"])
         self.dt = 1.0 / self.tps
         tank = rules["tank"]
         bullet = rules["bullet"]
+        power = rules.get("powerups", {})
         self.tank_r = float(tank["radius"])
+        self.muzzle_offset = float(tank["muzzle_offset"])
         self.fwd_speed = float(tank["forward_speed"])
         self.rev_speed = float(tank.get("reverse_speed", self.fwd_speed))
         self.turn_speed = float(tank["turn_speed"])
         self.bullet_r = float(bullet["radius"])
         self.max_bounces = int(bullet["max_bounces"])
-        self.mines = {}
+        self.burst_r = float(power.get("burst_radius", 4.0))
+        self.burst_speed = float(power.get("burst_speed", 195.0))
+        self.burst_life = int(power.get("burst_life_ticks", 150))
+        self.burst_max_b = int(power.get("burst_max_bounces", 8))
+        self.frag_count = int(power.get("burst_frag_count", 16))
+        self.frag_r = float(power.get("burst_frag_radius", 1.5))
+        self.frag_speed = float(power.get("burst_frag_speed", 320.0))
+        self.frag_life = int(power.get("burst_frag_life_ticks", 60))
+        self.frag_max_b = int(power.get("burst_frag_max_bounces", 3))
         self.last_act = (0, 0)
+        self.burst_held_since = -1
+        self.was_burst_item = False
 
-    def _predict_bullets(self, obs, sx, sy):
+    def _angle_diff(self, a, b):
+        return (a - b + self._pi) % self._tau - self._pi
+
+    def _predict_hazards(self, obs, sx, sy, horizon=38):
         segs = []
         walls = self.walls
         reflect = self._reflect
+        hypot = self._hypot
         dt = self.dt
-        br = self.bullet_r
-        max_b = self.max_bounces
         sid = self.self_id
         for p in obs["projectiles"]:
-            if p["kind"] == "guided":
+            kind = p["kind"]
+            if kind == "guided":
                 continue
             px, py = float(p["x"]), float(p["y"])
+            if hypot(px - sx, py - sy) > 400.0:
+                continue
             vx, vy = float(p["vx"]), float(p["vy"])
             cur_b = int(p["bounces"])
             owner = int(p["owner_id"])
-            rem = min(int(p["life_ticks"]), 66) * dt
+            is_frag = kind == "frag"
+            is_burst = kind == "burst"
+            pr = self.burst_r if is_burst else (self.frag_r if is_frag else self.bullet_r)
+            max_b = self.burst_max_b if is_burst else (self.frag_max_b if is_frag else self.max_bounces)
+            rem = min(int(p["life_ticks"]), horizon + 4) * dt
             t_cur = 0.0
             while rem > 1e-8:
                 dx, dy = vx * rem, vy * rem
-                hit = walls.sweep(px, py, dx, dy, br)
+                hit = walls.sweep(px, py, dx, dy, pr)
+                can_hit = is_frag or owner != sid or cur_b >= 1
                 if hit is None:
-                    if owner != sid or cur_b >= 1:
-                        segs.append((t_cur, t_cur + rem, px, py, dx, dy, vx, vy, 1.0 / max(1e-8, rem)))
+                    if can_hit:
+                        segs.append((t_cur, t_cur + rem, px, py, dx, dy, vx, vy, 1.0 / max(1e-8, rem), pr))
                     break
                 frac = hit.fraction
                 seg_dt = rem * frac
                 nx, ny = px + dx * frac, py + dy * frac
-                if seg_dt > 1e-8 and (owner != sid or cur_b >= 1):
-                    segs.append((t_cur, t_cur + seg_dt, px, py, nx - px, ny - py, vx, vy, 1.0 / seg_dt))
+                if seg_dt > 1e-8 and can_hit:
+                    segs.append((t_cur, t_cur + seg_dt, px, py, nx - px, ny - py, vx, vy, 1.0 / seg_dt, pr))
                 px, py = nx, ny
                 t_cur += seg_dt
                 if cur_b >= max_b:
@@ -1846,23 +1859,152 @@ class _SharedBufferEvader:
                 rem *= (1.0 - frac)
         return segs
 
-    def _evade(self, obs, me):
-        sx, sy, sa = float(me["x"]), float(me["y"]), float(me["angle"])
-        tick = int(obs["tick"])
-        segs = self._predict_bullets(obs, sx, sy)
-        local_mines = [
-            (mx, my, arm) for mx, my, arm in self.mines.values()
-            if arm <= tick + 42 and self._hypot(mx - sx, my - sy) <= 185.0
-        ]
+    def _eval_detonation(self, bx, by, bvx, bvy, me, enemies):
         walls = self.walls
-        cos, sin, sqrt, tau = self._cos, self._sin, self._sqrt, self._tau
+        reflect = self._reflect
+        sweep_c = self._sweep_circle
+        cos, sin, tau = self._cos, self._sin, self._tau
+        base = self._atan2(bvy, bvx) if (bvx or bvy) else 0.0
+        n = self.frag_count
+        f_spd = self.frag_speed
+        f_r = self.frag_r
+        f_life = min(self.frag_life, 46) * self.dt
+        f_max_b = self.frag_max_b
+        sx, sy = float(me["x"]), float(me["y"])
+        sfx = sx + float(me.get("vx", 0.0)) * 0.16
+        sfy = sy + float(me.get("vy", 0.0)) * 0.16
+        self_r = self.tank_r + f_r + 5.5
+        enemy_r = self.tank_r + f_r + 1.0
+        hit_ids = set()
+        frag_hits = 0
+        best_tti = 99.0
+        for idx in range(n):
+            ang = (base + idx * tau / n) % tau
+            px, py = bx, by
+            vx, vy = cos(ang) * f_spd, sin(ang) * f_spd
+            rem = f_life
+            t_cur = 0.0
+            bnc = 0
+            while rem > 1e-8:
+                dx, dy = vx * rem, vy * rem
+                wall = walls.sweep(px, py, dx, dy, f_r)
+                w_frac = wall.fraction if wall is not None else 1.0
+                seg_dx, seg_dy = dx * w_frac, dy * w_frac
+                seg_dt = rem * w_frac
+                if (sweep_c(px, py, seg_dx, seg_dy, sx, sy, self_r) is not None
+                        or sweep_c(px, py, seg_dx, seg_dy, sfx, sfy, self_r) is not None):
+                    return True, 0, 0, 99.0
+                best_t = 2.0
+                best_e = -1
+                for e in enemies:
+                    ex0 = float(e["x"]) + float(e.get("vx", 0.0)) * t_cur
+                    ey0 = float(e["y"]) + float(e.get("vy", 0.0)) * t_cur
+                    rdx = seg_dx - float(e.get("vx", 0.0)) * seg_dt
+                    rdy = seg_dy - float(e.get("vy", 0.0)) * seg_dt
+                    ht = sweep_c(px, py, rdx, rdy, ex0, ey0, enemy_r)
+                    if ht is not None and ht < best_t:
+                        best_t = ht
+                        best_e = int(e["id"])
+                if best_e != -1:
+                    hit_ids.add(best_e)
+                    frag_hits += 1
+                    tti = t_cur + best_t * seg_dt
+                    if tti < best_tti:
+                        best_tti = tti
+                    break
+                if wall is None or bnc >= f_max_b:
+                    break
+                px += seg_dx
+                py += seg_dy
+                t_cur += seg_dt
+                bnc += 1
+                vx, vy = reflect(vx, vy, wall.normals)
+                rem *= (1.0 - w_frac)
+        return False, len(hit_ids), frag_hits, best_tti
+
+    def _eval_burst_angle(self, sx, sy, ang, enemies):
+        cos, sin, hypot = self._cos, self._sin, self._hypot
+        walls = self.walls
+        ux, uy = cos(ang), sin(ang)
+        mx = sx + ux * self.muzzle_offset
+        my = sy + uy * self.muzzle_offset
+        if not walls.clear(sx, sy, mx, my, self.burst_r):
+            return -1e9
+        px, py = mx, my
+        vx, vy = ux * self.burst_speed, uy * self.burst_speed
+        rem = 1.55
+        t_cur = 0.0
+        bnc = 0
+        best_score = -50.0
+        first_leg = True
+        while rem > 1e-8 and bnc <= 2:
+            dx, dy = vx * rem, vy * rem
+            wall = walls.sweep(px, py, dx, dy, self.burst_r)
+            w_frac = wall.fraction if wall is not None else 1.0
+            seg_dx, seg_dy = dx * w_frac, dy * w_frac
+            seg_dt = rem * w_frac
+            seg_len = hypot(seg_dx, seg_dy)
+            if first_leg:
+                if seg_len < 36.0:
+                    return -1e9
+                first_leg = False
+            if bnc >= 1 and t_cur < 0.65:
+                l2 = seg_dx * seg_dx + seg_dy * seg_dy
+                pu = 0.0 if l2 <= 1e-8 else max(0.0, min(1.0, ((sx - px) * seg_dx + (sy - py) * seg_dy) / l2))
+                if hypot(px + pu * seg_dx - sx, py + pu * seg_dy - sy) < 70.0:
+                    return -1e9
+            l2 = seg_dx * seg_dx + seg_dy * seg_dy
+            for e in enemies:
+                ex, ey = float(e["x"]), float(e["y"])
+                pu = 0.0 if l2 <= 1e-8 else max(0.0, min(1.0, ((ex - px) * seg_dx + (ey - py) * seg_dy) / l2))
+                cx, cy = px + pu * seg_dx, py + pu * seg_dy
+                d_e = hypot(cx - ex, cy - ey)
+                d_s = hypot(cx - sx, cy - sy)
+                if d_e < 115.0 and d_s > 64.0 and walls.clear(cx, cy, ex, ey):
+                    sc = 150.0 - d_e * 0.9 - (t_cur + pu * seg_dt) * 45.0 - bnc * 16.0
+                    if sc > best_score:
+                        best_score = sc
+            if wall is None:
+                break
+            px += seg_dx
+            py += seg_dy
+            t_cur += seg_dt
+            bnc += 1
+            vx, vy = self._reflect(vx, vy, wall.normals)
+            rem *= (1.0 - w_frac)
+        return best_score
+
+    def _best_burst_angle(self, sx, sy, sa, enemies):
+        atan2, hypot = self._atan2, self._hypot
+        cur_sc = self._eval_burst_angle(sx, sy, sa, enemies)
+        best_ang, best_sc = sa, cur_sc
+        cands = []
+        for e in enemies:
+            ex, ey = float(e["x"]), float(e["y"])
+            if hypot(ex - sx, ey - sy) > 520.0:
+                continue
+            cands.append(atan2(ey - sy, ex - sx))
+            for wy in self.h_walls:
+                if abs(wy - sy) < 340.0 and abs(wy - ey) < 340.0:
+                    cands.append(atan2(2.0 * wy - ey - sy, ex - sx))
+            for wx in self.v_walls:
+                if abs(wx - sx) < 340.0 and abs(wx - ex) < 340.0:
+                    cands.append(atan2(ey - sy, 2.0 * wx - ex - sx))
+        for ang in cands[:20]:
+            sc = self._eval_burst_angle(sx, sy, ang, enemies)
+            if sc > best_sc:
+                best_sc = sc
+                best_ang = ang
+        return best_ang, best_sc, cur_sc
+
+    def _evade(self, obs, me, active_bursts=(), in_buffer=False):
+        sx, sy, sa = float(me["x"]), float(me["y"]), float(me["angle"])
+        segs = self._predict_hazards(obs, sx, sy, 36)
+        walls = self.walls
+        cos, sin, sqrt, tau, hypot = self._cos, self._sin, self._sqrt, self._tau, self._hypot
         dt, tps, tr = self.dt, self.tps, self.tank_r
         fwd, rev, turn_spd = self.fwd_speed, self.rev_speed, self.turn_speed
-        lethal_r = tr + self.bullet_r + 2.5
-        lethal_r2 = lethal_r * lethal_r
-        warn_r = tr + self.bullet_r + 18.0
-        mine_r = tr + 3.5
-        mine_warn = tr + 18.0
+        warn_r = tr + self.bullet_r + 16.0
         shielded = int(me.get("shield_ticks", 0)) > 6
 
         best_score = -1e18
@@ -1873,15 +2015,14 @@ class _SharedBufferEvader:
             x, y, a = sx, sy, sa
             first_hit = 999
             min_clr = 99.0
-            mine_hit = False
-            min_md = 99.0
+            burst_pen = 0.0
             snags = 0
             step_t = 0.0
             t_idx = 0
-            while t_idx < 36:
-                st = 1 if t_idx < 18 else 2
-                if t_idx + st > 36:
-                    st = 36 - t_idx
+            while t_idx < 34:
+                st = 1 if t_idx < 16 else 2
+                if t_idx + st > 34:
+                    st = 34 - t_idx
                 mv = m1 if t_idx < k1 else m2
                 tn = t1 if t_idx < k1 else t2
                 sub_dt = dt * st
@@ -1900,7 +2041,7 @@ class _SharedBufferEvader:
                 if segs:
                     inv_sub = 1.0 / sub_dt
                     tvx, tvy = dx * inv_sub, dy * inv_sub
-                    for s_t0, s_t1, s_x0, s_y0, s_dx, s_dy, s_vx, s_vy, s_inv in segs:
+                    for s_t0, s_t1, s_x0, s_y0, s_dx, s_dy, s_vx, s_vy, s_inv, s_pr in segs:
                         if s_t1 < step_t - 1e-8 or s_t0 > t_end + 1e-8:
                             continue
                         ov0 = step_t if step_t > s_t0 else s_t0
@@ -1921,74 +2062,159 @@ class _SharedBufferEvader:
                             pu = 0.0 if pu < 0.0 else (1.0 if pu > 1.0 else pu)
                             ex_d, ey_d = bx0 + pu * rdx - tx0, by0 + pu * rdy - ty0
                         d2 = ex_d * ex_d + ey_d * ey_d
-                        if d2 <= lethal_r2:
+                        lr = tr + s_pr + 2.2
+                        if d2 <= lr * lr:
                             ht = t_idx + int((ov0 - step_t) * tps)
                             if ht < first_hit:
                                 first_hit = ht
                             min_clr = 0.0
                         elif d2 < min_clr * min_clr:
                             min_clr = sqrt(d2)
-                if local_mines:
-                    cur_tick = tick + t_idx + st
-                    for mx, my, arm in local_mines:
-                        if cur_tick < arm:
-                            continue
-                        l2 = dx * dx + dy * dy
-                        if l2 <= 1e-8:
-                            md = self._hypot(mx - x, my - y)
-                        else:
-                            pu = ((mx - x) * dx + (my - y) * dy) / l2
-                            pu = 0.0 if pu < 0.0 else (1.0 if pu > 1.0 else pu)
-                            md = self._hypot(x + pu * dx - mx, y + pu * dy - my)
-                        if md < min_md:
-                            min_md = md
-                        if md <= mine_r and walls.clear(nx, ny, mx, my):
-                            mine_hit = True
-                            if t_idx < first_hit:
-                                first_hit = t_idx
+                if active_bursts and t_idx in (4, 10, 18, 28):
+                    for b in active_bursts:
+                        bx_p = float(b["x"]) + float(b["vx"]) * t_end
+                        by_p = float(b["y"]) + float(b["vy"]) * t_end
+                        bd = hypot(nx - bx_p, ny - by_p)
+                        if bd < 175.0 and walls.clear(nx, ny, float(b["x"]), float(b["y"])):
+                            urg = 1.9 if int(b["life_ticks"]) <= 45 else 1.2
+                            burst_pen += (175.0 - bd) * 2.8 * urg
                 x, y = nx, ny
                 step_t = t_end
                 t_idx += st
 
             if first_hit > best_hit_tick:
                 best_hit_tick = first_hit
-            score = 0.0
+            score = -burst_pen
             if first_hit < 999:
                 score -= (5200.0 if not shielded else 460.0) - first_hit * (90.0 if not shielded else 10.0)
-            if mine_hit:
-                score -= 4400.0 if not shielded else 380.0
             if min_clr < warn_r:
                 score -= (warn_r - min_clr) * (28.0 if not shielded else 3.0)
             else:
                 score += min(min_clr, 95.0) * 3.5
-            if min_md < mine_warn:
-                score -= (mine_warn - min_md) * 24.0
             score -= snags * 18.0
             if (m1, t1) == self.last_act:
                 score += 2.0
             if score > best_score:
                 best_score = score
                 best_act = (m1, t1)
-                best_clear = min(min_clr, min_md)
+                best_clear = min_clr
 
         self.last_act = best_act
         fire = False
         if (me.get("item") == "shield" and not me.get("fire_latched")
-                and int(me.get("item_cooldown_ticks", 0)) == 0 and int(me.get("shield_ticks", 0)) == 0
-                and (best_hit_tick < 65 or best_clear < 45.0 or bool(segs))):
-            fire = True
+                and int(me.get("item_cooldown_ticks", 0)) == 0 and int(me.get("shield_ticks", 0)) == 0):
+            if in_buffer and (best_hit_tick < 65 or best_clear < 42.0 or bool(segs) or bool(active_bursts)):
+                fire = True
+            elif not in_buffer and best_hit_tick <= 14:
+                fire = True
         return {
             "move": best_act[0], "turn": best_act[1], "fire": fire,
             "hold_ticks": 1, "missile_move": 0, "missile_turn": 0,
-        }
+        }, best_hit_tick
 
     def __call__(self, obs):
-        tick = int(obs["tick"])
-        for m in obs.get("mines", ()):
-            self.mines[int(m["id"])] = (float(m["x"]), float(m["y"]), tick + int(m["arm_ticks"]))
         tanks = obs.get("tanks", ())
-        if len(tanks) == 1 and tanks[0]["id"] == self.self_id:
-            return self._evade(obs, tanks[0])
+        me = next((t for t in tanks if t["id"] == self.self_id), None)
+        if me is None:
+            return self.inner(obs)
+        tick = int(obs["tick"])
+        enemies = [t for t in tanks if t["id"] != self.self_id]
+        projs = obs.get("projectiles", ())
+        sx, sy, sa = float(me["x"]), float(me["y"]), float(me["angle"])
+        hypot = self._hypot
+
+        active_bursts = [p for p in projs if p["kind"] == "burst"]
+        own_burst = obs.get("burst_projectile")
+        if own_burst is None:
+            own_burst = next((p for p in active_bursts if p["owner_id"] == self.self_id), None)
+
+        if not enemies:
+            act, _ = self._evade(obs, me, active_bursts, in_buffer=True)
+            return act
+
+        is_burst_item = me.get("item") == "burst"
+        if is_burst_item and not self.was_burst_item:
+            self.burst_held_since = tick
+        self.was_burst_item = is_burst_item
+
+        near_frags = any(p["kind"] == "frag" and hypot(p["x"] - sx, p["y"] - sy) < 235.0 for p in projs)
+        near_bursts = [
+            b for b in active_bursts
+            if (hypot(b["x"] - sx, b["y"] - sy) < 185.0 and self.walls.clear(sx, sy, b["x"], b["y"]))
+            or (int(b["life_ticks"]) <= 38 and hypot(b["x"] - sx, b["y"] - sy) < 210.0)
+        ]
+        evade_act = None
+        if near_frags or near_bursts:
+            evade_act, _ = self._evade(obs, me, near_bursts or active_bursts, in_buffer=False)
+
+        if own_burst is not None:
+            base = evade_act if evade_act is not None else self.inner(obs)
+            if evade_act is not None and obs.get("guided_projectile") is not None:
+                inner_act = self.inner(obs)
+                base["missile_move"] = inner_act["missile_move"]
+                base["missile_turn"] = inner_act["missile_turn"]
+            fire = False
+            if not me.get("fire_latched") and obs.get("guided_projectile") is None:
+                bx, by = float(own_burst["x"]), float(own_burst["y"])
+                bvx, bvy = float(own_burst["vx"]), float(own_burst["vy"])
+                self_hit, e_hits, f_hits, best_tti = self._eval_detonation(bx, by, bvx, bvy, me, enemies)
+                if not self_hit:
+                    nbx, nby = bx + bvx * self.dt, by + bvy * self.dt
+                    _, ne_hits, nf_hits, _ = self._eval_detonation(nbx, nby, bvx, bvy, me, enemies)
+                    if e_hits >= 1 and (best_tti <= 0.42 or ne_hits < e_hits or (ne_hits == e_hits and nf_hits < f_hits)):
+                        fire = True
+                    elif e_hits >= 1 and int(own_burst["life_ticks"]) <= 6:
+                        fire = True
+                    else:
+                        for e in enemies:
+                            ex, ey = float(e["x"]), float(e["y"])
+                            d0 = hypot(bx - ex, by - ey)
+                            d1 = hypot(nbx - ex, nby - ey)
+                            if d0 < 120.0 and d1 > d0 + 0.5 and self.walls.clear(bx, by, ex, ey):
+                                fire = True
+                                break
+            return {
+                "move": int(base["move"]), "turn": int(base["turn"]), "fire": bool(fire),
+                "hold_ticks": 1,
+                "missile_move": int(base.get("missile_move", 0)),
+                "missile_turn": int(base.get("missile_turn", 0)),
+            }
+
+        if is_burst_item:
+            base = evade_act if evade_act is not None else self.inner(obs)
+            mv, tn = int(base["move"]), int(base["turn"])
+            fire = False
+            if (not me.get("fire_latched") and int(me.get("item_cooldown_ticks", 0)) == 0
+                    and obs.get("guided_projectile") is None):
+                pa = (sa + tn * self.turn_speed * self.dt) % self._tau
+                spd = mv * (self.fwd_speed if mv >= 0 else self.rev_speed)
+                dx, dy = self._cos(pa) * spd * self.dt, self._sin(pa) * spd * self.dt
+                w = self.walls.sweep(sx, sy, dx, dy, self.tank_r)
+                sp = w.fraction if w is not None else 1.0
+                px, py = sx + dx * sp, sy + dy * sp
+                post_sc = self._eval_burst_angle(px, py, pa, enemies)
+                held_for = tick - self.burst_held_since
+                if post_sc >= 45.0 or (held_for > 155 and post_sc > -60.0):
+                    fire = True
+                elif evade_act is None:
+                    best_ang, best_sc, _ = self._best_burst_angle(sx, sy, sa, enemies)
+                    if best_sc >= 45.0:
+                        err = self._angle_diff(best_ang, sa)
+                        tn = 1 if err > 0.04 else (-1 if err < -0.04 else 0)
+            return {
+                "move": mv, "turn": tn, "fire": bool(fire),
+                "hold_ticks": 1,
+                "missile_move": int(base.get("missile_move", 0)),
+                "missile_turn": int(base.get("missile_turn", 0)),
+            }
+
+        if evade_act is not None:
+            if obs.get("guided_projectile") is not None:
+                inner_act = self.inner(obs)
+                evade_act["missile_move"] = inner_act["missile_move"]
+                evade_act["missile_turn"] = inner_act["missile_turn"]
+            return evade_act
+
         return self.inner(obs)
 
 

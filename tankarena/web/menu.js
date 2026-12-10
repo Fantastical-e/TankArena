@@ -6,7 +6,7 @@ const matchError = document.querySelector("#match-error");
 let creating = false;
 const canWatch = initial.ai_count >= 2 && initial.ai_count <= initial.names.length;
 watch.disabled = !canWatch;
-watchStatus.textContent = canWatch ? initial.ai_count + " 个策略" : "需要 2 至 4 个策略";
+watchStatus.textContent = canWatch ? initial.ai_count + " 个策略" : "需要 2 至 " + initial.names.length + " 个策略";
 if (initial.has_ai) practice.firstChild.textContent = "玩家对战 AI（黑车） ";
 if (initial.notice) {
   matchError.textContent = initial.notice;

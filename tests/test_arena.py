@@ -3,7 +3,7 @@ from itertools import combinations
 from math import cos, hypot, pi, sin
 from unittest.mock import Mock
 
-from tankarena.engine import Box, Game, Mine, Projectile
+from tankarena.engine import Box, Game, Projectile
 from tankarena.local_play import Keyboard
 from tankarena.maps import PLAYER_COUNTS, ArenaMap, make_map, spawn_sector
 from tankarena.match import play_round, schedule
@@ -32,13 +32,14 @@ def give(tank, kind, charges=1):
 class ArenaTests(unittest.TestCase):
     def test_default_tank_muzzle_and_wall_clearance_match_new_size(self):
         tank = TankRules()
-        game = new_game(open_arena(spawns=((24, 40, pi), (115, 40, pi))), tank=tank)
+        self.assertEqual((tank.radius, tank.muzzle_offset, tank.forward_speed, tank.turn_speed), (14, 19, 140, 4.5))
+        game = new_game(open_arena(spawns=((20, 40, pi), (115, 40, pi))), tank=tank)
         game.step({0: Action(move=1)})
         game.step({0: Action(move=1)})
         self.assertAlmostEqual(game.tanks[0].x, WALL_WIDTH / 2 + tank.radius)
         self.assertIsNone(game.muzzle(game.tanks[0], game.rules.bullet.radius))
         game.tanks[0].angle = 0
-        self.assertAlmostEqual(game.muzzle(game.tanks[0], game.rules.bullet.radius)[0], 46)
+        self.assertAlmostEqual(game.muzzle(game.tanks[0], game.rules.bullet.radius)[0], WALL_WIDTH / 2 + tank.radius + tank.muzzle_offset)
 
     def test_player_keys_submit_ordinary_actions_and_preserve_quick_fire_taps(self):
         driver = Keyboard()
@@ -161,8 +162,8 @@ class ArenaTests(unittest.TestCase):
         self.assertAlmostEqual(shots[0]["x"], 45 + 17 * cos(aim))
         self.assertAlmostEqual(shots[0]["y"], 40 + 17 * sin(aim))
         shot, = game.projectiles
-        self.assertAlmostEqual(shot.vx, 270 * cos(aim))
-        self.assertAlmostEqual(shot.vy, 270 * sin(aim))
+        self.assertAlmostEqual(shot.vx, 240 * cos(aim))
+        self.assertAlmostEqual(shot.vy, 240 * sin(aim))
         self.assertEqual(shot.life_ticks, 472)
         game.step({0: Action(turn=1)})
         self.assertFalse(game.snapshot(0)["tanks"][0]["fire_latched"])
@@ -292,7 +293,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.reason, "last_survivor")
         self.assertEqual(game.scores, {0: 1, 1: 0})
 
-    def test_crates_delayed_disabled_by_default_and_skip_mine_contact(self):
+    def test_crates_delayed_and_disabled_by_default(self):
         arena = open_arena(3, 1, ((40, 40, 0), (200, 40, pi)))
         game = new_game(arena)
         game.tick = game.next_box
@@ -311,16 +312,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.boxes[0].expire_at, first + 900)
         game.tick = first + 900
         self.assertIn("box_expired", {event["kind"] for event in game.step({})})
-        game.tick = second
-        game.mines = [Mine(10, 0, 120, 40, first)]
-        game.step({})
         self.assertEqual(game.boxes, [])
-        third = game.next_box
-        self.assertTrue(second + 960 <= third <= second + 1200)
-        game.tick = third
-        game.mines[0].x = 133
-        game.step({})
-        self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
 
     def test_box_pickup_tie_and_instant_laser_priority(self):
         game = new_game(open_arena(spawns=((60, 40, 0), (100, 40, pi))), powerups=True)
@@ -369,76 +361,74 @@ class ArenaTests(unittest.TestCase):
         game.step({})
         self.assertEqual(game.tanks[1].state, "eliminated")
 
-    def test_mine_crate_three_placements_hidden_and_self_triggered(self):
-        game = new_game(open_arena(4, 1, ((100, 40, 0), (280, 40, pi))), powerups=True)
-        game.boxes = [Box(99, "mine", 100, 40, 100)]
-        for index in range(3):
-            game.step({0: Action(move=1, fire=True)})
-            self.assertEqual(game.tanks[0].item_charges, 2 - index)
-            for _ in range(11):
-                game.step({0: Action(move=1)})
+    def test_burst_crate_launch_manual_detonation_and_friendly_fire_frags(self):
+        arena = open_arena(6, 2, ((80, 80, 0), (420, 80, pi)))
+        game = new_game(arena, powerups=True, tank=TankRules())
+        game.boxes = [Box(99, "burst", 80, 80, 100)]
+        events = game.step({0: Action(fire=True)})
+        self.assertIn("pickup", {e["kind"] for e in events})
         self.assertIsNone(game.tanks[0].item)
-        self.assertEqual(len(game.mines), 3)
-        self.assertEqual(game.snapshot(0)["mines"], game.snapshot(1)["mines"])
-        give(game.tanks[0], "mine", 3)
-        game.step({0: Action(fire=True)})
-        self.assertEqual(game.tanks[0].item_charges, 3)
-        game.tick = 84
-        self.assertEqual(len(game.snapshot(1)["mines"]), 0)
-        self.assertEqual(len(game.snapshot(0)["mines"]), 0)
-        game.tanks[0].x = game.mines[0].x
-        game.step({})
-        self.assertEqual(game.tanks[0].state, "eliminated")
-
-    def test_mine_everyone_sees_only_the_first_second(self):
-        game = new_game(open_arena(4, 1, ((100, 40, 0), (280, 40, pi))), powerups=True)
-        give(game.tanks[0], "mine", 3)
-        game.step({0: Action(fire=True)})
-        mine = game.mines[0]
-        visible = game.snapshot(1)["mines"]
-        self.assertEqual(visible, [{"id": mine.id, "owner_id": 0, "x": 83, "y": 40, "arm_ticks": 59}])
-        self.assertEqual(game.snapshot(0)["mines"], visible)
-        game.tanks[0].x = mine.x
-        for _ in range(58):
+        burst = game.snapshot(0)["burst_projectile"]
+        self.assertIsNotNone(burst)
+        self.assertEqual(burst["kind"], "burst")
+        self.assertAlmostEqual(burst["vx"], game.rules.powerups.burst_speed)
+        self.assertIsNone(game.snapshot(1)["burst_projectile"])
+        # Release trigger, then press again to detonate manually right in front of self!
+        game.step({0: Action(fire=False)})
+        det_events = game.step({0: Action(fire=True)})
+        self.assertIn("burst_exploded", {e["kind"] for e in det_events})
+        frags = [p for p in game.projectiles if p.kind == "frag"]
+        self.assertEqual(len(frags), game.rules.powerups.burst_frag_count)
+        self.assertIsNone(game.snapshot(0)["burst_projectile"])
+        # Because burst detonated close to tank 0, friendly-fire 0-bounce frag hits owner!
+        for _ in range(15):
+            if game.tanks[0].state != "alive":
+                break
             game.step({})
-        self.assertEqual(game.snapshot(1)["mines"][0]["arm_ticks"], 1)
-        game.step({})
-        self.assertEqual(game.tanks[0].state, "alive")
-        self.assertEqual(game.snapshot(0)["mines"], [])
-        self.assertEqual(game.snapshot(1)["mines"], [])
-        game.step({})
         self.assertEqual(game.tanks[0].state, "eliminated")
 
-    def test_mine_survives_owner_leaving_and_hits_only_first_contact(self):
-        arena = open_arena(4, 1, ((40, 40, 0), (200, 40, pi), (280, 40, 0)))
-        game = new_game(arena, powerups=True)
-        game.mines = [Mine(10, 2, 100, 40, 60)]
-        game.step({}, {2: "timeout"})
-        for _ in range(960):
-            game.step({})
-        self.assertEqual(len(game.mines), 1)
-        game.tanks[0].x, game.tanks[1].x = 87.5, 113.0
-        events = game.step({0: Action(move=1), 1: Action(move=1)})
-        self.assertEqual(game.tanks[0].state, "eliminated")
-        self.assertEqual(game.tanks[1].state, "alive")
-        self.assertEqual([e["target"] for e in events if e["kind"] == "mine_exploded"], [0])
+    def test_burst_auto_detonates_on_lifetime_and_survives_owner_death(self):
+        arena = open_arena(8, 2, ((80, 40, 0), (560, 120, pi), (600, 120, pi)))
+        game = new_game(arena, powerups=True, tank=TankRules())
+        give(game.tanks[0], "burst")
+        game.step({0: Action(fire=True)})
+        # Eliminate owner while burst is in flight
+        game.step({}, {0: "timeout"})
+        self.assertEqual(len([p for p in game.projectiles if p.kind == "burst"]), 1)
+        exploded = False
+        for _ in range(game.rules.powerups.burst_life_ticks + 2):
+            evs = game.step({})
+            if any(e["kind"] == "burst_exploded" and e["cause"] == "lifetime" for e in evs):
+                exploded = True
+                break
+        self.assertTrue(exploded)
+        self.assertEqual(len([p for p in game.projectiles if p.kind == "frag"]),
+                         game.rules.powerups.burst_frag_count)
 
-    def test_mine_tie_hits_one_seeded_contact_and_can_be_shielded(self):
-        arena = open_arena(4, 1, ((87, 40, 0), (113, 40, pi)))
-        targets = []
-        for _ in range(2):
-            game = new_game(arena, powerups=True)
-            game.mines = [Mine(10, 0, 100, 40, 0)]
-            for tank in game.tanks:
-                give(tank, "shield")
-            events = game.step({0: Action(move=1, fire=True), 1: Action(move=1, fire=True)})
-            targeted = [e["target"] for e in events if e["kind"] == "mine_exploded"]
-            self.assertEqual(len(targeted), 1)
-            self.assertEqual([e["seat"] for e in events if e["kind"] == "shield_blocked"], targeted)
-            self.assertTrue(all(t.state == "alive" for t in game.tanks))
-            self.assertEqual(game.mines, [])
-            targets.extend(targeted)
-        self.assertEqual(targets[0], targets[1])
+    def test_burst_direct_hit_eliminates_target_and_spawns_frags(self):
+        arena = open_arena(4, 1, ((60, 40, 0), (120, 40, pi)))
+        game = new_game(arena, powerups=True, tank=TankRules())
+        give(game.tanks[0], "burst")
+        game.step({0: Action(fire=True)})
+        exploded = False
+        for _ in range(30):
+            evs = game.step({})
+            if any(e["kind"] == "burst_exploded" and e["cause"] == "hit" for e in evs):
+                exploded = True
+                break
+        self.assertTrue(exploded)
+        self.assertEqual(game.tanks[1].state, "eliminated")
+        self.assertEqual(len([p for p in game.projectiles if p.kind == "frag"]),
+                         game.rules.powerups.burst_frag_count)
+
+    def test_burst_bounces_then_auto_detonates_on_bounce_limit(self):
+        arena = open_arena(2, 2, ((40, 120, 0), (140, 120, pi)), ((80, 0, 80, 80),))
+        game = new_game(arena, powerups=True, tank=TankRules())
+        game.projectiles = [Projectile(1, 0, "burst", 40, 40, 60000, 0, 150)]
+        evs = game.step({})
+        self.assertTrue(any(e["kind"] == "burst_exploded" and e["cause"] == "bounces" for e in evs))
+        self.assertEqual(len([p for p in game.projectiles if p.kind == "frag"]),
+                         game.rules.powerups.burst_frag_count)
 
     def test_guided_locks_forward_speed_steers_only_and_explodes_on_wall(self):
         arena = open_arena(4, 2, ((45, 40, 0), (280, 120, pi)), ((80, 0, 80, 80),))
@@ -451,7 +441,7 @@ class ArenaTests(unittest.TestCase):
         self.assertIsNone(game.snapshot(1)["guided_projectile"])
         self.assertLess(game.tanks[0].x, 45)
         # Spawned at 45 + 17 = 62 (after tank stepped left by 160/60) and moved forward at 180/60 = 3.0 even with missile_move=-1
-        self.assertAlmostEqual(shot.vx, 180)
+        self.assertAlmostEqual(shot.vx, 160)
         self.assertAlmostEqual(shot.vy, 0)
         prev_x = shot.x
         game.step({0: Action(missile_move=0, missile_turn=1)})
@@ -582,8 +572,8 @@ class ArenaTests(unittest.TestCase):
                        "shield_ticks": 0, "item": "shield", "item_charges": 1, "item_cooldown_ticks": 0,
                        "fire_latched": False, "ammo": 8}],
             "projectiles": [{"id": 9, "owner_id": 1, "kind": "bullet", "x": 180.0, "y": 40.0,
-                             "vx": -270.0, "vy": 0.0, "life_ticks": 80, "bounces": 0, "angle": None}],
-            "guided_projectile": None, "boxes": [], "mines": [],
+                             "vx": -240.0, "vy": 0.0, "life_ticks": 80, "bounces": 0, "angle": None}],
+            "guided_projectile": None, "burst_projectile": None, "boxes": [],
         }
         act = evader(obs)
         self.assertTrue(act["fire"])  # Pops held shield for 1s buffer survival!
@@ -624,7 +614,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual([[o["tick"] for o in observations] for observations in sent], [[0, 3, 6], [0, 2, 4, 6]])
         start = sent[0][0]["tanks"][0]
         after_two_ticks = sent[1][1]["tanks"][0]
-        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 160 * 2 / 60)
+        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 140 * 2 / 60)
         self.assertEqual(record["result"]["reason"], "timeout")
         self.assertEqual(record["result"]["scores"], [[0, 1], [0, 1]])
 

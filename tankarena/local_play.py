@@ -27,8 +27,8 @@ UI = Path(__file__).with_name("web")
 PROJECT_ROOT = UI.parent.parent
 KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
-ITEMS = {"laser": "反弹激光", "shield": "无敌护盾", "mine": "地雷", "guided": "手控弹"}
-NAMES = ("红车", "绿车", "蓝车", "紫车", "黑车")
+ITEMS = {"laser": "反弹激光", "shield": "无敌护盾", "burst": "爆裂弹", "guided": "手控弹"}
+NAMES = ("红车", "绿车", "蓝车", "紫车", "橘车", "黑车")
 PAGES = {"/": "menu.html", "/battle": "battle.html", "/results": "results.html", "/database": "database.html"}
 ASSETS = {"/tank_render.js": TANK_SCRIPT, "/style.css": UI / "style.css",
           "/menu.js": UI / "menu.js", "/battle.js": UI / "battle.js",
@@ -48,7 +48,8 @@ def spectator_frame(game, player_seat=None):
     ]
     frame["shield_max_ticks"] = game.rules.powerups.shield_life_ticks
     frame["box_max_ticks"] = game.rules.powerups.box_life_ticks
-    frame["mine_arm_ticks"] = game.rules.powerups.mine_arm_ticks
+    frame["burst_max_ticks"] = game.rules.powerups.burst_life_ticks
+    frame["laser_max_bounces"] = game.rules.powerups.laser_max_bounces
     frame["buffer_ticks"] = max(0, game.buffer_until - game.tick) if game.buffer_until is not None else 0
     if player_seat is not None:
         tank = game.tanks[player_seat]
@@ -146,7 +147,7 @@ class LocalRound:
             add_kills(kills, game.events)
             for event in game.events:
                 kind = event["kind"]
-                if kind in ("bounce", "shot", "projectile_end", "laser", "mine_exploded", "mine_placed", "eliminated"):
+                if kind in ("bounce", "shot", "projectile_end", "laser", "burst_exploded", "eliminated"):
                     traces.append(event)
                 elif kind in ("pickup", "used", "shield_blocked"):
                     tank = game.tanks[event["seat"]]
@@ -202,7 +203,7 @@ class LocalServer(ThreadingHTTPServer):
             paths, notice = [], str(error)
         else:
             notice = ""
-        return {"names": NAMES[:4], "colors": COLORS, "ai_count": len(paths),
+        return {"names": NAMES[:5], "colors": COLORS, "ai_count": len(paths),
                 "has_ai": bool(paths), "notice": notice}
 
     def create_series(self, mode, player_seat=None):

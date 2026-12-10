@@ -1,9 +1,30 @@
 const boxIcons = {
   laser: {color:"#7ce8f2", label:"反弹激光", shape:new Path2D("M 1 -9 L -6 1 H -1 L -3 9 L 7 -2 H 2 L 5 -9 Z")},
   shield: {color:"#7cf2b2", label:"无敌护盾", shape:new Path2D("M 0 -8 L 7 -5 V 0 Q 7 5 0 9 Q -7 5 -7 0 V -5 Z")},
-  mine: {color:"#ffd080", label:"地雷", shape:new Path2D("M 0 -9 L 2 -5 L 7 -7 L 5 -2 L 9 0 L 5 2 L 7 7 L 2 5 L 0 9 L -2 5 L -7 7 L -5 2 L -9 0 L -5 -2 L -7 -7 L -2 -5 Z")},
+  burst: {color:"#ff944d", label:"爆裂弹", shape:new Path2D("M 0 -9 L 2.2 -3.2 L 8 -6 L 4 -1 L 9 1.5 L 3.4 2.6 L 6.5 8 L 1.2 4.5 L 0 9.5 L -1.2 4.5 L -6.5 8 L -3.4 2.6 L -9 1.5 L -4 -1 L -8 -6 L -2.2 -3.2 Z")},
   guided: {color:"#f1ade9", label:"手控弹", shape:new Path2D("M 0 -9 L 8 5 L 3 3 L 3 8 H -3 L -3 3 L -8 5 Z")},
 };
+
+const EPS = 1e-8;
+
+function slab(origin, delta, lower, upper) {
+  if (Math.abs(delta) <= EPS) return [-Infinity, Infinity];
+  if (delta < 0) return [(upper - origin) / delta, (lower - origin) / delta];
+  return [(lower - origin) / delta, (upper - origin) / delta];
+}
+
+function sweepCircle(x, y, dx, dy, cx, cy, radius) {
+  const ox = x - cx, oy = y - cy;
+  const c = ox * ox + oy * oy - radius * radius;
+  const b = ox * dx + oy * dy;
+  const a = dx * dx + dy * dy;
+  if (c <= EPS) return (b < -EPS || c < -EPS || a <= EPS * EPS) ? 0 : null;
+  if (a <= EPS * EPS || b >= 0) return null;
+  const disc = b * b - a * c;
+  if (disc < 0) return null;
+  const t = c / (-b + Math.sqrt(disc));
+  return (t >= -EPS && t <= 1 + EPS) ? Math.max(0, Math.min(1, t)) : null;
+}
 
 export function createArena(canvas, initial) {
   const {colors, tank} = initial;
@@ -13,12 +34,12 @@ export function createArena(canvas, initial) {
   const scale = Math.min(2, Math.max(1, devicePixelRatio));
   let {names} = initial;
   let buffer = [], marks = [], renderTick = 0, previousTime = null, running = false;
+  let wallRects = [], arenaDiag = 1300;
   const effectTicks = {
     bounce: 10,
     projectile_end: 18,
     laser: 18,
-    mine_exploded: 20,
-    mine_placed: 16,
+    burst_exploded: 24,
     pickup: 38,
     used: 24,
     shield_blocked: 30,
@@ -29,7 +50,147 @@ export function createArena(canvas, initial) {
     return seat != null && colors[seat] ? colors[seat] : fallback;
   }
 
+  function pointInWalls(x, y) {
+    for (const [l, t, r, b] of wallRects) {
+      if (x > l + EPS && x < r - EPS && y > t + EPS && y < b - EPS) return true;
+    }
+    return false;
+  }
+
+  function sweepPointWalls(x, y, dx, dy) {
+    if (dx * dx + dy * dy <= EPS * EPS) return null;
+    let best = Infinity;
+    let normals = [];
+    const minX = Math.min(x, x + dx), maxX = Math.max(x, x + dx);
+    const minY = Math.min(y, y + dy), maxY = Math.max(y, y + dy);
+    for (const [l, t, r, b] of wallRects) {
+      if (minX > r + EPS || maxX < l - EPS || minY > b + EPS || maxY < t - EPS) continue;
+      if (Math.abs(dx) <= EPS && !(x > l + EPS && x < r - EPS)) continue;
+      if (Math.abs(dy) <= EPS && !(y > t + EPS && y < b - EPS)) continue;
+      const [nearX, farX] = slab(x, dx, l, r);
+      const [nearY, farY] = slab(y, dy, t, b);
+      const enter = Math.max(nearX, nearY);
+      if (enter < -EPS || enter > 1 + EPS || Math.min(farX, farY) <= enter + EPS) continue;
+      const cands = [];
+      if (Math.abs(enter - nearX) <= EPS) cands.push([dx > 0 ? -1 : 1, 0]);
+      if (Math.abs(enter - nearY) <= EPS) cands.push([0, dy > 0 ? -1 : 1]);
+      for (const n of cands) {
+        if (enter < best - EPS) {
+          best = enter;
+          normals = [n];
+        } else if (Math.abs(enter - best) <= EPS) {
+          best = Math.min(best, enter);
+          if (!normals.some(o => o[0] === n[0] && o[1] === n[1])) normals.push(n);
+        }
+      }
+    }
+    return normals.length ? {fraction: Math.max(0, Math.min(1, best)), normals} : null;
+  }
+
+  function traceLaserPreview(vehicle, tanks, maxBounces) {
+    const ux = Math.cos(vehicle.angle), uy = Math.sin(vehicle.angle);
+    const mx = vehicle.x + ux * tank.muzzle_offset;
+    const my = vehicle.y + uy * tank.muzzle_offset;
+    if (pointInWalls(vehicle.x, vehicle.y) || pointInWalls(mx, my)
+        || sweepPointWalls(vehicle.x, vehicle.y, mx - vehicle.x, my - vehicle.y)) {
+      return null;
+    }
+    const points = [[mx, my]];
+    let x = mx, y = my, vx = ux, vy = uy, bounces = 0, hitTarget = null;
+    let budget = (maxBounces + 1) * arenaDiag;
+    while (budget > EPS) {
+      const dx = vx * budget, dy = vy * budget;
+      const wall = sweepPointWalls(x, y, dx, dy);
+      const wallT = wall ? wall.fraction : Infinity;
+      let hitT = Infinity;
+      for (const other of tanks) {
+        if (other.id === vehicle.id && bounces === 0) continue;
+        const t = sweepCircle(x, y, dx, dy, other.x, other.y, tank.radius);
+        if (t !== null && t < wallT - EPS && t < hitT) {
+          hitT = t;
+          hitTarget = other.id;
+        }
+      }
+      if (hitT < Infinity) {
+        x += dx * hitT;
+        y += dy * hitT;
+        points.push([x, y]);
+        break;
+      }
+      if (!wall) {
+        points.push([x + dx, y + dy]);
+        break;
+      }
+      x += dx * wallT;
+      y += dy * wallT;
+      points.push([x, y]);
+      if (bounces >= maxBounces) break;
+      bounces += 1;
+      const [nx, ny] = wall.normals[0];
+      if (wall.normals.slice(1).some(([ox, oy]) => Math.abs(nx * oy - ny * ox) > EPS)) {
+        vx = -vx;
+        vy = -vy;
+      } else {
+        const dot = vx * nx + vy * ny;
+        vx -= 2 * dot * nx;
+        vy -= 2 * dot * ny;
+      }
+      budget *= (1 - wallT);
+    }
+    return {points, hitTarget};
+  }
+
+  function drawLaserGuide(vehicle, tanks, maxBounces, tick) {
+    const preview = traceLaserPreview(vehicle, tanks, maxBounces);
+    if (!preview || preview.points.length < 2) return;
+    const color = teamColor(vehicle.id, "#7ce8f2");
+    const pts = preview.points;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -(tick * 0.45);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const fade = Math.max(0.15, 0.56 - i * 0.032);
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = i === 0 ? 1.9 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[i][0], pts[i][1]);
+      ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for (let i = 1; i < pts.length - 1; i++) {
+      ctx.globalAlpha = Math.max(0.18, 0.45 - i * 0.025);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(pts[i][0], pts[i][1], 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (preview.hitTarget !== null) {
+      const [hx, hy] = pts.at(-1);
+      const pulse = 4.5 + 1.5 * Math.sin(tick * 0.35);
+      ctx.globalAlpha = 0.78;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(hx, hy, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(hx, hy, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function setArena(arena) {
+    const halfWall = (arena.wall_width || 6) / 2;
+    wallRects = arena.walls.map(([x1, y1, x2, y2]) => [
+      Math.min(x1, x2) - halfWall, Math.min(y1, y2) - halfWall,
+      Math.max(x1, x2) + halfWall, Math.max(y1, y2) + halfWall,
+    ]);
+    arenaDiag = Math.hypot(arena.width, arena.height) + 16;
     canvas.width = background.width = Math.round((arena.width + 8) * scale);
     canvas.height = background.height = Math.round((arena.height + 8) * scale);
     wallContext.setTransform(scale, 0, 0, scale, 4 * scale, 4 * scale);
@@ -96,7 +257,7 @@ export function createArena(canvas, initial) {
 
     // Crate body
     ctx.save();
-    ctx.scale(pulse, pulse);
+    ctx.scale(pulse * 0.88, pulse * 0.88);
     ctx.beginPath();
     ctx.roundRect(-13, -13, 26, 26, 5);
     ctx.fillStyle = "#211f27";
@@ -112,50 +273,14 @@ export function createArena(canvas, initial) {
     ctx.beginPath();
     ctx.strokeStyle = icon.color;
     ctx.globalAlpha = ratio < 0.22 ? (0.45 + 0.55 * Math.abs(Math.sin(tick * 0.35))) : 0.72;
-    ctx.lineWidth = 2;
-    ctx.arc(0, 0, 19.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.lineWidth = 1.8;
+    ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
     ctx.stroke();
 
     ctx.restore();
   }
 
-  function drawMine(mine, tick, armMaxTicks) {
-    const color = teamColor(mine.owner_id, "#ffd080");
-    const ratio = armMaxTicks > 0 ? Math.max(0, Math.min(1, mine.arm_ticks / armMaxTicks)) : 0;
-    ctx.save();
-    ctx.translate(mine.x, mine.y);
-
-    // Pulsing danger zone preview during 1-second visible window
-    ctx.beginPath();
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.25 + 0.2 * Math.sin(tick * 0.35);
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([4, 3]);
-    ctx.arc(0, 0, 12, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Arming countdown ring
-    ctx.globalAlpha = 0.9;
-    ctx.beginPath();
-    ctx.strokeStyle = "#ffd080";
-    ctx.lineWidth = 2;
-    ctx.arc(0, 0, 8.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
-    ctx.stroke();
-
-    // Mine body with team-colored center LED
-    ctx.fillStyle = "#2b272a";
-    ctx.beginPath();
-    ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(0, 0, 2.7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawProjectile(shot, tick) {
+  function drawProjectile(shot, tick, burstMaxTicks) {
     const color = teamColor(shot.owner_id);
     if (shot.kind === "guided") {
       ctx.save();
@@ -163,36 +288,130 @@ export function createArena(canvas, initial) {
       ctx.rotate(shot.angle);
 
       // Animated thruster plume
-      const flame = 5 + 3.5 * Math.sin(tick * 0.9 + (shot.id || 0));
+      const flame = 4.5 + 3 * Math.sin(tick * 0.9 + (shot.id || 0));
       ctx.beginPath();
-      ctx.moveTo(-6, -2.5);
-      ctx.lineTo(-6 - flame, 0);
-      ctx.lineTo(-6, 2.5);
+      ctx.moveTo(-5, -2.1);
+      ctx.lineTo(-5 - flame, 0);
+      ctx.lineTo(-5, 2.1);
       ctx.closePath();
       ctx.fillStyle = "#ffcb6b";
       ctx.fill();
 
       // Team-colored guided warhead body
       ctx.beginPath();
-      ctx.moveTo(11, 0);
-      ctx.lineTo(3, -3.5);
-      ctx.lineTo(-7, -5.5);
-      ctx.lineTo(-5, 0);
-      ctx.lineTo(-7, 5.5);
-      ctx.lineTo(3, 3.5);
+      ctx.moveTo(9.5, 0);
+      ctx.lineTo(2.5, -3);
+      ctx.lineTo(-6, -4.6);
+      ctx.lineTo(-4.2, 0);
+      ctx.lineTo(-6, 4.6);
+      ctx.lineTo(2.5, 3);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.strokeStyle = "#221e28";
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.4;
       ctx.lineJoin = "round";
       ctx.fill();
       ctx.stroke();
 
       // Bright nose highlight
       ctx.beginPath();
-      ctx.arc(4, 0, 1.8, 0, Math.PI * 2);
+      ctx.arc(3.5, 0, 1.5, 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (shot.kind === "burst") {
+      const speed = Math.hypot(shot.vx || 0, shot.vy || 0);
+      if (speed > 1) {
+        const ux = (shot.vx || 0) / speed;
+        const uy = (shot.vy || 0) / speed;
+        const tailLen = 14;
+        const grad = ctx.createLinearGradient(shot.x, shot.y, shot.x - ux * tailLen, shot.y - uy * tailLen);
+        grad.addColorStop(0, "#ff944d");
+        grad.addColorStop(1, "rgba(255,148,77,0)");
+        ctx.save();
+        ctx.globalAlpha = 0.65;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(shot.x, shot.y);
+        ctx.lineTo(shot.x - ux * tailLen, shot.y - uy * tailLen);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const ratio = burstMaxTicks > 0 && shot.life_ticks != null
+        ? Math.max(0, Math.min(1, shot.life_ticks / burstMaxTicks)) : 1;
+      const blinkFreq = ratio < 0.3 ? 0.85 : 0.32;
+      const pulse = 0.5 + 0.5 * Math.sin(tick * blinkFreq + (shot.id || 0));
+
+      ctx.save();
+      ctx.translate(shot.x, shot.y);
+
+      // Fuse glow aura
+      ctx.globalAlpha = 0.25 + 0.28 * pulse;
+      ctx.fillStyle = "#ff944d";
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2 + pulse * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Countdown ring
+      ctx.globalAlpha = 0.88;
+      ctx.strokeStyle = ratio < 0.3 ? "#ff4d2e" : "#ffb36b";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+
+      // Main heavy round shell
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.1, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#1e1f29";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Glowing core spark
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
+      ctx.fillStyle = pulse > 0.55 ? "#fff6d6" : "#ff944d";
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (shot.kind === "frag") {
+      const speed = Math.hypot(shot.vx || 0, shot.vy || 0);
+      if (speed > 1) {
+        const ux = (shot.vx || 0) / speed;
+        const uy = (shot.vy || 0) / speed;
+        const tailLen = 9.5;
+        const grad = ctx.createLinearGradient(shot.x, shot.y, shot.x - ux * tailLen, shot.y - uy * tailLen);
+        grad.addColorStop(0, "#ffb84d");
+        grad.addColorStop(1, "rgba(255,184,77,0)");
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(shot.x, shot.y);
+        ctx.lineTo(shot.x - ux * tailLen, shot.y - uy * tailLen);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(shot.x, shot.y, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff1b8";
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
       ctx.restore();
       return;
     }
@@ -202,14 +421,14 @@ export function createArena(canvas, initial) {
     if (speed > 1) {
       const ux = (shot.vx || 0) / speed;
       const uy = (shot.vy || 0) / speed;
-      const tailLen = 11;
+      const tailLen = 9;
       const grad = ctx.createLinearGradient(shot.x, shot.y, shot.x - ux * tailLen, shot.y - uy * tailLen);
       grad.addColorStop(0, color);
       grad.addColorStop(1, "rgba(255,255,255,0)");
       ctx.save();
       ctx.globalAlpha = 0.55;
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.6;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(shot.x, shot.y);
@@ -220,16 +439,16 @@ export function createArena(canvas, initial) {
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(shot.x, shot.y, 3.7, 0, Math.PI * 2);
+    ctx.arc(shot.x, shot.y, 3.0, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
     ctx.strokeStyle = "#1e1f29";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     // Subtle specular highlight so dark/saturated colors still pop
     ctx.beginPath();
-    ctx.arc(shot.x - 1, shot.y - 1, 1.1, 0, Math.PI * 2);
+    ctx.arc(shot.x - 0.8, shot.y - 0.8, 0.9, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.75)";
     ctx.fill();
     ctx.restore();
@@ -239,7 +458,7 @@ export function createArena(canvas, initial) {
     const ratio = maxTicks > 0 ? Math.max(0, Math.min(1, shieldTicks / maxTicks)) : 1;
     const expiring = shieldTicks < 90; // < 1.5s left
     const blink = expiring ? (0.55 + 0.45 * Math.sin(tick * 0.55)) : (0.85 + 0.15 * Math.sin(tick * 0.2));
-    const domeR = tank.radius + 9;
+    const domeR = tank.radius + 7;
     const baseHex = expiring ? "#ffb84d" : "#56e3b8";
 
     ctx.save();
@@ -407,25 +626,24 @@ export function createArena(canvas, initial) {
         ctx.beginPath();
         ctx.arc(mark.x, mark.y, 4 + p * 18, 0, Math.PI * 2);
         ctx.stroke();
-      } else if (mark.kind === "mine_exploded") {
-        ctx.globalAlpha = alpha * 0.35;
-        ctx.fillStyle = "#ff8a3d";
+      } else if (mark.kind === "burst_exploded") {
+        const color = teamColor(mark.seat, "#ff944d");
+        ctx.globalAlpha = alpha * 0.42;
+        ctx.fillStyle = "#ff944d";
         ctx.beginPath();
-        ctx.arc(mark.x, mark.y, 8 + p * 26, 0, Math.PI * 2);
+        ctx.arc(mark.x, mark.y, 8 + p * 34, 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = "#d94e1f";
-        ctx.lineWidth = 3 * (1 - p * 0.5);
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.strokeStyle = "#fff3c4";
+        ctx.lineWidth = 3.2 * (1 - p * 0.5);
         ctx.beginPath();
-        ctx.arc(mark.x, mark.y, 6 + p * 28, 0, Math.PI * 2);
+        ctx.arc(mark.x, mark.y, 6 + p * 38, 0, Math.PI * 2);
         ctx.stroke();
-      } else if (mark.kind === "mine_placed") {
-        const color = teamColor(mark.seat, "#ffd080");
         ctx.globalAlpha = alpha * 0.85;
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2 * (1 - p * 0.4);
         ctx.beginPath();
-        ctx.arc(mark.x, mark.y, 5 + p * 12, 0, Math.PI * 2);
+        ctx.arc(mark.x, mark.y, 10 + p * 26, 0, Math.PI * 2);
         ctx.stroke();
       } else if (mark.kind === "pickup") {
         const icon = boxIcons[mark.item];
@@ -520,10 +738,15 @@ export function createArena(canvas, initial) {
       for (const box of state.boxes) drawBox(box, markerScale, tick, maxBox);
     }
 
-    const mineArmMax = state.mine_arm_ticks || 60;
-    for (const mine of state.mines || []) drawMine(mine, tick, mineArmMax);
+    const laserMaxBounces = state.laser_max_bounces || 12;
+    for (const vehicle of state.tanks) {
+      if (state.items?.[vehicle.id]?.kind === "laser") {
+        drawLaserGuide(vehicle, state.tanks, laserMaxBounces, tick);
+      }
+    }
 
-    for (const shot of state.projectiles) drawProjectile(shot, tick);
+    const burstMax = state.burst_max_ticks || 150;
+    for (const shot of state.projectiles) drawProjectile(shot, tick, burstMax);
 
     const shieldMax = state.shield_max_ticks || 480;
     for (const vehicle of state.tanks) {
@@ -612,7 +835,9 @@ export function createArena(canvas, initial) {
       const kind = start.kind || start.projectile;
       const owner_id = start.owner_id ?? start.seat ?? end?.owner_id ?? null;
       const angle = kind === "guided" ? blendAngle(start.angle, end?.angle ?? start.angle, progress) : null;
-      projectiles.push({...point, id, kind, owner_id, angle});
+      const life_ticks = start.life_ticks != null && end?.life_ticks != null
+        ? blend(start.life_ticks, end.life_ticks, progress) : (start.life_ticks ?? end?.life_ticks ?? null);
+      projectiles.push({...point, id, kind, owner_id, angle, life_ticks});
     }
     return {...a, tanks, projectiles};
   }

@@ -6,8 +6,8 @@ from json import loads
 from .runner import Entry
 
 
-COLORS_ORDER = (1, 0, 2, 3)
-COLOR_KEYS = ("green", "red", "blue", "purple")
+COLORS_ORDER = (1, 0, 2, 3, 4)
+COLOR_KEYS = ("green", "red", "blue", "purple", "orange")
 
 
 def strategy_path(root, filename):
@@ -37,7 +37,7 @@ def discover(root, preferred_green=None):
             if len(set(filenames)) != len(filenames):
                 raise ValueError("duplicate strategy")
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise ValueError("local_roster.json 请按 green、red、blue、purple 顺序指定各自存在且不同的策略。") from error
+            raise ValueError("local_roster.json 请按 green、red、blue、purple、orange 顺序指定各自存在且不同的策略。") from error
     order = {filename: index for index, filename in enumerate(filenames)}
     paths = []
     for path in sorted(root.glob("bot_*.py"), key=lambda p: (p.name.casefold(), p.name)):
@@ -62,14 +62,14 @@ def make_roster(paths, names, mode, player_seat=None):
     ai_names = names[:len(COLORS_ORDER)]
     if mode == "ai":
         if player_seat is not None or not 2 <= len(paths) <= len(ai_names):
-            raise ValueError("全 AI 对战需要放入 2 至 4 份策略文件。")
+            raise ValueError("全 AI 对战需要放入 2 至 5 份策略文件。")
         roster = [None] * len(paths)
         for seat, path in zip(COLORS_ORDER, paths):
             roster[seat] = entrant(path)
         return roster
     if mode != "human":
         raise ValueError("未知的对战模式。")
-    # 5-tank player mode: seats 0..3 keep the exact 4 AI colors & strategies, seat 4 is the Black player tank.
+    # Player mode: seats 0..4 keep the 5 AI colors & strategies, seat 5 is the Black player tank.
     roster = [{"name": name, "kind": "ai", "source": "stationary", "controller": "stationary"}
               for name in ai_names]
     for seat, path in zip(COLORS_ORDER, paths):

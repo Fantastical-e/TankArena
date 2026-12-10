@@ -2,5 +2,6 @@
   "green": "bot_codex.py",
   "red": "bot_minimax.py",
   "blue": "bot_deepseek.py",
-  "purple": "bot_gemini.py"
+  "purple": "bot_gemini.py",
+  "orange": "bot_claude.py"
 }
