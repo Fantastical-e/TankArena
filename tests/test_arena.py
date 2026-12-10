@@ -32,7 +32,7 @@ def give(tank, kind, charges=1):
 class ArenaTests(unittest.TestCase):
     def test_default_tank_muzzle_and_wall_clearance_match_new_size(self):
         tank = TankRules()
-        self.assertEqual((tank.radius, tank.muzzle_offset, tank.forward_speed, tank.turn_speed), (14, 19, 140, 4.5))
+        self.assertEqual((tank.radius, tank.muzzle_offset, tank.forward_speed, tank.turn_speed), (14, 19, 205, 6.2))
         game = new_game(open_arena(spawns=((20, 40, pi), (115, 40, pi))), tank=tank)
         game.step({0: Action(move=1)})
         game.step({0: Action(move=1)})
@@ -162,9 +162,9 @@ class ArenaTests(unittest.TestCase):
         self.assertAlmostEqual(shots[0]["x"], 45 + 17 * cos(aim))
         self.assertAlmostEqual(shots[0]["y"], 40 + 17 * sin(aim))
         shot, = game.projectiles
-        self.assertAlmostEqual(shot.vx, 240 * cos(aim))
-        self.assertAlmostEqual(shot.vy, 240 * sin(aim))
-        self.assertEqual(shot.life_ticks, 472)
+        self.assertAlmostEqual(shot.vx, 360 * cos(aim))
+        self.assertAlmostEqual(shot.vy, 360 * sin(aim))
+        self.assertEqual(shot.life_ticks, 352)
         game.step({0: Action(turn=1)})
         self.assertFalse(game.snapshot(0)["tanks"][0]["fire_latched"])
         events = game.step({0: Action(turn=1, fire=True)})
@@ -227,7 +227,7 @@ class ArenaTests(unittest.TestCase):
         self.assertIsNone(shooter.item)
         self.assertEqual(shooter.ammo, 7)
         self.assertEqual((shooter.regen_at, shooter.reload_at), deadlines)
-        self.assertEqual(game.snapshot(0)["tanks"][0]["item_cooldown_ticks"], 11)
+        self.assertEqual(game.snapshot(0)["tanks"][0]["item_cooldown_ticks"], 6)
         self.assertNotIn("shot", {e["kind"] for e in game.step({0: Action(fire=True)})})
         game.step({})
         events = game.step({0: Action(fire=True)})
@@ -301,16 +301,20 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.boxes, [])
         game = new_game(arena, powerups=True)
         first = game.next_box
-        self.assertEqual(first, 960)
+        self.assertEqual(first, 600)
         game.tick = first - 1
         game.step({})
         self.assertEqual(game.boxes, [])
         game.step({})
         self.assertEqual([(box.x, box.y) for box in game.boxes], [(120, 40)])
         second = game.next_box
-        self.assertTrue(first + 960 <= second <= first + 1200)
-        self.assertEqual(game.boxes[0].expire_at, first + 900)
-        game.tick = first + 900
+        self.assertTrue(first + 600 <= second <= first + 840)
+        self.assertEqual(game.boxes[0].expire_at, first + 720)
+        if second < first + 720:
+            game.tick = second
+            game.step({})
+            self.assertEqual(len(game.boxes), 1)
+        game.tick = first + 720
         self.assertIn("box_expired", {event["kind"] for event in game.step({})})
         self.assertEqual(game.boxes, [])
 
@@ -324,7 +328,7 @@ class ArenaTests(unittest.TestCase):
         self.assertIn("laser", {e["kind"] for e in events})
         self.assertNotIn("shot", {e["kind"] for e in events})
         self.assertEqual(game.tanks[0].ammo, 8)
-        self.assertEqual(game.tanks[0].item_ready_at, 13)
+        self.assertEqual(game.tanks[0].item_ready_at, 8)
         self.assertIsNone(game.reason)
         self.assertEqual(game.scores, {0: 0, 1: 0})
         for _ in range(game.rules.finish_buffer_ticks):
@@ -355,8 +359,9 @@ class ArenaTests(unittest.TestCase):
         game = new_game(powerups=True)
         give(game.tanks[1], "shield")
         game.step({1: Action(fire=True)})
-        self.assertEqual(game.snapshot(0)["tanks"][1]["shield_ticks"], 479)
-        game.tick = 480
+        life = game.rules.powerups.shield_life_ticks
+        self.assertEqual(game.snapshot(0)["tanks"][1]["shield_ticks"], life - 1)
+        game.tick = life
         game.projectiles = [Projectile(1, 0, "bullet", 98, 40, 200, 0, 20)]
         game.step({})
         self.assertEqual(game.tanks[1].state, "eliminated")
@@ -436,12 +441,12 @@ class ArenaTests(unittest.TestCase):
         give(game.tanks[0], "guided")
         game.step({0: Action(move=-1, fire=True, missile_move=-1)})
         shot = game.projectiles[0]
-        self.assertEqual(shot.life_ticks, 359)
+        self.assertEqual(shot.life_ticks, 269)
         self.assertEqual(game.snapshot(0)["guided_projectile"]["id"], shot.id)
         self.assertIsNone(game.snapshot(1)["guided_projectile"])
         self.assertLess(game.tanks[0].x, 45)
-        # Spawned at 45 + 17 = 62 (after tank stepped left by 160/60) and moved forward at 180/60 = 3.0 even with missile_move=-1
-        self.assertAlmostEqual(shot.vx, 160)
+        # Spawned forward and locked at guided_speed=240 even with missile_move=-1
+        self.assertAlmostEqual(shot.vx, 240)
         self.assertAlmostEqual(shot.vy, 0)
         prev_x = shot.x
         game.step({0: Action(missile_move=0, missile_turn=1)})
@@ -471,7 +476,7 @@ class ArenaTests(unittest.TestCase):
         game.step({0: Action(fire=True, missile_turn=1)})
         self.assertEqual(len(game.projectiles), 1)
         cause = None
-        for _ in range(360):
+        for _ in range(270):
             events = game.step({0: Action(fire=True, missile_turn=1)})
             self.assertNotIn("shot", {event["kind"] for event in events})
             end = next((e for e in events if e["kind"] == "projectile_end"), None)
@@ -614,7 +619,7 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual([[o["tick"] for o in observations] for observations in sent], [[0, 3, 6], [0, 2, 4, 6]])
         start = sent[0][0]["tanks"][0]
         after_two_ticks = sent[1][1]["tanks"][0]
-        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 140 * 2 / 60)
+        self.assertAlmostEqual(hypot(after_two_ticks["x"] - start["x"], after_two_ticks["y"] - start["y"]), 205 * 2 / 60)
         self.assertEqual(record["result"]["reason"], "timeout")
         self.assertEqual(record["result"]["scores"], [[0, 1], [0, 1]])
 
