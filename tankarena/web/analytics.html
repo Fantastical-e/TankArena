@@ -42,21 +42,22 @@
 
   <section class="kpi-grid" aria-label="核心指标">
     <div class="kpi-card"><span class="kpi-label">筛选对局数</span><strong class="kpi-value" id="kpi-rounds">0</strong><span class="kpi-sub" id="kpi-series">0 场比赛</span></div>
-    <div class="kpi-card"><span class="kpi-label">阵亡归因记录</span><strong class="kpi-value" id="kpi-elims">0</strong><span class="kpi-sub">含地形、武器与死因分类</span></div>
+    <div class="kpi-card"><span class="kpi-label">阵亡归因记录</span><strong class="kpi-value" id="kpi-elims">0</strong><span class="kpi-sub">含 8 类地形、姿态与死因</span></div>
     <div class="kpi-card"><span class="kpi-label">60fps 无损回放</span><strong class="kpi-value" id="kpi-replays">0</strong><span class="kpi-sub" id="kpi-db-size">数据库体积 —</span></div>
-    <div class="kpi-card"><span class="kpi-label">当前 Elo 榜首</span><strong class="kpi-value" id="kpi-top-elo">—</strong><span class="kpi-sub" id="kpi-top-name">基于局内大逃杀两两排名结算</span></div>
+    <div class="kpi-card"><span class="kpi-label">当前战力榜首 (OpenSkill)</span><strong class="kpi-value" id="kpi-top-elo">—</strong><span class="kpi-sub" id="kpi-top-name">Plackett-Luce 贝叶斯多玩家排位</span></div>
   </section>
 
   <section class="result-block" aria-labelledby="lb-heading">
     <div class="block-head">
       <h2 id="lb-heading">综合战力天梯（点击表头排序 · 点击名称进入诊断）</h2>
-      <span class="hint">含大逃杀 Elo、前二率、1v1 决胜率与响应耗时</span>
+      <span class="hint">OpenSkill Plackett-Luce 战力分 · 相对实力倍率 (×) · 1v1 决胜率与耗时</span>
     </div>
     <div class="table-scroll">
       <table id="leaderboard-table">
         <thead><tr>
           <th class="sortable" data-key="name">模型 / 版本</th>
-          <th class="sortable" data-key="elo">Elo</th>
+          <th class="sortable" data-key="elo">战力分</th>
+          <th class="sortable" data-key="strength">实力倍率</th>
           <th class="sortable" data-key="rounds">局数</th>
           <th class="sortable" data-key="win_rate">胜率</th>
           <th class="sortable" data-key="avg_placement">场均名次</th>
@@ -77,14 +78,27 @@
 
   <section class="result-block" aria-labelledby="elo-heading">
     <div class="block-head">
-      <h2 id="elo-heading">Elo 战力走势曲线</h2>
-      <span class="hint">仅统计非练习模式对局，基准分 1500</span>
+      <div>
+        <h2 id="elo-heading">战力演化走势（OpenSkill Plackett-Luce）</h2>
+      </div>
+      <div class="chart-toolbar">
+        <div class="seg-group" id="chart-mode-group" role="tablist" aria-label="走势视图切换">
+          <button class="seg-btn active" data-mode="rating" type="button">战力评分</button>
+          <button class="seg-btn" data-mode="strength" type="button">实力倍率 (×)</button>
+          <button class="seg-btn" data-mode="win_share" type="button">预计吃鸡率 (%)</button>
+        </div>
+        <label class="inline-filter" id="band-toggle-wrap"><input type="checkbox" id="chart-band-toggle" checked> ±1σ 置信带</label>
+      </div>
     </div>
     <div class="chart-wrap" id="elo-wrap">
-      <canvas class="chart-canvas" id="elo-canvas"></canvas>
+      <div class="chart-canvas-wrap">
+        <canvas class="chart-canvas chart-canvas-tall" id="elo-canvas"></canvas>
+        <div class="chart-tooltip" id="chart-tooltip" hidden></div>
+      </div>
       <div class="chart-legend" id="elo-legend"></div>
+      <p class="hint chart-method-note" id="chart-method-note"></p>
     </div>
-    <p class="hint" id="elo-empty" hidden>至少完成 1 局多人对战后将展示 Elo 走势曲线。</p>
+    <p class="hint" id="elo-empty" hidden>至少完成 1 局多人对战后将展示战力走势曲线。</p>
   </section>
 
   <section class="result-block" aria-labelledby="recent-heading">

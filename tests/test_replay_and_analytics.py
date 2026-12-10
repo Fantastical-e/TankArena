@@ -28,6 +28,7 @@ from tankarena.local_play import ASSETS, LocalHandler, LocalRound, LocalServer
 from tankarena.maps import ArenaMap, make_map
 from tankarena.match import plan_round
 from tankarena.protocol import Action, IDLE
+from tankarena.rating import MU0, SIGMA0, compute_openskill_ratings, openskill_step
 from tankarena.replay import (
     compute_final_hash,
     decode_action,
@@ -624,6 +625,87 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
         self.assertEqual(classify_death_phase(300, 60), "early")
         self.assertEqual(classify_death_phase(1200, 60), "mid")
         self.assertEqual(classify_death_phase(2400, 60), "late")
+
+    def test_openskill_plackett_luce_zero_sum_ties_debut_and_legacy_recovery(self):
+        # 1. Strict zero-sum tie symmetry: 1v1 draw, 3-way tie, 2-way tie for 1st ahead of 3rd
+        for entries in (
+            [("A", 1), ("B", 1)],
+            [("A", 1), ("B", 1), ("C", 1)],
+            [("A", 1), ("B", 1), ("C", 3)],
+        ):
+            keys = [k for k, _ in entries]
+            mu = {k: MU0 for k in keys}
+            sigma = {k: SIGMA0 for k in keys}
+            openskill_step(mu, sigma, entries)
+            self.assertAlmostEqual(sum(mu.values()), len(keys) * MU0, places=9)
+            if len({rk for _, rk in entries}) == 1:
+                for k in keys:
+                    self.assertAlmostEqual(mu[k], MU0, places=9)
+            else:
+                self.assertAlmostEqual(mu["A"], mu["B"], places=9)
+                self.assertGreater(mu["A"], MU0)
+                self.assertLess(mu["C"], MU0)
+
+        # 2. Fast convergence, multiplicative strength & mid-series debut null prefix
+        rounds_seq = []
+        for i in range(10):
+            rounds_seq.append({
+                "series_id": "s1",
+                "entries": [("Alpha", 1), ("Beta", 2), ("Gamma", 3), ("Delta", 4)],
+            })
+        for i in range(10):
+            rounds_seq.append({
+                "series_id": "s2",
+                "entries": [("Alpha", 1), ("Beta", 2), ("Newcomer", 3), ("Gamma", 4), ("Delta", 5)],
+            })
+        ratings, hist = compute_openskill_ratings(
+            rounds_seq, ["Alpha", "Beta", "Newcomer", "Gamma", "Delta"]
+        )
+        self.assertGreater(ratings["Alpha"]["elo"], 1800)
+        self.assertLess(ratings["Delta"]["elo"], 1250)
+        self.assertGreater(ratings["Alpha"]["strength"], 2.5)
+        self.assertGreater(ratings["Alpha"]["strength_vs_min"], 5.0)
+        self.assertEqual(hist["series_breaks"], [10])
+        # Newcomer must be None for rounds 0..9 and non-None from round 10 onward
+        self.assertTrue(all(v is None for v in hist["rating"]["Newcomer"][:10]))
+        self.assertTrue(all(v is not None for v in hist["rating"]["Newcomer"][10:]))
+        # Win share at every snapshot sums to ~100%
+        for idx in (0, 9, 10, 19):
+            tot_w = sum(
+                hist["win_share"][k][idx]
+                for k in hist["win_share"]
+                if hist["win_share"][k][idx] is not None
+            )
+            self.assertAlmostEqual(tot_w, 100.0, delta=0.5)
+
+        # 3. Legacy round placement reconstruction from events.eliminated when round_stats is absent
+        with TemporaryDirectory() as tmp:
+            h = LocalHistory(Path(tmp) / "leg_place.sqlite3")
+            roster = _make_roster(3)
+            rules = Rules(powerups_enabled=True).public()
+            h.create("leg", "ai", 42, "0.9.0", "0.16", rules, roster)
+            for rn in range(1, 6):
+                plan = plan_round(42, 3, rn, set())
+                rec = {
+                    "result": {"tick": 400, "reason": "last_survivor",
+                               "scores": [[1, 1], [0, 1], [0, 1]],
+                               "states": ["alive", "eliminated", "eliminated"]},
+                    "forfeits": {},
+                }
+                # Seat 2 dies early (tick 80), Seat 1 survives much longer (tick 320) -> Seat 1 = #2, Seat 2 = #3
+                evs = [
+                    {"tick": 80, "kind": "eliminated", "seat": 2, "hits": [{"owner_id": 0}]},
+                    {"tick": 320, "kind": "eliminated", "seat": 1, "hits": [{"owner_id": 0}]},
+                    {"tick": 400, "kind": "finished", "reason": "last_survivor", "scoring": [0]},
+                ]
+                h.save_round("leg", plan, rec, evs, [2, 0, 0], [0, 1, 1])
+            an = h.analytics(group_by="model")
+            lb = {r["name"]: r for r in an["leaderboard"]}
+            # Codex (seat 0) > Gemini (seat 1, #2 every round) > DeepSeek (seat 2, #3 every round)
+            self.assertGreater(lb["Codex"]["elo"], lb["Gemini"]["elo"])
+            self.assertGreater(lb["Gemini"]["elo"], lb["DeepSeek"]["elo"])
+            self.assertEqual(lb["Gemini"]["top2_rate"], 100.0)
+            self.assertEqual(lb["DeepSeek"]["top2_rate"], 0.0)
 
 
 if __name__ == "__main__":

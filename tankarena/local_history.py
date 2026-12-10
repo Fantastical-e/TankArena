@@ -26,6 +26,7 @@ from .analytics import (
     classify_tactical_factors,
     classify_terrain_detail,
 )
+from .rating import compute_openskill_ratings
 from .rules import CELL_SIZE, COLORS
 
 PERSISTED_EVENT_KINDS = frozenset({
@@ -1001,72 +1002,81 @@ class LocalHistory:
                                 slot["kills"] += int(kd.get("k", 0))
                                 slot["blocks"] += int(kd.get("b", 0))
 
-            # 2. Pairwise Battle-Royale Elo & Top2/Clutch computation in chronological order
-            elo = {k: 1500.0 for k in board}
-            elo_initial = dict(elo)
-            elo_snapshots = []
-            elo_round_idx = 0
+            # 2. Reconstruct missing legacy placements from semantic events, then run OpenSkill Plackett-Luce
+            need_legacy_ticks = any(
+                e["placement"] is None
+                for ents in round_entries.values()
+                for e in ents
+            )
+            legacy_elim_ticks = defaultdict(dict)
+            if need_legacy_ticks:
+                ev_where = (" AND ".join(["ev.kind IN ('eliminated','forfeit')", *clauses])) if clauses else "ev.kind IN ('eliminated','forfeit')"
+                for ev_row in db.execute(
+                    f"""SELECT ev.series_id, ev.round_number, ev.tick, ev.detail_json
+                        FROM events ev JOIN series s ON s.id = ev.series_id
+                        WHERE {ev_where}""",
+                    params,
+                ):
+                    detail = _safe_loads_dict(ev_row["detail_json"])
+                    seat = detail.get("seat")
+                    if seat is not None:
+                        legacy_elim_ticks[(ev_row["series_id"], ev_row["round_number"])][int(seat)] = int(ev_row["tick"])
+
+            rating_rounds = []
             for rr in round_rows:
                 r_key = (rr["series_id"], rr["number"])
                 ents = round_entries.get(r_key)
                 if not ents or len(ents) < 2 or ents[0]["practice"]:
                     continue
                 n = len(ents)
-                # Top-2 and 1v1 Clutch stats (only meaningful when N >= 3)
-                if n >= 3 and all(e["placement"] is not None for e in ents):
-                    top2_ents = [e for e in ents if e["placement"] <= 2]
-                    for e in ents:
+                if all(e["placement"] is not None for e in ents):
+                    resolved_ranks = [int(e["placement"]) for e in ents]
+                    has_full_order = True
+                else:
+                    ev_map = legacy_elim_ticks.get(r_key)
+                    if ev_map:
+                        dur = round_dur.get(r_key, 1)
+                        raw_keys = [
+                            (
+                                0 if e["state"] == "alive" else 1,
+                                -(dur if e["state"] == "alive" else ev_map.get(e["seat"], -1)),
+                            )
+                            for e in ents
+                        ]
+                        has_full_order = True
+                    else:
+                        raw_keys = [
+                            (0 if e["score"] == 1 else (1 if e["state"] == "alive" else 2), 0)
+                            for e in ents
+                        ]
+                        has_full_order = False
+                    order_idx = sorted(range(n), key=lambda idx: raw_keys[idx])
+                    resolved_ranks = [1] * n
+                    rk = 1
+                    for pos, idx in enumerate(order_idx):
+                        if pos > 0 and raw_keys[idx] != raw_keys[order_idx[pos - 1]]:
+                            rk = pos + 1
+                        resolved_ranks[idx] = rk
+
+                # Top-2 and 1v1 Clutch stats (only meaningful when N >= 3 and full order known)
+                if n >= 3 and has_full_order:
+                    top2_indices = [i for i in range(n) if resolved_ranks[i] <= 2]
+                    for i, e in enumerate(ents):
                         board[e["key"]]["top2_eligible"] += 1
-                        if e["placement"] <= 2:
+                        if resolved_ranks[i] <= 2:
                             board[e["key"]]["top2_rounds"] += 1
-                    if len(top2_ents) == 2:
-                        for e in top2_ents:
+                    if len(top2_indices) == 2:
+                        for i in top2_indices:
+                            e = ents[i]
                             board[e["key"]]["clutch_entries"] += 1
                             board[e["key"]]["clutch_wins"] += e["score"]
 
-                # Pairwise Elo update
-                ranks = []
-                for e in ents:
-                    if e["placement"] is not None:
-                        rk = e["placement"]
-                    else:
-                        rk = 1 if e["score"] == 1 else (2 if e["state"] == "alive" else 3)
-                    ranks.append(rk)
-                k_factor = 28.0 / (n - 1)
-                deltas = defaultdict(float)
-                for i in range(n):
-                    ki, ri = ents[i]["key"], elo[ents[i]["key"]]
-                    for j in range(i + 1, n):
-                        kj, rj = ents[j]["key"], elo[ents[j]["key"]]
-                        if ki == kj:
-                            continue
-                        if ranks[i] < ranks[j]:
-                            s_ij = 1.0
-                        elif ranks[i] > ranks[j]:
-                            s_ij = 0.0
-                        else:
-                            s_ij = 0.5
-                        e_ij = 1.0 / (1.0 + 10.0 ** ((rj - ri) / 400.0))
-                        delta = k_factor * (s_ij - e_ij)
-                        deltas[ki] += delta
-                        deltas[kj] -= delta
-                for k_name, d_val in deltas.items():
-                    elo[k_name] += d_val
-                elo_round_idx += 1
-                elo_snapshots.append((elo_round_idx, {k: round(v, 1) for k, v in elo.items()}))
+                rating_rounds.append({
+                    "series_id": rr["series_id"],
+                    "entries": [(ents[i]["key"], resolved_ranks[i]) for i in range(n)],
+                })
 
-            # Downsample elo_history to at most 100 points preserving endpoints
-            if len(elo_snapshots) > 100:
-                step = (len(elo_snapshots) - 1) / 99.0
-                sampled_idx = sorted({int(round(i * step)) for i in range(100)})
-                elo_snapshots = [elo_snapshots[i] for i in sampled_idx]
-            elo_history = {
-                "labels": [f"#{idx}" for idx, _ in elo_snapshots],
-                "series": {
-                    k: [snap.get(k, 1500.0) for _, snap in elo_snapshots]
-                    for k in board
-                },
-            }
+            os_ratings, elo_history = compute_openskill_ratings(rating_rounds, board.keys())
 
             # 3. Death attribution, First Blood/Out, Multi-Kills, Weapons, Matrix & Spatial Heatmap
             elim_rows = db.execute(
@@ -1218,7 +1228,8 @@ class LocalHistory:
                 sr_cnt = acc["stat_rounds"]
                 at = max(1, acc["alive_ticks"])
                 kd = acc["kills"] / acc["deaths"] if acc["deaths"] > 0 else float(acc["kills"])
-                cur_elo = round(elo[key], 1)
+                os_r = os_ratings[key]
+                cur_elo = os_r["elo"]
                 avg_spd = round(acc["distance_moved"] / acc["move_alive_sec"], 1) if acc["move_alive_sec"] > 0 else None
                 move_tot = acc["move_fwd_ticks"] + acc["move_rev_ticks"]
                 rev_pct = round(100.0 * acc["move_rev_ticks"] / move_tot, 1) if move_tot > 0 else None
@@ -1248,7 +1259,14 @@ class LocalHistory:
                     "wins": acc["wins"],
                     "win_rate": round(100.0 * acc["wins"] / r_cnt, 1),
                     "elo": cur_elo,
-                    "elo_delta": round(cur_elo - elo_initial[key], 1),
+                    "elo_delta": os_r["elo_delta"],
+                    "rating_sigma": os_r["rating_sigma"],
+                    "mu": os_r["mu"],
+                    "sigma": os_r["sigma"],
+                    "strength": os_r["strength"],
+                    "strength_vs_min": os_r["strength_vs_min"],
+                    "pred_win_pct": os_r["pred_win_pct"],
+                    "tier": os_r["tier"],
                     "kills": acc["kills"],
                     "deaths": acc["deaths"],
                     "kd": round(kd, 2),
@@ -1347,6 +1365,8 @@ class LocalHistory:
                     "replay_count": replay_count,
                     "top_elo_name": top_elo["key"] if top_elo else None,
                     "top_elo_rating": top_elo["elo"] if top_elo else None,
+                    "top_strength": top_elo["strength"] if top_elo else None,
+                    "top_tier": top_elo["tier"] if top_elo else None,
                 },
                 "leaderboard": leaderboard,
                 "colors": {acc["key"]: acc["color"] for acc in board.values() if acc["color"]},
