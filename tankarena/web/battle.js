@@ -64,11 +64,12 @@ function displayName({seat,kind,name}, color) {
   drawTank(icon.getContext("2d"), 31, 38, -Math.PI/2, color, initial.tank);
   const stats = document.createElement("div");
   stats.className = "metrics";
-  const score = text("strong", "0"), kills = text("strong", "0");
-  const scoreLabel = text("span", "积分"), killLabel = text("span", "累计击杀");
+  const score = text("strong", "0"), kills = text("strong", "0"), deaths = text("strong", "0");
+  const scoreLabel = text("span", "积分"), killLabel = text("span", "击杀"), deathLabel = text("span", "死亡");
   scoreLabel.prepend(score);
   killLabel.prepend(kills);
-  stats.append(scoreLabel, killLabel);
+  deathLabel.prepend(deaths);
+  stats.append(scoreLabel, killLabel, deathLabel);
   const ammo = document.createElement("div");
   ammo.className = "ammo";
   const bars = document.createElement("div");
@@ -85,7 +86,7 @@ function displayName({seat,kind,name}, color) {
   const heldItem = text("p", "", "held-item");
   heldItem.hidden = true;
   card.append(heldItem);
-  return {card,state,score,kills,ammoLabel,cells,heldItem};
+  return {card,state,score,kills,deaths,ammoLabel,cells,heldItem};
 }
 const cards = roster.map(row => displayName(row, initial.colors[row.seat]));
 document.body.classList.toggle("five-teams", cards.length >= 5);
@@ -93,23 +94,24 @@ const split = Math.ceil(cards.length / 2);
 document.querySelector("#teams-left").replaceChildren(...cards.slice(0, split).map(entry => entry.card));
 document.querySelector("#teams-right").replaceChildren(...cards.slice(split).map(entry => entry.card));
 
-function scoreboard(frame, liveKills = [], finished = false) {
+function scoreboard(frame, liveKills = [], finished = false, liveDeaths = []) {
   const final = summary.rounds.at(-1)?.entrants;
   const state = frame && !finished
     ? names.map((_,seat) => frame.tanks.some(tank => tank.id === seat)
       ? (roster[seat].controller === "stationary" ? "暂停" : "存活") : "已出局")
     : names.map((_,seat) => final ? labels[final.find(row => row.seat === seat).state] : "待开局");
   const ammo = frame?.ammo || names.map(() => final ? null : initial.ammo_capacity);
-  const signature = JSON.stringify([summary.ranking, state, ammo, liveKills]);
+  const signature = JSON.stringify([summary.ranking, state, ammo, liveKills, liveDeaths]);
   if (signature !== lastScoreboard) {
     lastScoreboard = signature;
     for (const row of summary.ranking) {
-      const {card, state:label, score, kills, ammoLabel, cells} = cards[row.seat];
+      const {card, state:label, score, kills, deaths, ammoLabel, cells} = cards[row.seat];
       const remaining = ammo[row.seat];
       label.textContent = state[row.seat];
       card.classList.toggle("eliminated", ["淘汰", "已淘汰", "判负", "已出局"].includes(state[row.seat]));
       score.textContent = row.score;
       kills.textContent = row.kills + (liveKills[row.seat] || 0);
+      deaths.textContent = (row.deaths || 0) + (liveDeaths[row.seat] || 0);
       ammoLabel.textContent = remaining === null ? "弹药 —" : "弹药 "+remaining+"/"+initial.ammo_capacity;
       for (const [index, cell] of cells.entries()) cell.classList.toggle("loaded", index < remaining);
     }
@@ -245,13 +247,13 @@ function startRound() {
       run.number = packet.number;
       keys.clear();
       arena.start(packet.arena, packet.frame, names);
-      scoreboard(packet.frame);
+      scoreboard(packet.frame, packet.kills, false, packet.deaths);
       showPlayerItem(packet.frame);
       status.textContent = "";
       showClock(packet.frame.time_left_ticks);
     } else if (packet.type === "frame") {
       arena.update(packet.frame, packet.events);
-      scoreboard(packet.frame, packet.kills);
+      scoreboard(packet.frame, packet.kills, false, packet.deaths);
       showPlayerItem(packet.frame);
       showClock(packet.frame.time_left_ticks);
       showBufferStatus(packet.frame);
@@ -259,7 +261,7 @@ function startRound() {
       summary = packet.summary;
       arena.finish(packet.frame, packet.events);
       closeRound();
-      scoreboard(packet.frame, [], true);
+      scoreboard(packet.frame, [], true, []);
       const finished = summary.rounds.at(-1);
       const winner = finished.entrants.find(row => row.score === 1);
       const outcome = winner ? names[winner.seat]+"得 1 分" : "无人得分";

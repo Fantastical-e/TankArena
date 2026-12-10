@@ -1,3 +1,4 @@
+from collections import deque
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from itertools import count
@@ -8,7 +9,7 @@ from tankarena_geometry import EPS, Walls, reflect_velocity, sweep_circle
 
 from .maps import derive_seed
 from .protocol import IDLE
-from .rules import WALL_WIDTH
+from .rules import CELL_SIZE, WALL_WIDTH
 
 
 @dataclass
@@ -78,8 +79,29 @@ class Game:
         self.arena = arena
         self.rules = rules
         self.walls = Walls(arena.walls, WALL_WIDTH)
-        self.box_sites = [arena.center(cell) for cell, exits in enumerate(arena.passages())
-                          if len(exits) >= 2] if rules.powerups_enabled else []
+        if rules.powerups_enabled:
+            passages = arena.passages()
+            self.box_cells = [(cell, arena.center(cell)) for cell, exits in enumerate(passages) if len(exits) >= 2]
+            self.box_sites = [pt for _, pt in self.box_cells]
+            n_cells = len(passages)
+            dists = []
+            for src in range(n_cells):
+                row = [n_cells] * n_cells
+                row[src] = 0
+                q = deque([src])
+                while q:
+                    u = q.popleft()
+                    du = row[u] + 1
+                    for v in passages[u]:
+                        if row[v] == n_cells:
+                            row[v] = du
+                            q.append(v)
+                dists.append(tuple(row))
+            self.cell_dist = tuple(dists)
+        else:
+            self.box_cells = []
+            self.box_sites = []
+            self.cell_dist = ()
         self.tanks = [Tank(i, *arena.spawns[spawn], ammo=rules.bullet.magazine_size)
                       for i, spawn in enumerate(spawns)]
         self.projectiles = []
@@ -162,16 +184,31 @@ class Game:
                             tank.id in guided_owners, burst_by_owner.get(tank.id))
             self.advance_projectiles(tanks, actions)
         eliminated = []
+        active_guided = {shot.owner_id for shot in self.projectiles if shot.kind == "guided"}
+        active_burst = {shot.owner_id for shot in self.projectiles if shot.kind == "burst"}
         for tank in tanks:
             hits = self.hits.get(tank.id, [])
+            shield_pierced = False
             if hits and tank.shield_until > self.tick:
                 tank.shield_until = 0
                 self.emit("shield_blocked", seat=tank.id, hit=hits[0])
                 hits = hits[1:]
+                shield_pierced = bool(hits)
             if hits:
+                pre_ammo = tank.ammo
+                pre_item = tank.item
+                pre_speed = round(hypot(tank.vx, tank.vy), 2)
+                controlling = (
+                    "guided" if tank.id in active_guided
+                    else ("burst" if tank.id in active_burst else None)
+                )
                 self.remove_tank(tank, "eliminated")
                 eliminated.append(tank.id)
-                self.emit("eliminated", seat=tank.id, hits=hits, x=tank.x, y=tank.y)
+                self.emit(
+                    "eliminated", seat=tank.id, hits=hits, x=tank.x, y=tank.y,
+                    ammo=pre_ammo, item=pre_item, speed=pre_speed,
+                    shield_pierced=shield_pierced, controlling=controlling,
+                )
         self.clear_inactive()
         self.tick += 1
         for tank in self.alive():
@@ -275,14 +312,39 @@ class Game:
         self.next_box += self.box_schedule.randint(lo, hi) if hi > lo else lo
         if len(self.boxes) >= rules.max_boxes:
             return
-        available = [point for point in self.box_sites if self.crate_clear(*point, tanks)]
+        available = [(cell, point) for cell, point in self.box_cells if self.crate_clear(*point, tanks)]
         if available:
             kinds, weights = zip(*rules.weights)
             kind = self.box_contents.choices(kinds, weights, k=1)[0]
-            x, y = self.box_locations.choice(available)
+            x, y = self._pick_fair_box_site(available, tanks)
             box = Box(next(self.ids), kind, x, y, self.tick + rules.box_life_ticks)
             self.boxes.append(box)
             self.emit("box_spawned", id=box.id, item=kind, x=x, y=y)
+
+    def _cell_of(self, x, y):
+        c = max(0, min(self.arena.columns - 1, int(x // CELL_SIZE)))
+        r = max(0, min(self.arena.rows - 1, int(y // CELL_SIZE)))
+        return r * self.arena.columns + c
+
+    def _pick_fair_box_site(self, available, tanks):
+        if len(available) == 1 or len(tanks) < 2 or not self.cell_dist:
+            return self.box_locations.choice(available)[1]
+        tank_cells = [self._cell_of(t.x, t.y) for t in tanks]
+        scored = []
+        for cell, point in available:
+            ds = sorted(self.cell_dist[tc][cell] for tc in tank_cells)
+            gap = ds[1] - ds[0]
+            spread = ds[-1] - ds[0]
+            cost = gap * 3.0 + (2.0 if ds[0] <= 1 else 0.0) + spread * 0.45
+            scored.append((cost, point))
+        scored.sort(key=lambda item: item[0])
+        min_cost = scored[0][0]
+        top_k = max(4, len(scored) // 5)
+        fair_pool = [
+            pt for idx, (cost, pt) in enumerate(scored)
+            if cost <= min_cost + 1.5 or idx < top_k
+        ]
+        return self.box_locations.choice(fair_pool)
 
     def crate_clear(self, x, y, tanks):
         rules = self.rules.powerups

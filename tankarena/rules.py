@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
 PROTOCOL = 4
-RULESET = "0.16"
+RULESET = "0.17"
 TICKS = 60
 ROUND_TICKS = 180 * TICKS
 CELL_SIZE = 80
@@ -40,7 +40,7 @@ class PowerupRules:
     box_radius: float = 6
     box_life_ticks: int = 12 * TICKS
     spawn_clearance: float = CELL_SIZE
-    weights: tuple = (("laser", 10), ("shield", 7), ("burst", 8), ("guided", 7))
+    weights: tuple = (("laser", 5), ("shield", 8), ("burst", 9), ("guided", 8))
     laser_max_bounces: int = 12
     shield_life_ticks: int = int(6.5 * TICKS)
     burst_radius: float = 4.0

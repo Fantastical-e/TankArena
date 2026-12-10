@@ -1,5 +1,6 @@
 """Discover single-file strategies for local browser matches."""
 
+from datetime import datetime, timezone
 from hashlib import sha256
 from json import loads
 
@@ -52,9 +53,11 @@ def discover(root, preferred_green=None):
 def entrant(path):
     name = path.stem[4:].replace("_", " ")
     name = {"deepseek": "DeepSeek", "minimax": "MiniMax"}.get(name, name[:1].upper() + name[1:])
+    digest = sha256(path.read_bytes()).hexdigest()
+    updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
     return {
         "name": name, "kind": "ai", "controller": "strategy", "source": path.name,
-        "sha256": sha256(path.read_bytes()).hexdigest(),
+        "sha256": digest, "sha8": digest[:8], "updated_at": updated_at,
     }
 
 

@@ -5,6 +5,7 @@ from contextlib import ExitStack
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from json import dumps, loads
+from math import hypot
 from pathlib import Path
 from secrets import randbits, token_urlsafe
 from socket import IPPROTO_TCP, TCP_NODELAY
@@ -14,8 +15,9 @@ from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
 
 from . import __version__
+from .analytics import ArenaTopology, classify_cause, classify_terrain
 from .engine import Game
-from .local_history import LocalHistory, add_kills
+from .local_history import LocalHistory, add_deaths, add_kills, roster_sha8
 from .local_roster import discover, make_roster, strategy_path
 from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
@@ -131,32 +133,167 @@ class LocalRound:
         deadline = monotonic()
         traces = []
         events = []
-        kills = [0] * len(self.roster)
+        n_seats = len(self.roster)
+        kills = [0] * n_seats
+        deaths = [0] * n_seats
+        eliminations = []
+        topo = ArenaTopology(plan.arena)
+        names = [entry["name"] for entry in self.roster]
+        shas = [roster_sha8(entry) for entry in self.roster]
+        tank_r = float(self.rules.tank.radius)
+        stats = [
+            {
+                "seat": seat, "bot_name": names[seat], "bot_sha": shas[seat],
+                "placement": 1, "survival_ticks": 0, "shots_fired": 0, "self_kills": 0,
+                "boxes_picked": 0, "items_used": 0, "shield_blocks": 0,
+                "zero_ammo_ticks": 0, "ammo_sum": 0, "dead_end_ticks": 0,
+            }
+            for seat in range(n_seats)
+        ]
+        elim_tick = [None] * n_seats
+        prev_box_cells = []
         final_frame = None
 
         def observe(game):
-            nonlocal deadline, final_frame
+            nonlocal deadline, final_frame, prev_box_cells
             if self.stopped.is_set():
                 raise RoundStopped
             if game.tick == 0:
+                prev_box_cells = [topo.cell_of(b.x, b.y) for b in game.boxes]
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
-                     frame=spectator_frame(game, self.player_seat), kills=kills, player_seat=self.player_seat)
+                     frame=spectator_frame(game, self.player_seat), kills=kills, deaths=deaths,
+                     player_seat=self.player_seat)
                 deadline = monotonic()
                 return
             events.extend(game.events)
             add_kills(kills, game.events)
+            add_deaths(deaths, game.events)
+
+            same_tick_dead = {
+                ev["seat"] for ev in game.events if ev["kind"] in ("eliminated", "forfeit")
+            }
+            cur_box_cells = [topo.cell_of(b.x, b.y) for b in game.boxes]
+            active_box_cells = set(cur_box_cells) | set(prev_box_cells)
+
+            # Accumulate per-tick telemetry for tanks alive during this tick
+            for tank in game.tanks:
+                if tank.state == "alive" or tank.id in same_tick_dead:
+                    st = stats[tank.id]
+                    st["survival_ticks"] += 1
+                    st["ammo_sum"] += tank.ammo
+                    if tank.ammo == 0:
+                        st["zero_ammo_ticks"] += 1
+                    if topo.dead_depth[topo.cell_of(tank.x, tank.y)] > 0:
+                        st["dead_end_ticks"] += 1
+
             for event in game.events:
                 kind = event["kind"]
-                if kind in ("bounce", "shot", "projectile_end", "laser", "burst_exploded", "eliminated"):
+                if kind == "shot":
+                    if event.get("projectile") == "bullet":
+                        stats[event["seat"]]["shots_fired"] += 1
                     traces.append(event)
-                elif kind in ("pickup", "used", "shield_blocked"):
+                elif kind == "pickup":
+                    stats[event["seat"]]["boxes_picked"] += 1
                     tank = game.tanks[event["seat"]]
                     traces.append({**event, "x": tank.x, "y": tank.y})
+                elif kind == "used":
+                    stats[event["seat"]]["items_used"] += 1
+                    tank = game.tanks[event["seat"]]
+                    traces.append({**event, "x": tank.x, "y": tank.y})
+                elif kind == "shield_blocked":
+                    stats[event["seat"]]["shield_blocks"] += 1
+                    tank = game.tanks[event["seat"]]
+                    traces.append({**event, "x": tank.x, "y": tank.y})
+                elif kind in ("bounce", "projectile_end", "laser", "burst_exploded"):
+                    traces.append(event)
+                elif kind in ("eliminated", "forfeit"):
+                    if kind == "eliminated":
+                        traces.append(event)
+                    v_seat = event["seat"]
+                    elim_tick[v_seat] = event["tick"]
+                    vtank = game.tanks[v_seat]
+                    dx = float(event.get("x", vtank.x))
+                    dy = float(event.get("y", vtank.y))
+                    v_cell = topo.cell_of(dx, dy)
+                    c_deg = topo.degree[v_cell]
+                    dd = topo.dead_depth[v_cell]
+                    t_tag = classify_terrain(topo, dx, dy, tank_r)
+                    nearby_e = sum(
+                        1 for ot in game.tanks
+                        if ot.id != v_seat and (ot.state == "alive" or ot.id in same_tick_dead)
+                        and topo.dist[v_cell][topo.cell_of(ot.x, ot.y)] <= 3
+                    )
+                    near_box = any(topo.dist[v_cell][bc] <= 2 for bc in active_box_cells)
+
+                    if kind == "forfeit":
+                        k_seat = None
+                        k_name = None
+                        k_sha = None
+                        is_self = False
+                        weapon = "forfeit"
+                        bounces = 0
+                        sh_pierced = False
+                        s_dist = None
+                        s_cdist = None
+                        v_ammo = vtank.ammo
+                        v_item = vtank.item
+                        v_ctrl = None
+                        v_spd = round(hypot(vtank.vx, vtank.vy), 2)
+                    else:
+                        hits = event.get("hits", [])
+                        attackers = {h["owner_id"] for h in hits if h.get("owner_id") is not None}
+                        if len(attackers) == 1:
+                            k_seat = next(iter(attackers))
+                            k_name = names[k_seat]
+                            k_sha = shas[k_seat]
+                            is_self = (k_seat == v_seat)
+                            if is_self:
+                                stats[v_seat]["self_kills"] += 1
+                            ktank = game.tanks[k_seat]
+                            s_dist = round(hypot(ktank.x - dx, ktank.y - dy), 1)
+                            s_cdist = topo.dist[topo.cell_of(ktank.x, ktank.y)][v_cell]
+                            weapon = hits[0].get("projectile", "bullet")
+                            bounces = int(hits[0].get("bounces", 0))
+                        else:
+                            k_seat = None
+                            k_name = None
+                            k_sha = None
+                            is_self = False
+                            s_dist = None
+                            s_cdist = None
+                            weapon = "multi" if len(attackers) > 1 else (hits[0].get("projectile", "bullet") if hits else "bullet")
+                            bounces = int(hits[0].get("bounces", 0)) if hits else 0
+                        sh_pierced = bool(event.get("shield_pierced", False))
+                        v_ammo = int(event.get("ammo", vtank.ammo))
+                        v_item = event.get("item")
+                        v_ctrl = event.get("controlling")
+                        v_spd = float(event.get("speed", 0.0))
+
+                    c_tag = classify_cause(
+                        weapon=weapon, bounces=bounces, is_self_kill=is_self,
+                        shield_pierced=sh_pierced, victim_item=v_item,
+                        victim_controlling=v_ctrl, dead_end_depth=dd,
+                        victim_ammo=v_ammo, near_box=near_box, nearby_enemies=nearby_e,
+                    )
+                    eliminations.append({
+                        "tick": event["tick"],
+                        "victim_seat": v_seat, "victim_name": names[v_seat], "victim_sha": shas[v_seat],
+                        "killer_seat": k_seat, "killer_name": k_name, "killer_sha": k_sha,
+                        "is_self_kill": is_self, "weapon": weapon, "bounces": bounces,
+                        "shield_pierced": sh_pierced, "shooter_dist": s_dist, "shooter_cell_dist": s_cdist,
+                        "death_x": round(dx, 2), "death_y": round(dy, 2),
+                        "cell_degree": c_deg, "dead_end_depth": dd, "terrain_tag": t_tag,
+                        "nearby_enemies": nearby_e, "victim_ammo": v_ammo, "victim_item": v_item,
+                        "victim_controlling": v_ctrl, "victim_speed": v_spd, "cause_tag": c_tag,
+                    })
+
+            prev_box_cells = cur_box_cells
             if game.reason is not None:
                 final_frame = spectator_frame(game, self.player_seat)
                 return
             if game.tick % 2 == 0:
-                send("frame", frame=spectator_frame(game, self.player_seat), events=traces, kills=kills)
+                send("frame", frame=spectator_frame(game, self.player_seat), events=traces,
+                     kills=kills, deaths=deaths)
                 traces.clear()
             step_time = 1 / self.rules.ticks_per_second
             deadline += step_time
@@ -179,7 +316,21 @@ class LocalRound:
                 else:
                     bots.append(Stationary())
             record = play_round(plan, self.rules, bots, observe=observe)
-        summary = save(self, record, events, kills)
+
+        # Compute round placement (1 = survived to end; dead ranked descending by elimination tick)
+        states = record["result"]["states"]
+        rank_keys = [
+            (0 if states[s] == "alive" else 1, -(elim_tick[s] if elim_tick[s] is not None else -1), s)
+            for s in range(n_seats)
+        ]
+        ordered = sorted(rank_keys)
+        place = 1
+        for idx, (alive_flag, neg_tick, seat) in enumerate(ordered):
+            if idx > 0 and (alive_flag, neg_tick) != (ordered[idx - 1][0], ordered[idx - 1][1]):
+                place = idx + 1
+            stats[seat]["placement"] = place
+
+        summary = save(self, record, events, kills, deaths, eliminations, stats)
         send("round_end", frame=final_frame, summary=summary, events=traces)
 
 
@@ -257,11 +408,14 @@ class LocalServer(ThreadingHTTPServer):
             if self.active is live:
                 self.active = None
 
-    def save_round(self, live, record, events, kills):
+    def save_round(self, live, record, events, kills, deaths=None, eliminations=None, round_stats=None):
         with self.match_lock:
             if live.stopped.is_set():
                 raise RoundStopped
-            self.history.save_round(live.series_id, live.plan, record, events, kills)
+            self.history.save_round(
+                live.series_id, live.plan, record, events, kills, deaths,
+                eliminations=eliminations, round_stats=round_stats,
+            )
             if self.active is live:
                 self.active = None
             return self.history.summary(live.series_id)
@@ -296,6 +450,11 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.send_error(404)
             else:
                 self.send_json(summary)
+        elif url.path == "/api/analytics":
+            ruleset = query.get("ruleset", [""])[0] or None
+            mode = query.get("mode", [""])[0] or None
+            group_by = query.get("group_by", ["model"])[0]
+            self.send_json(self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by))
         elif url.path == "/api/live":
             self.stream_round(series_id)
         elif url.path == "/api/database":
@@ -309,7 +468,10 @@ class LocalHandler(BaseHTTPRequestHandler):
         if route == "/":
             data = self.server.menu()
         elif route == "/database":
-            data = {"series": self.server.history.list_series()}
+            data = {
+                "series": self.server.history.list_series(),
+                "analytics": self.server.history.analytics(group_by="model"),
+            }
         else:
             series = self.server.history.lookup(series_id)
             if series is None:

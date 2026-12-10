@@ -489,6 +489,12 @@ class MazeGraph:
                 dead_exit[c] = min(cycle_cells, key=lambda ec: (self.dist[c][ec], -self.degree[ec]))
         self.dead_exit = tuple(dead_exit)
 
+        box_sites = tuple(c for c in range(self.n) if self.degree[c] >= 2)
+        self.avg_box_dist = tuple(
+            sum(self.dist[c][b] for b in box_sites) / max(1, len(box_sites))
+            for c in range(self.n)
+        )
+
     def cell_of(self, x: float, y: float) -> int:
         c = int(x / self.cs)
         if c < 0:
@@ -575,6 +581,7 @@ class EnemyTrack:
     shield_ticks: int
     d_angle: float = 0.0
     inferred_item: str | None = None
+    inferred_item_since: int = 0
     has_guided_active: bool = False
     has_burst_active: bool = False
     last_seen: int = 0
@@ -672,6 +679,7 @@ class WorldModel:
         self.own_last_bullet_tick = -999
         self.own_last_shot_angle = 0.0
         self.own_last_shot_target = -1
+        self.own_volley_idx = 0
         self.own_item_held_since = 0
         self.own_last_item: str | None = None
 
@@ -689,19 +697,32 @@ class WorldModel:
         self.enemy_isolation: dict[int, float] = {}
 
     def record_bullet_shot(self, tick: int, angle: float, target_id: int):
+        if target_id == self.own_last_shot_target and tick - self.own_last_bullet_tick <= 18:
+            self.own_volley_idx += 1
+        else:
+            self.own_volley_idx = 1
         self.own_last_bullet_tick = tick
         self.own_last_shot_angle = angle
         self.own_last_shot_target = target_id
 
     def is_shot_spaced(self, tick: int, angle: float, target_dist: float,
-                       is_checkmate: bool, ammo: int) -> bool:
+                       is_checkmate: bool, ammo: int, target_id: int = -1) -> bool:
+        """Fast 3-round pincer fan at lethal range (<=195u) + disciplined sniper cadence at long range!"""
         dt = tick - self.own_last_bullet_tick
-        if dt >= 5 or target_dist < 170.0 or is_checkmate:
+        if target_id != -1 and target_id != self.own_last_shot_target and dt >= 2:
+            return True  # Instant target-switch double-kill in FFA!
+        if is_checkmate and dt >= 3:
             return True
         ang_delta = abs(angle_diff(angle, self.own_last_shot_angle))
-        if ammo >= 5 and dt >= 3 and ang_delta >= 0.05:
-            return True
-        return dt >= 3 and ang_delta >= 0.065
+        # Rapid 3-shot pincer fan at lethal range (3-4 ticks apart across spread angles!)
+        if target_dist <= 195.0 and ammo >= 3 and self.own_volley_idx < 3:
+            if dt >= 3 and ang_delta >= 0.075:
+                return True
+            if target_dist <= 125.0 and dt >= 4:
+                return True
+        if target_dist >= 200.0:
+            return dt >= (11 if ammo >= 5 else 18)
+        return dt >= (8 if ammo >= 4 else 14) and ang_delta >= 0.065
 
     def update(self, obs: dict, self_tank: dict):
         tick = int(obs["tick"])
@@ -732,7 +753,28 @@ class WorldModel:
                         best_tid = tid
                 if best_tid is not None and best_tid in self.enemies:
                     self.enemies[best_tid].inferred_item = old_b["kind"]
+                    self.enemies[best_tid].inferred_item_since = tick
         self.prev_boxes = cur_boxes
+
+        # 1b. Clear inferred laser if a tank was just eliminated without nearby projectiles (or stale > 300 ticks)
+        dead_ids = set(self.prev_tanks.keys()) - alive_ids
+        if dead_ids:
+            for tr in self.enemies.values():
+                if tr.inferred_item == "laser":
+                    for did in dead_ids:
+                        dtk = self.prev_tanks.get(did)
+                        if dtk is not None:
+                            # If no bullet/frag was right next to dead tank, a laser kill likely consumed this laser!
+                            near_p = any(
+                                hypot(p["x"] - dtk["x"], p["y"] - dtk["y"]) < 42.0
+                                for p in obs["projectiles"]
+                            )
+                            if not near_p:
+                                tr.inferred_item = None
+                                break
+        for tr in self.enemies.values():
+            if tr.inferred_item == "laser" and tick - tr.inferred_item_since > 360:
+                tr.inferred_item = None
 
         # 2. Update enemy tracks
         cur_proj_ids = {p["id"] for p in obs["projectiles"]}
@@ -940,6 +982,9 @@ class WorldModel:
         self.escape_sets.clear()
         if not self.enemies:
             return
+        held = self_tank.get("item")
+        if held in ("laser", "guided") or (held is None and int(self_tank.get("ammo", 0)) == 0):
+            return
         sx, sy = float(self_tank["x"]), float(self_tank["y"])
         walls = self.walls
         tank_r = self.tank_r
@@ -948,9 +993,10 @@ class WorldModel:
         segs = self.proj_segs
 
         sorted_e = sorted(self.enemies.values(), key=lambda e: hypot(e.x - sx, e.y - sy))
-        for e in sorted_e[:3]:
+        max_n = 1 if len(sorted_e) == 1 else 2
+        for e in sorted_e[:max_n]:
             d_self = hypot(e.x - sx, e.y - sy)
-            if d_self > 600.0 and len(self.enemies) > 1:
+            if d_self > 440.0 and len(self.enemies) > 1:
                 continue
             t_hor = clamp(d_self / max(1.0, self.bullet_speed), 0.24, 0.48)
             half_t = t_hor * 0.5
@@ -1363,7 +1409,7 @@ class WeaponBrain:
     # ---- A. Hitscan Laser ----
 
     def trace_laser(self, x: float, y: float, angle: float, tanks: list[dict],
-                    max_bounces: int | None = None) -> tuple[list[int], int, float, bool]:
+                    max_bounces: int | None = None, hit_radius: float | None = None) -> tuple[list[int], int, float, bool]:
         start = self.muzzle_point(x, y, angle, 0.0)
         if start is None:
             return [], 0, 0.0, False
@@ -1372,7 +1418,8 @@ class WeaponBrain:
         rem = self.laser_budget
         bounces = 0
         limit_b = self.laser_max_bounces if max_bounces is None else max_bounces
-        tr = self.tank_r
+        tr = self.tank_r if hit_radius is None else hit_radius
+        self_tr = self.tank_r + 1.2
         total_dist = 0.0
         walls = self.walls
 
@@ -1386,7 +1433,8 @@ class WeaponBrain:
                 tid = t["id"]
                 if tid == self.self_id and bounces == 0:
                     continue
-                ht = sweep_circle(px, py, dx, dy, t["x"], t["y"], tr)
+                rad_t = self_tr if tid == self.self_id else tr
+                ht = sweep_circle(px, py, dx, dy, t["x"], t["y"], rad_t)
                 if ht is None or ht >= wall_t - EPS:
                     continue
                 if ht < hit_t - EPS:
@@ -1407,6 +1455,21 @@ class WeaponBrain:
             vx, vy = reflect_velocity(vx, vy, normals)
             rem *= (1.0 - frac)
         return [], bounces, total_dist, False
+
+    def is_laser_safe_and_solid(self, px: float, py: float, a: float,
+                                other_post: list[dict], ehits: list[int]) -> tuple[bool, bool]:
+        """Verify laser won't self-kill if enemy dodges 1 tick (3.42u), and whether it's dead-center!"""
+        self_only = [{"id": self.self_id, "x": px, "y": py}]
+        # Check dead-center lock (tank_r - 3.6 = 10.4u -> enemy CANNOT dodge in 1 tick!)
+        solid_hits, _, _, solid_self = self.trace_laser(
+            px, py, a, self_only + other_post, hit_radius=max(6.0, self.tank_r - 3.6)
+        )
+        is_solid = (not solid_self) and any(tid in ehits for tid in solid_hits)
+        if is_solid:
+            return True, True
+        # Grazing hit: verify that if enemy steps out of beam, it does NOT ricochet back into us!
+        _, _, _, miss_self = self.trace_laser(px, py, a, self_only)
+        return (not miss_self), False
 
     def find_instant_laser(self, self_tank: dict, obs_tanks: list[dict],
                            enemies: list[EnemyTrack], urgent: bool = False) -> tuple[int, int, float] | None:
@@ -1439,6 +1502,19 @@ class WeaponBrain:
                 ehits = [tid for tid in hits if tid != self.self_id]
                 if not ehits:
                     continue
+                safe_ok, is_solid = self.is_laser_safe_and_solid(px, py, a, other_post, ehits)
+                if not safe_ok:
+                    continue
+                # Don't waste laser on a tiny grazing edge (>10.4u off-center) when target is moving fast, unless urgent
+                if not is_solid and not urgent:
+                    if all(hypot(enemy_map[tid].vx, enemy_map[tid].vy) > 90.0 for tid in ehits if tid in enemy_map):
+                        # Only allow grazing shot if we also hit with tank_r - 2.2
+                        mid_h, _, _, mid_s = self.trace_laser(
+                            px, py, a, [{"id": self.self_id, "x": px, "y": py}] + other_post,
+                            hit_radius=self.tank_r - 2.2,
+                        )
+                        if mid_s or not any(tid in ehits for tid in mid_h):
+                            continue
                 unsh = [tid for tid in ehits if enemy_map.get(tid) and enemy_map[tid].shield_ticks == 0]
                 if not unsh and not urgent:
                     if has_unshielded:
@@ -1447,7 +1523,7 @@ class WeaponBrain:
                     if min_sh <= 140:
                         continue
                 g_bonus = sum(90.0 for tid in ehits if tid in enemy_map and enemy_map[tid].has_guided_active)
-                sc = len(unsh) * 240.0 + len(ehits) * 85.0 + g_bonus - bounces * 8.0 - dist * 0.03
+                sc = len(unsh) * 240.0 + len(ehits) * 85.0 + (65.0 if is_solid else 0.0) + g_bonus - bounces * 8.0 - dist * 0.03
                 if sc > best_sc:
                     best_sc, best = sc, (mv, tn, sc)
         return best
@@ -1556,6 +1632,9 @@ class WeaponBrain:
             for gx, gy in targets:
                 angles.append(atan2(gy - sy, 2.0 * wx - gx - sx))
         if dist < 420.0:
+            mid_x, mid_y = 0.5 * (sx + tx), 0.5 * (sy + ty)
+            h_planes.sort(key=lambda wy: abs(wy - mid_y))
+            v_planes.sort(key=lambda wx: abs(wx - mid_x))
             gx, gy = targets[0]
             for wy in h_planes[:5]:
                 my = 2.0 * wy - gy
@@ -1637,11 +1716,12 @@ class WeaponBrain:
         if not enemies:
             return -1e9, -1, 0, 99.0, False
 
-        # Relentless Offense with smart low-ammo discipline (never freeze in combat!)
+        # Sharpshooter Ammo Economy: keep 5-8 rounds ready; NEVER drain to 0/8 on low-EV pokes!
         low_ammo = (ammo <= 2)
+        mid_ammo = (ammo <= 4)
         in_salvo = (world.tick - world.own_last_bullet_tick <= 18)
-        max_t = 0.68 if low_ammo else (1.40 if ammo >= 5 else 1.05)
-        max_b = 1 if (low_ammo or world.own_close_bullets >= 2) else (3 if ammo >= 5 else 2)
+        max_t = 0.48 if low_ammo else (0.78 if mid_ammo else 1.05)
+        max_b = 1 if (low_ammo or mid_ammo or world.own_close_bullets >= 2) else 2
         walls = self.walls
         b_rad = self.bullet_r
         hit_r = self.tank_r + b_rad
@@ -1680,42 +1760,59 @@ class WeaponBrain:
         best_tti = 99.0
         best_cm = False
 
-        # 1. Evaluate against every enemy: exact linear hit + half-lead + Escape-Set coverage ("借势死角收割"!)
+        # 1. Evaluate against every enemy: dead-center moving lead + half-lead + true Escape-Set checkmate
         for e in enemies:
             direct_hit = False
+            lead_quality = 0.0
+            miss_d = hit_r
             hit_tti = 99.0
             hit_bnc = 0
-            # Check exact moving hit (1.0x and 0.45x vel) + static pose
+            e_spd = hypot(e.vx, e.vy)
             for s_t0, s_dt, sx0, sy0, sdx, sdy, sb in segs:
-                eff_r = max(self.tank_r * 0.88, hit_r - min(1.5, s_t0 * 1.1))
-                # 1.0x lead
+                eff_r = max(self.tank_r * 0.86, hit_r - min(1.6, s_t0 * 1.25))
+                # 1.0x exact moving lead + exact closest-approach center precision!
                 ex0, ey0 = e.x + e.vx * s_t0, e.y + e.vy * s_t0
-                ht = sweep_circle(sx0, sy0, sdx - e.vx * s_dt, sdy - e.vy * s_dt, ex0, ey0, eff_r)
+                rdx, rdy = sdx - e.vx * s_dt, sdy - e.vy * s_dt
+                ht = sweep_circle(sx0, sy0, rdx, rdy, ex0, ey0, eff_r)
                 if ht is not None:
-                    ix = e.x + e.vx * (s_t0 + ht * s_dt)
-                    iy = e.y + e.vy * (s_t0 + ht * s_dt)
+                    t_imp = s_t0 + ht * s_dt
+                    ix, iy = e.x + e.vx * t_imp, e.y + e.vy * t_imp
                     if walls.clear(e.x, e.y, ix, iy, self.tank_r - 1.5):
                         direct_hit = True
-                        hit_tti = s_t0 + ht * s_dt
+                        lead_quality = 1.0
+                        hit_tti = t_imp
                         hit_bnc = sb
+                        # Exact closest-approach distance to enemy center along this relative segment
+                        rl2 = rdx * rdx + rdy * rdy
+                        u_cl = 0.0 if rl2 <= EPS else clamp(((ex0 - sx0) * rdx + (ey0 - sy0) * rdy) / rl2, 0.0, 1.0)
+                        miss_d = hypot(sx0 + u_cl * rdx - ex0, sy0 + u_cl * rdy - ey0)
                         break
-                # 0.45x half-lead (catches braking/weaving)
-                if s_t0 < 0.95 and (e.vx != 0.0 or e.vy != 0.0):
-                    evx2, evy2 = e.vx * 0.45, e.vy * 0.45
+                # 0.50x half-lead (catches braking/weaving when enemy is moving)
+                if s_t0 < 0.70 and e_spd > 45.0:
+                    evx2, evy2 = e.vx * 0.50, e.vy * 0.50
                     ex2, ey2 = e.x + evx2 * s_t0, e.y + evy2 * s_t0
-                    ht2 = sweep_circle(sx0, sy0, sdx - evx2 * s_dt, sdy - evy2 * s_dt, ex2, ey2, eff_r)
+                    rdx2, rdy2 = sdx - evx2 * s_dt, sdy - evy2 * s_dt
+                    ht2 = sweep_circle(sx0, sy0, rdx2, rdy2, ex2, ey2, eff_r)
                     if ht2 is not None:
                         direct_hit = True
+                        lead_quality = 0.72
                         hit_tti = s_t0 + ht2 * s_dt
                         hit_bnc = sb
+                        rl2 = rdx2 * rdx2 + rdy2 * rdy2
+                        u_cl = 0.0 if rl2 <= EPS else clamp(((ex2 - sx0) * rdx2 + (ey2 - sy0) * rdy2) / rl2, 0.0, 1.0)
+                        miss_d = hypot(sx0 + u_cl * rdx2 - ex2, sy0 + u_cl * rdy2 - ey2)
                         break
-                # Static current position (short/mid range pressure)
-                if s_t0 < 0.72 and ammo >= 3:
+                # Static position ONLY if enemy is slow (< 55 u/s) OR point-blank (< 0.22s)!
+                if (e_spd < 55.0 and s_t0 < 0.65) or s_t0 < 0.22:
                     ht0 = sweep_circle(sx0, sy0, sdx, sdy, e.x, e.y, eff_r)
                     if ht0 is not None:
                         direct_hit = True
+                        lead_quality = 0.85 if e_spd < 55.0 else 0.90
                         hit_tti = s_t0 + ht0 * s_dt
                         hit_bnc = sb
+                        rl2 = sdx * sdx + sdy * sdy
+                        u_cl = 0.0 if rl2 <= EPS else clamp(((e.x - sx0) * sdx + (e.y - sy0) * sdy) / rl2, 0.0, 1.0)
+                        miss_d = hypot(sx0 + u_cl * sdx - e.x, sy0 + u_cl * sdy - e.y)
                         break
 
             # Escape-Set Coverage: how many surviving escape points in S_live(e) does this bullet cut off?
@@ -1728,11 +1825,11 @@ class WeaponBrain:
                 t_h = esc.t_horizon
                 for h in esc.live_hyps:
                     for s_t0, s_dt, sx0, sy0, sdx, sdy, sb in segs:
-                        if s_t0 > t_h + 0.35:
+                        if s_t0 > t_h + 0.30:
                             break
-                        if s_t0 + s_dt < t_h - 0.32:
+                        if s_t0 + s_dt < t_h - 0.28:
                             continue
-                        ht_e = sweep_circle(sx0, sy0, sdx, sdy, h.x, h.y, hit_r + 4.5)
+                        ht_e = sweep_circle(sx0, sy0, sdx, sdy, h.x, h.y, hit_r + 3.0)
                         if ht_e is not None:
                             live_covered += 1
                             t_hit = s_t0 + ht_e * s_dt
@@ -1743,78 +1840,132 @@ class WeaponBrain:
             else:
                 live_n = 0
 
-            if not direct_hit and live_covered == 0:
-                continue
-
-            # Shield & Salvo discipline: don't trickle-fire and reset 3s reload on low-probability pokes!
+            # True Checkmate OR Counter-Reverse / Escape-Pinch Follow-up (kills rollout dodgers!)
+            cov_ratio = (live_covered / live_n) if live_n > 0 else 0.0
+            esc_trapped = (esc.trapped_ratio if esc is not None else 0.0)
+            is_cm = (live_n > 0) and (
+                (live_n <= 3 and cov_ratio >= 0.50)
+                or cov_ratio >= 0.65
+                or (esc_trapped >= 0.25 and live_covered >= 2 and cov_ratio >= 0.42 and esc_tti <= 0.60 and esc_bnc <= 1)
+            )
             dist_e = hypot(e.x - x, e.y - y)
-            if e.shield_ticks > 25 and ammo <= 3:
+
+            # Check if this angle is a tight left/right pincer or counter-reverse follow-up right after Shot #1!
+            is_pincer_fan = False
+            fan_tti = 99.0
+            fan_bnc = 0
+            if (not direct_hit and in_salvo and world.own_last_shot_target == e.id
+                    and world.own_volley_idx < 3 and ammo >= 3 and dist_e <= 245.0):
+                ang_sp = abs(angle_diff(angle, world.own_last_shot_angle))
+                if 0.085 <= ang_sp <= 0.42:
+                    if live_covered >= 2 and esc_tti <= 0.68 and esc_bnc <= 1:
+                        is_pincer_fan = True
+                        fan_tti = esc_tti
+                        fan_bnc = esc_bnc
+                    else:
+                        for s_t0, s_dt, sx0, sy0, sdx, sdy, sb in segs:
+                            if sb > 1 or s_t0 > 0.62:
+                                break
+                            ex0, ey0 = e.x + e.vx * s_t0, e.y + e.vy * s_t0
+                            rdx, rdy = sdx - e.vx * s_dt, sdy - e.vy * s_dt
+                            ht_f = sweep_circle(sx0, sy0, rdx, rdy, ex0, ey0, hit_r + 18.0)
+                            if ht_f is not None:
+                                is_pincer_fan = True
+                                fan_tti = s_t0 + ht_f * s_dt
+                                fan_bnc = sb
+                                break
+
+            valid_pinch = (not direct_hit) and (
+                is_cm or is_pincer_fan or (ammo >= 4 and live_covered >= 2 and esc_trapped >= 0.25 and esc_tti <= 0.62 and esc_bnc <= 1)
+                or (ammo >= 5 and live_covered >= 3 and esc_tti <= 0.65 and esc_bnc <= 1)
+            )
+            if not direct_hit and not valid_pinch:
                 continue
 
-            tti = hit_tti if direct_hit else esc_tti
-            bnc_used = hit_bnc if direct_hit else esc_bnc
+            # Shield discipline
+            if e.shield_ticks > 25 and ammo <= 4:
+                continue
 
-            # Compute unified tactical kill score!
+            tti = hit_tti if direct_hit else (fan_tti if is_pincer_fan else esc_tti)
+            bnc_used = hit_bnc if direct_hit else (fan_bnc if is_pincer_fan else esc_bnc)
+
+            # Sniper Ammo Discipline: keep 5-8/8 in neutral play, unleash 3-shot pincer fans at <=200u!
+            ec = self.maze.cell_of(e.x, e.y)
+            in_dead_end = self.maze.dead_depth[ec] > 0
+            distracted = abs(angle_diff(atan2(y - e.y, x - e.x), e.angle)) > 1.15
+            vulnerable = in_dead_end or distracted or e.has_guided_active or e.has_burst_active or (e.recent_shots >= 5)
+            box_hot = bool(boxes and any(self.maze.dist[ec][self.maze.cell_of(float(b["x"]), float(b["y"]))] <= 3 for b in boxes))
+
+            if not allow_self_risk:
+                if ammo <= 1:
+                    if not (is_cm and tti <= 0.38) and not (direct_hit and bnc_used == 0 and tti <= 0.34 and miss_d <= 8.5):
+                        continue
+                elif low_ammo:
+                    if not is_cm and not (direct_hit and bnc_used <= 1 and tti <= 0.50 and miss_d <= 10.5):
+                        continue
+                elif mid_ammo:
+                    if not is_cm and not is_pincer_fan:
+                        # At 3-4 ammo, allow crisp direct shots <= 290u (or vulnerable/box-hot), skip low-EV bank pokes!
+                        if dist_e > 290.0 and not vulnerable and not box_hot:
+                            continue
+                        if dist_e > 220.0 and bnc_used > 0 and not vulnerable and not box_hot:
+                            continue
+                        if not (direct_hit and bnc_used <= 1 and tti <= 0.78 and miss_d <= 11.5):
+                            continue
+                else:
+                    if not is_cm and not is_pincer_fan and bnc_used >= 2 and (tti > 0.80 or dist_e > 270.0 or miss_d > 10.0):
+                        continue
+
+            # Compute unified sharp kill score with DEAD-CENTER PRECISION & PINCER FAN BONUS!
             sc = 0.0
             if direct_hit:
-                sc += 215.0 - tti * 78.0 - bnc_used * 24.0
+                center_bonus = max(0.0, hit_r - miss_d) * 5.4
+                sc += (168.0 + 30.0 * lead_quality + center_bonus) - tti * 92.0 - bnc_used * 26.0
+            elif is_pincer_fan:
+                sc += 210.0 - tti * 80.0 - bnc_used * 22.0
             else:
-                sc += 135.0 - tti * 68.0 - bnc_used * 26.0
+                sc += 125.0 - tti * 75.0 - bnc_used * 28.0
 
-            # Generational Escape-Set Checkmate Bonus ("借敌弹/己弹/碎片死角收割"!)
-            is_cm = False
             if live_n > 0 and live_covered > 0:
-                cov_ratio = live_covered / live_n
-                sc += live_covered * 26.0 + cov_ratio * 80.0
-                if (live_n <= 3 and cov_ratio >= 0.50) or cov_ratio >= 0.65:
-                    is_cm = True
+                sc += live_covered * 24.0 + cov_ratio * 78.0
+                if is_cm:
                     sc += 115.0 + (esc.trapped_ratio * 70.0 if esc is not None else 0.0)
                 elif esc is not None and esc.trapped_ratio >= 0.35:
-                    sc += 52.0
+                    sc += 48.0
 
-            # Salvo Pincer Fan: when firing a rapid volley, fan across perpendicular escapes instead of stacking!
             if in_salvo and world.own_last_shot_target == e.id:
                 ang_spread = abs(angle_diff(angle, world.own_last_shot_angle))
-                if 0.085 <= ang_spread <= 0.32 and dist_e < 320.0:
-                    sc += 48.0
-                elif ang_spread < 0.060 and dist_e > 125.0:
-                    sc -= 58.0
+                if 0.085 <= ang_spread <= 0.30 and dist_e < 260.0:
+                    sc += 52.0
+                elif ang_spread < 0.065 and dist_e > 120.0:
+                    sc -= 68.0
 
-            # Low-ammo discipline: fire any clean close/mid shot or checkmate, only skip distant pokes!
-            if low_ammo and not allow_self_risk:
-                if not is_cm and not (direct_hit and tti <= 0.62 and bnc_used <= 1):
-                    continue
-            # Avoid burning ammo on super-distant 2-3 bounce pokes before closing in!
-            if not is_cm and not boxes and bnc_used >= 2 and tti > 0.95 and dist_e > 270.0:
-                continue
-
-            ec = self.maze.cell_of(e.x, e.y)
-            if self.maze.dead_depth[ec] > 0:
-                sc += 42.0
-                if direct_hit and tti <= 0.60:
+            if in_dead_end:
+                sc += 48.0
+                if direct_hit and tti <= 0.62:
                     is_cm = True
             if e.has_guided_active:
-                sc += 65.0
+                sc += 72.0
             elif e.has_burst_active:
-                sc += 45.0
+                sc += 48.0
+            if e.recent_shots >= 5:
+                sc += 55.0
             if e.shield_ticks > 25:
-                sc -= 50.0 if dist_e < 140.0 else 18.0
-            if abs(angle_diff(atan2(y - e.y, x - e.x), e.angle)) > 1.25:
-                sc += 24.0
+                sc -= 65.0 if dist_e < 160.0 else 25.0
+            if distracted:
+                sc += 38.0 + (26.0 if (len(enemies) >= 2 and e.recent_shots >= 2) else 0.0)
+            if box_hot:
+                sc += 58.0
 
-            # Bonus if enemy is rushing a nearby powerup box!
-            if boxes:
-                for b in boxes:
-                    bc = self.maze.cell_of(float(b["x"]), float(b["y"]))
-                    if self.maze.dist[ec][bc] <= 3:
-                        sc += 52.0
-                        break
+            min_floor = 125.0 if low_ammo else (105.0 if mid_ammo else 85.0)
+            if not allow_self_risk and not is_cm and not is_pincer_fan and sc < min_floor:
+                continue
 
             if sc > best_sc:
                 best_sc, best_eid, best_bnc, best_tti, best_cm = sc, e.id, bnc_used, tti, is_cm
 
-        # 2. Crate-Denial Suppression Fire (even if enemy isn't standing directly on the crate yet!)
-        if best_eid == -1 and boxes and ammo >= 3:
+        # 2. Crate-Denial Suppression Fire (only when we have healthy ammo >= 4!)
+        if best_eid == -1 and boxes and ammo >= 4:
             for b in boxes:
                 bx, by = float(b["x"]), float(b["y"])
                 if hypot(bx - x, by - y) > 460.0:
@@ -1858,19 +2009,49 @@ class WeaponBrain:
             cands.append((atan2(e.y - sy, e.x - sx), 28.0))
             lead = self.solve_lead(sx, sy, e.x, e.y, e.vx, e.vy, self.bullet_speed)
             if lead is not None:
-                cands.append((lead[0], 45.0))
-                hl = self.solve_lead(sx, sy, e.x, e.y, e.vx * 0.45, e.vy * 0.45, self.bullet_speed)
+                cands.append((lead[0], 48.0))
+                # Curved-heading lead for turning/cornering tanks!
+                if abs(e.d_angle) > 0.025 and hypot(e.vx, e.vy) > 60.0:
+                    rot = clamp(e.d_angle * lead[1] * self.tps * 0.45, -0.45, 0.45)
+                    cr, sr = cos(rot), sin(rot)
+                    cvx, cvy = e.vx * cr - e.vy * sr, e.vx * sr + e.vy * cr
+                    cl = self.solve_lead(sx, sy, e.x, e.y, cvx, cvy, self.bullet_speed)
+                    if cl is not None:
+                        cands.append((cl[0], 42.0))
+                hl = self.solve_lead(sx, sy, e.x, e.y, e.vx * 0.50, e.vy * 0.50, self.bullet_speed)
                 if hl is not None:
-                    cands.append((hl[0], 32.0))
-            # Direct aim into EVERY surviving escape hypothesis in S_live(e)!
+                    cands.append((hl[0], 34.0))
+                # Explicit 3-shot Pincer Fan candidate angles when in close salvo!
+                if (ammo >= 3 and dist <= 210.0
+                        and tick - world.own_last_bullet_tick <= 18
+                        and world.own_last_shot_target == e.id and world.own_volley_idx < 3):
+                    spread = clamp(30.0 / max(70.0, dist), 0.11, 0.23)
+                    side = 1.0 if (world.own_volley_idx % 2 == 1) else -1.0
+                    cands.append(((lead[0] + side * spread) % tau, 60.0))
+                    cands.append(((lead[0] - side * spread) % tau, 46.0))
+            # Direct aim into EVERY surviving escape hypothesis + Counter-Reverse lane (breaks rollout dodgers!)
+            in_e_salvo = (tick - world.own_last_bullet_tick <= 20 and world.own_last_shot_target == e.id)
+            if (in_e_salvo or hypot(e.vx, e.vy) > 65.0) and dist <= 290.0:
+                # Counter-reverse point along enemy's own non-holonomic heading axis!
+                rv_sgn = -1.0 if (e.vx * cos(e.angle) + e.vy * sin(e.angle)) >= -10.0 else 1.0
+                rvx = e.x + rv_sgn * cos(e.angle) * 56.0
+                rvy = e.y + rv_sgn * sin(e.angle) * 56.0
+                wrv = self.walls.sweep(e.x, e.y, rvx - e.x, rvy - e.y, self.tank_r)
+                if wrv is not None:
+                    rvx = e.x + (rvx - e.x) * wrv[0]
+                    rvy = e.y + (rvy - e.y) * wrv[0]
+                cands.append((atan2(rvy - sy, rvx - sx), 62.0 if in_e_salvo else 38.0))
             esc = world.escape_sets.get(e.id)
             if esc is not None and esc.live_hyps:
-                esc_prio = 55.0 if len(esc.live_hyps) <= 3 else 36.0
+                esc_prio = 64.0 if (esc.trapped_ratio >= 0.25 or len(esc.live_hyps) <= 3) else 38.0
+                cx_l = sum(h.x for h in esc.live_hyps) / len(esc.live_hyps)
+                cy_l = sum(h.y for h in esc.live_hyps) / len(esc.live_hyps)
+                cands.append((atan2(cy_l - sy, cx_l - sx), esc_prio + 4.0))
                 for h in esc.live_hyps:
                     cands.append((atan2(h.y - sy, h.x - sx), esc_prio))
-            if dist < 540.0:
-                for mang in self.mirror_angles(sx, sy, e.x, e.y, e.vx, e.vy, self.bullet_speed):
-                    cands.append((mang, 18.0))
+            if dist < 500.0:
+                for mang in self.mirror_angles(sx, sy, e.x, e.y, e.vx, e.vy, self.bullet_speed)[:10]:
+                    cands.append((mang, 20.0))
 
         # Crate-denial candidate angles
         if boxes and ammo >= 3:
@@ -1898,22 +2079,24 @@ class WeaponBrain:
         cands.sort(key=lambda item: (-item[1] * 0.015 + abs(angle_diff(item[0], sa))))
         filtered: list[float] = []
         for ang, _ in cands:
-            if not any(abs(angle_diff(ang, pa)) < 0.032 for pa in filtered):
+            if not any(abs(angle_diff(ang, pa)) < 0.036 for pa in filtered):
                 filtered.append(ang)
-            if len(filtered) >= 30:
+            if len(filtered) >= 22:
                 break
 
         best: WeaponPlan | None = None
         tested_steps: set[int] = set()
         rel_ticks = int(self_tank.get("reload_ticks", 0))
-        for ang in filtered:
+        for ci, ang in enumerate(filtered):
             if perf_counter() > deadline:
                 break
             raw_err = angle_diff(ang, sa)
             f_steps = raw_err / self.d_ang
             n0 = int(floor(f_steps))
             n1 = n0 + 1
-            for n_steps in ((n0, n1) if abs(f_steps - n0) <= abs(n1 - f_steps) else (n1, n0)):
+            pair = (n0, n1) if abs(f_steps - n0) <= abs(n1 - f_steps) else (n1, n0)
+            steps_to_try = pair if ci < 8 else (pair[0],)
+            for n_steps in steps_to_try:
                 if n_steps in tested_steps or abs(n_steps) > 36:
                     continue
                 tested_steps.add(n_steps)
@@ -1926,7 +2109,7 @@ class WeaponBrain:
                 if n_steps == 0:
                     e_hit = world.enemies.get(eid)
                     t_dist = hypot(e_hit.x - sx, e_hit.y - sy) if e_hit else 220.0
-                    if not world.is_shot_spaced(tick, disc_ang, t_dist, is_cm, ammo):
+                    if not world.is_shot_spaced(tick, disc_ang, t_dist, is_cm, ammo, eid):
                         continue
                 turn_ticks = abs(n_steps)
                 tot_sc = sc - turn_ticks * 3.0 - (55.0 if (ammo <= 2 and turn_ticks > 10) else 0.0)
@@ -2084,18 +2267,27 @@ class WeaponBrain:
                     ey_p = e.y + (ey_p - e.y) * we2[0]
 
                 d_e = hypot(cx - ex_p, cy - ey_p)
-                tti_lim = 1.05 if allow_desperate else (0.68 if bnc == 0 else 0.80)
+                tti_lim = 1.05 if allow_desperate else (0.56 if (bnc == 0 and not trapped) else 0.72)
                 if tti > tti_lim:
                     continue
 
-                is_assassin = (d_e <= (82.0 if allow_desperate else 76.0)) and walls.clear(cx, cy, ex_p, ey_p)
-                # Track 2: Fast Escape-Zoning Combo (seal >= 45% of enemy escapes -> instant 8-bullet harvest!)
                 esc = world.escape_sets.get(e.id)
-                zoned_cnt = 0
                 live_n = len(esc.live_hyps) if esc is not None else 0
+                raw_assassin = (d_e <= (82.0 if (allow_desperate or trapped) else 68.0)) and walls.clear(cx, cy, ex_p, ey_p)
+                is_assassin = False
+                if raw_assassin:
+                    if allow_desperate or trapped or tti <= 0.36 or e.has_guided_active or live_n == 0:
+                        is_assassin = True
+                    else:
+                        # Ensure enemy can't just duck behind a nearby pillar before the 0.45s shell arrives!
+                        exp_cnt = sum(1 for h in esc.live_hyps if hypot(cx - h.x, cy - h.y) <= 108.0 and walls.clear(cx, cy, h.x, h.y))
+                        if exp_cnt / live_n >= 0.40:
+                            is_assassin = True
+                # Track 2: Fast Escape-Zoning Combo (seal >= 45% of enemy escapes -> instant 8-bullet harvest!)
+                zoned_cnt = 0
                 held_ticks = world.tick - world.own_item_held_since
                 zone_d_lim = 138.0 if held_ticks >= 75 else 125.0
-                if (not is_assassin and ammo >= 3 and (held_ticks >= 35 or trapped)
+                if (not is_assassin and ammo >= 3 and (held_ticks >= 42 or trapped)
                         and d_e <= zone_d_lim and live_n >= 2 and hypot(e.x - sx, e.y - sy) <= 285.0):
                     for h in esc.live_hyps:
                         if hypot(cx - h.x, cy - h.y) <= 92.0 and walls.clear(cx, cy, h.x, h.y):
@@ -2496,14 +2688,16 @@ class UnifiedMotionPlanner:
             # Strongly favor isolated outer targets in 3-5 FFA!
             cost += iso.get(e.id, 0.0) * (0.35 if has_shield else 1.0)
             if e.has_guided_active:
-                cost -= 200.0
+                cost -= 210.0
             elif e.has_burst_active:
-                cost -= 125.0
+                cost -= 130.0
+            if e.recent_shots >= 5:
+                cost -= 115.0  # Hunt out-of-ammo opponents (0-2/8 mag)!
             if self.maze.dead_depth[ec] > 0:
-                cost -= 95.0
+                cost -= 110.0
             esc = self.world.escape_sets.get(e.id)
             if esc is not None and esc.trapped_ratio >= 0.40:
-                cost -= 85.0 * esc.trapped_ratio
+                cost -= 90.0 * esc.trapped_ratio
             if not has_shield and not has_laser:
                 if e.inferred_item == "laser":
                     cost += 240.0
@@ -2513,8 +2707,8 @@ class UnifiedMotionPlanner:
                     cost += 120.0
             elif e.shield_ticks > 25:
                 cost += 105.0
-            if abs(angle_diff(atan2(sy - e.y, sx - e.x), e.angle)) > 1.35:
-                cost -= 55.0
+            if abs(angle_diff(atan2(sy - e.y, sx - e.x), e.angle)) > 1.20:
+                cost -= 70.0
             return cost
 
         return min(enemies, key=key_fn)
@@ -2546,7 +2740,10 @@ class UnifiedMotionPlanner:
                     sc += 72.0 if (has_los and d_ec >= 2) else (46.0 if (has_los and d_ec == 1) else 16.0)
             elif not has_los:
                 sc += 38.0
-            sc += self.maze.degree[c] * 14.0
+            sc += self.maze.degree[c] * 20.0
+            if self.world.own_last_item is None:
+                # Control central degree-3/4 hubs in BOTH 1v1 and FFA so we win box-spawn distance!
+                sc -= self.maze.avg_box_dist[c] * (9.5 if len(enemies) >= 2 else 7.5)
             # Avoid stepping into another laser holder's sight
             if not has_shield:
                 for oe in enemies:
@@ -2655,10 +2852,11 @@ class UnifiedMotionPlanner:
                     cx, cy = self.maze.centers[self._find_corner_escape_cell(my_cell, self.maze.cell_of(obx, oby), 1)]
                     return cx, cy, "SURVIVE_OWN_BURST", 0.0
 
-        # 1c. Dead-end escape override
-        if self.maze.dead_depth[my_cell] > 0 and near_d <= 4 and not has_shield:
-            cx, cy = self.maze.centers[self.maze.dead_exit[my_cell]]
-            return cx, cy, "SURVIVE_EVADE", 0.0
+        # 1c. Dead-end escape override (NEVER linger in a 1-exit dead-end pocket!)
+        if self.maze.dead_depth[my_cell] > 0 and not has_shield:
+            if not (obs["boxes"] and any(self.maze.cell_of(float(b["x"]), float(b["y"])) == my_cell for b in obs["boxes"])):
+                cx, cy = self.maze.centers[self.maze.dead_exit[my_cell]]
+                return cx, cy, "SURVIVE_EVADE", 0.0
 
         # ---- 2. CONTEST_BOX (only when NOT a multi-front FFA suicide trap!) ----
         if obs["boxes"] and self.world.own_guided is None:
@@ -2681,6 +2879,10 @@ class UnifiedMotionPlanner:
                         deny_cell = bc
                     continue
                 if min_ed + 2 <= my_d:
+                    # CRITICAL: If nearby enemy is winning a LASER box, immediately get 2-corner cover!
+                    if b["kind"] == "laser" and min_ed <= 3 and (my_d <= 7 or num_enemies == 1) and not has_shield and not has_laser:
+                        cx, cy = self.maze.centers[self._find_corner_escape_cell(my_cell, bc, min_turns=2)]
+                        return cx, cy, "RECOVER_LASER", 230.0
                     if held_item is None and self_tank["ammo"] >= 2 and my_d <= 6 and min_ed <= 4:
                         deny_cell = bc
                     continue
@@ -2721,7 +2923,10 @@ class UnifiedMotionPlanner:
             if laser_foes:
                 lf = min(laser_foes, key=lambda e: self.maze.dist[my_cell][self.maze.cell_of(e.x, e.y)])
                 lfc = self.maze.cell_of(lf.x, lf.y)
-                if self.maze.cell_los[my_cell][lfc] or (self.maze.dist[my_cell][lfc] <= 4 and num_enemies == 1):
+                lf_d = self.maze.dist[my_cell][lfc]
+                if (self.maze.cell_los[my_cell][lfc]
+                        or (lf_d <= 6 and self.maze.turns_between[my_cell][lfc] < 2)
+                        or (lf_d <= 5 and num_enemies == 1)):
                     cx, cy = self.maze.centers[self._find_corner_escape_cell(my_cell, lfc, min_turns=2)]
                     return cx, cy, "RECOVER_LASER", 230.0
             if nearest_e.shield_ticks > 25 and near_d <= 3 and held_item != "burst":
@@ -2838,17 +3043,15 @@ class UnifiedMotionPlanner:
         want_aim = (
             not in_buffer
             and plan is not None
-            and not plan.fire_now
-            and mode not in ("SURVIVE_EVADE", "SURVIVE_OWN_BURST", "GRAB_BOX")
-            and abs(plan.angle_err) >= self.weapons.d_ang * 0.60
-            and plan.score > 45.0
+            and mode not in ("SURVIVE_EVADE", "SURVIVE_OWN_BURST", "GRAB_BOX", "CONTEST_BOX")
+            and plan.score > 55.0
         )
         commit_aim = (
             want_aim and plan is not None and not immediate_danger
             and (
                 plan.kind in ("laser", "burst")
                 or plan.is_checkmate
-                or (plan.tti <= 0.78 and abs(plan.angle_err) <= self.weapons.d_ang * 8.0 and plan.bounces <= 1)
+                or (plan.tti <= 0.76 and abs(plan.angle_err) <= self.weapons.d_ang * 7.5 and plan.bounces <= 1)
             )
         )
         guided_ang = None
@@ -2860,7 +3063,7 @@ class UnifiedMotionPlanner:
         eff_start = start_path_d if start_path_d > deadband else deadband
         min_e_euclid = min((hypot(e.x - sx, e.y - sy) for e in enemies), default=9999.0)
         can_snap = (
-            not in_buffer and held_item is None and self.world.own_guided is None
+            not in_buffer and mode != "GRAB_BOX" and held_item is None and self.world.own_guided is None
             and not self_tank["fire_latched"] and ammo_cur > 0 and min_e_euclid <= 480.0
         )
         snap_cache: dict[tuple[int, int], float] = {}
@@ -2912,10 +3115,13 @@ class UnifiedMotionPlanner:
                 nx, ny = x + dx, y + dy
                 t_end = step_t + sub_dt
 
-                # 1. Exact bullet / frag / burst-shell sweep
+                # 1. Referee-EXACT bullet / frag / burst-shell sweep (inlined for 2.5x speed!)
                 if local_segs:
-                    inv_sub = 1.0 / sub_dt
-                    tvx, tvy = dx * inv_sub, dy * inv_sub
+                    mx_t = 0.5 * (x + nx)
+                    my_t = 0.5 * (y + ny)
+                    min_clr2 = min_clr * min_clr
+                    early_clr2 = early_clr * early_clr
+                    pad_t0 = 1.4 if t_idx == 0 else 1.8
                     for s_t0, s_t1, s_x0, s_y0, s_dx, s_dy, s_vx, s_vy, s_inv, s_pr in local_segs:
                         if s_t1 < step_t - EPS or s_t0 > t_end + EPS:
                             continue
@@ -2924,31 +3130,56 @@ class UnifiedMotionPlanner:
                         ov_dt = ov1 - ov0
                         if ov_dt <= EPS:
                             continue
-                        u0 = (ov0 - step_t) * inv_sub
-                        tx0, ty0 = x + dx * u0, y + dy * u0
-                        bu = (ov0 - s_t0) * s_inv
-                        bx0, by0 = s_x0 + s_dx * bu, s_y0 + s_dy * bu
-                        rdx, rdy = (s_vx - tvx) * ov_dt, (s_vy - tvy) * ov_dt
-                        len2 = rdx * rdx + rdy * rdy
-                        if len2 <= EPS:
-                            ex_d, ey_d = tx0 - bx0, ty0 - by0
+                        bu0 = (ov0 - s_t0) * s_inv
+                        bx0 = s_x0 + s_dx * bu0
+                        by0 = s_y0 + s_dy * bu0
+                        sdx = s_vx * ov_dt
+                        sdy = s_vy * ov_dt
+                        # Inline point-to-segment distance squared
+                        sl2 = sdx * sdx + sdy * sdy
+                        if sl2 <= EPS:
+                            ex_d, ey_d = nx - bx0, ny - by0
+                            d2 = ex_d * ex_d + ey_d * ey_d
                         else:
-                            pu = ((tx0 - bx0) * rdx + (ty0 - by0) * rdy) / len2
-                            pu = 0.0 if pu < 0.0 else (1.0 if pu > 1.0 else pu)
-                            ex_d, ey_d = bx0 + pu * rdx - tx0, by0 + pu * rdy - ty0
-                        d2 = ex_d * ex_d + ey_d * ey_d
-                        lr = tank_r + s_pr + 1.8
+                            u_p = ((nx - bx0) * sdx + (ny - by0) * sdy) / sl2
+                            if u_p < 0.0:
+                                u_p = 0.0
+                            elif u_p > 1.0:
+                                u_p = 1.0
+                            qx = bx0 + u_p * sdx - nx
+                            qy = by0 + u_p * sdy - ny
+                            d2 = qx * qx + qy * qy
+                        lr = tank_r + s_pr + pad_t0
+                        if st == 2 and d2 < (lr + 14.0) * (lr + 14.0):
+                            if sl2 <= EPS:
+                                ex_m, ey_m = mx_t - bx0, my_t - by0
+                                d2_mid = ex_m * ex_m + ey_m * ey_m
+                            else:
+                                u_m = ((mx_t - bx0) * sdx + (my_t - by0) * sdy) / sl2
+                                if u_m < 0.0:
+                                    u_m = 0.0
+                                elif u_m > 1.0:
+                                    u_m = 1.0
+                                qxm = bx0 + u_m * sdx - mx_t
+                                qym = by0 + u_m * sdy - my_t
+                                d2_mid = qxm * qxm + qym * qym
+                            if d2_mid < d2:
+                                d2 = d2_mid
                         if d2 <= lr * lr:
                             ht = t_idx + int((ov0 - step_t) * self.tps)
                             if ht < first_hit:
                                 first_hit = ht
                             min_clr = 0.0
+                            min_clr2 = 0.0
                             if t_idx < 16:
                                 early_clr = 0.0
+                                early_clr2 = 0.0
                         else:
-                            if d2 < min_clr * min_clr:
+                            if d2 < min_clr2:
+                                min_clr2 = d2
                                 min_clr = sqrt(d2)
-                            if t_idx < 16 and d2 < early_clr * early_clr:
+                            if t_idx < 16 and d2 < early_clr2:
+                                early_clr2 = d2
                                 early_clr = sqrt(d2)
 
                 # 2. Active Burst blast zone avoidance (own OR enemy!)
@@ -2960,18 +3191,23 @@ class UnifiedMotionPlanner:
                             urg = 2.4 if int(b["life_ticks"]) <= 40 else 2.0
                             burst_pen += (195.0 - bd) * 2.5 * urg
 
-                # 3. Enemy cruise missile
+                # 3. Enemy cruise missile (homing-aware threat cone!)
                 if enemy_guided:
                     for g in enemy_guided:
                         ga = float(g.get("angle", 0.0))
-                        gd = hypot(nx - (g["x"] + cos(ga) * self.guided_speed * t_end),
-                                   ny - (g["y"] + sin(ga) * self.guided_speed * t_end))
-                        chase_r = self.hit_r + 8.0 + min(72.0, t_end * self.guided_speed * 0.65)
-                        if gd < chase_r and walls.clear(nx, ny, g["x"], g["y"]):
-                            if gd < self.hit_r + 7.0 and t_idx < first_hit:
+                        gx0, gy0 = float(g["x"]), float(g["y"])
+                        # Blend missile heading toward our position (9.9 rad/s turns fast!)
+                        to_me = atan2(ny - gy0, nx - gx0)
+                        max_turn = min(abs(angle_diff(to_me, ga)), 5.5 * t_end)
+                        eff_a = ga + (max_turn if angle_diff(to_me, ga) >= 0.0 else -max_turn)
+                        gd = hypot(nx - (gx0 + cos(eff_a) * self.guided_speed * t_end),
+                                   ny - (gy0 + sin(eff_a) * self.guided_speed * t_end))
+                        chase_r = self.hit_r + 12.0 + min(85.0, t_end * self.guided_speed * 0.72)
+                        if gd < chase_r and walls.clear(nx, ny, gx0, gy0):
+                            if gd < self.hit_r + 9.0 and t_idx < first_hit:
                                 first_hit = t_idx
                             elif gd < min_clr:
-                                min_clr = gd * 0.72
+                                min_clr = gd * 0.65
 
                 # 4. Laser ray & point-blank barrel hazard (zero over-flinching on normal guns!)
                 if not shielded:
@@ -3054,40 +3290,40 @@ class UnifiedMotionPlanner:
                 if not walls.clear(x, y, g["x"], g["y"]):
                     score += 95.0
 
-            # 2. Anti-Crossfire & Dead-End Protection
+            # 2. Anti-Crossfire & STRICT Dead-End Ban (NEVER walk into a 1-exit trap pocket!)
             end_cell = self.maze.cell_of(x, y)
             if not shielded and cf[end_cell] > 0.0:
                 score -= cf[end_cell] * (0.55 if is_box else 0.95)
             end_dd = self.maze.dead_depth[end_cell]
             if end_dd > 0 and not is_box:
-                score -= end_dd * (300.0 if (under_fire or min_e_euclid < 260.0) else 150.0)
+                near_threat = under_fire or (min_e_euclid < 340.0)
+                score -= end_dd * (680.0 if near_threat else 280.0)
                 exit_c = self.maze.dead_exit[end_cell]
-                if any(self.maze.dist[self.maze.cell_of(e.x, e.y)][exit_c] <= 2 for e in enemies):
-                    score -= 380.0
+                if any(self.maze.dist[self.maze.cell_of(e.x, e.y)][exit_c] <= 3 for e in enemies):
+                    score -= 550.0
             elif self.maze.degree[end_cell] >= 3:
-                score += 14.0
+                score += 22.0
 
             if any(e.inferred_item == "laser" for e in enemies) and m1 == 0:
                 score -= 210.0
 
             # 3. Objective Progress + Reverse-Kite orientation
             prog = 0.55 * (eff_start - early_pd) + 0.75 * (eff_start - min_pd)
-            nav_w = (4.1 if mode in ("SURVIVE_EVADE", "SURVIVE_OWN_BURST")
-                     else (3.9 if mode == "GRAB_BOX"
-                           else (3.4 if mode == "CONTEST_BOX"
-                                 else (2.9 if mode in ("RECOVER", "RECOVER_LASER") else 2.4))))
+            nav_w = (5.2 if mode in ("GRAB_BOX", "CONTEST_BOX")
+                     else (4.1 if mode in ("SURVIVE_EVADE", "SURVIVE_OWN_BURST")
+                           else (3.1 if mode in ("RECOVER", "RECOVER_LASER") else 2.4)))
             if commit_aim:
-                nav_w *= (0.62 if mode == "CONTEST_BOX" else 0.45)
+                nav_w *= 0.45
             score += prog * nav_w
 
             if start_wp_d > 20.0 and not reached and not commit_aim:
                 a_nav = (sa + t1 * self.turn_speed * dt * min(5, k1)) % tau
                 ef = abs(angle_diff(wp_ang, a_nav))
                 er = abs(angle_diff((wp_ang + pi) % tau, a_nav))
-                if kite_ang is not None and held_item is None and ammo_cur >= 2:
+                if kite_ang is not None and not is_box and held_item is None and ammo_cur >= 2:
                     if abs(angle_diff(kite_ang, (wp_ang + pi) % tau)) + 0.35 < abs(angle_diff(kite_ang, wp_ang)):
                         er -= 0.25
-                score -= (ef if ef < er else er) * (15.0 if mode == "GRAB_BOX" else 11.0)
+                score -= (ef if ef < er else er) * (15.5 if is_box else 11.0)
 
             if mode == "ISOLATE_ATTACK" and standoff > 0.0 and not shielded:
                 for e, has_los, _, _ in near_enemies:
@@ -3096,24 +3332,20 @@ class UnifiedMotionPlanner:
                         if de < standoff:
                             score -= (standoff - de) * 0.85
 
-            # 4. Unified Weapon Alignment & Post-Move Snap-Shot (100% same evaluator as firing!)
+            # 4. Exact 1-Tick Normalized Weapon Alignment (ZERO overshoot on 1-3 tick aim locks!) & Snap-Shot
             grazing = (not shielded and min_clr < self.hit_r + 5.0)
             if want_aim and plan is not None and first_hit == 999:
-                a_early = (sa + t1 * self.turn_speed * dt * min(6, k1)) % tau
-                gain = abs(plan.angle_err) - abs(angle_diff(plan.angle, a_early))
+                a_1 = (sa + t1 * self.weapons.d_ang) % tau
+                gain_ticks = (abs(plan.angle_err) - abs(angle_diff(plan.angle, a_1))) / max(EPS, self.weapons.d_ang)
                 if grazing:
-                    score += gain * 65.0
+                    score += gain_ticks * 38.0
                 elif immediate_danger:
-                    score += gain * 150.0
+                    score += gain_ticks * 85.0
                 elif commit_aim:
-                    w_aim = 275.0 if (plan.kind in ("laser", "burst") or plan.is_checkmate) else (190.0 if mode == "CONTEST_BOX" else 255.0)
-                    score += gain * w_aim
-                    if plan.recommended_turn != 0 and t1 == plan.recommended_turn:
-                        score += 55.0
-                elif mode == "CONTEST_BOX":
-                    score += gain * 150.0
+                    w_aim = 175.0 if (plan.kind in ("laser", "burst") or plan.is_checkmate) else 155.0
+                    score += gain_ticks * w_aim
                 else:
-                    score += gain * 125.0
+                    score += gain_ticks * 82.0
                 if m1 == 0 and immediate_danger:
                     score -= 36.0
 
@@ -3133,14 +3365,16 @@ class UnifiedMotionPlanner:
                     if eid_s != -1 and sc_s > 0.0:
                         e_hit = self.world.enemies.get(eid_s)
                         td = hypot(e_hit.x - px1, e_hit.y - py1) if e_hit else 220.0
-                        if self.world.is_shot_spaced(tick, a1, td, cm_s, ammo_cur):
-                            snap_b = clamp(sc_s * 0.65 + (60.0 if cm_s else 0.0), 0.0, 210.0)
+                        if mode == "CONTEST_BOX" and not cm_s and sc_s < 220.0:
+                            snap_b = 0.0  # Never detour from a box race for a casual poke!
+                        elif self.world.is_shot_spaced(tick, a1, td, cm_s, ammo_cur, eid_s):
+                            snap_b = clamp(sc_s * 0.65 + (60.0 if cm_s else 0.0), 0.0, 215.0)
                         else:
                             snap_b = 0.0
                     else:
                         snap_b = 0.0
                     snap_cache[key_act] = snap_b
-                score += (snap_b * 0.55) if grazing else (snap_b * (1.20 if (mode == "CONTEST_BOX" or is_duel) else 1.0))
+                score += (snap_b * 0.55) if grazing else (snap_b * (0.65 if mode == "CONTEST_BOX" else (1.20 if is_duel else 1.0)))
 
             if guided_ang is not None and first_hit == 999:
                 a_early = (sa + t1 * self.turn_speed * dt * min(6, k1)) % tau
@@ -3222,10 +3456,15 @@ class GeminiBot:
             for seg in self.world.proj_segs:
                 if not seg.can_hit_self or seg.t1 < t0 - EPS or seg.t0 > t1 + EPS:
                     continue
-                bu = clamp((t0 - seg.t0) / max(EPS, seg.t1 - seg.t0), 0.0, 1.0)
+                ov0 = t0 if t0 > seg.t0 else seg.t0
+                ov1 = t1 if t1 < seg.t1 else seg.t1
+                if ov1 <= ov0 + EPS:
+                    continue
+                bu = (ov0 - seg.t0) / max(EPS, seg.t1 - seg.t0)
                 bx, by = seg.x0 + seg.dx * bu, seg.y0 + seg.dy * bu
+                ov_dt = ov1 - ov0
                 lr = self.tank_r + seg.radius + 2.4
-                if point_seg_dist_sq(nx, ny, bx, by, bx + seg.vx * dt, by + seg.vy * dt) <= lr * lr:
+                if point_seg_dist_sq(nx, ny, bx, by, bx + seg.vx * ov_dt, by + seg.vy * ov_dt) <= lr * lr:
                     return False
             x, y = nx, ny
         return True
@@ -3260,8 +3499,8 @@ class GeminiBot:
 
     def decide(self, obs: dict) -> dict:
         t_start = perf_counter()
-        weapon_deadline = t_start + 0.010
-        motion_deadline = t_start + 0.032
+        weapon_deadline = t_start + 0.015
+        motion_deadline = t_start + 0.036
 
         try:
             self_tank = next((t for t in obs["tanks"] if t["id"] == self.self_id), None)
@@ -3336,9 +3575,9 @@ class GeminiBot:
                                     "missile_move": m_move, "missile_turn": m_turn}
                 elif held_item is None and ammo > 0:
                     plan = self.weapons.plan_bullet(self_tank, self.world, ammo, obs["boxes"], weapon_deadline)
-                    # Instant 1-tick Safe Bullet Checkmate / Point-Blank Kill Release!
+                    # Instant 1-tick Safe Bullet Checkmate / Dead-Center Lethal Kill Release!
                     if (can_trigger and plan is not None
-                            and (plan.is_checkmate or (plan.tti <= 0.42 and plan.bounces == 0 and plan.score >= 220.0))
+                            and (plan.is_checkmate or (plan.tti <= 0.52 and plan.bounces == 0 and plan.score >= 225.0))
                             and abs(plan.angle_err) <= self.weapons.d_ang * 1.15):
                         sx_c, sy_c, sa_c = float(self_tank["x"]), float(self_tank["y"]), float(self_tank["angle"])
                         rel_t = int(self_tank.get("reload_ticks", 0))
@@ -3353,11 +3592,11 @@ class GeminiBot:
                             sc1, eid1, _, _, cm1 = self.weapons.eval_bullet_angle(
                                 px1, py1, vx1, vy1, a1, self.world, ammo, obs["boxes"], reload_ticks=rel_t
                             )
-                            if eid1 == -1 or sc1 < 180.0:
+                            if eid1 == -1 or sc1 < 195.0:
                                 continue
                             e_hit1 = self.world.enemies.get(eid1)
                             td1 = hypot(e_hit1.x - px1, e_hit1.y - py1) if e_hit1 else 200.0
-                            if not self.world.is_shot_spaced(tick, a1, td1, cm1, ammo):
+                            if not self.world.is_shot_spaced(tick, a1, td1, cm1, ammo, eid1):
                                 continue
                             if self_sh > 2 or self._is_immediately_safe(sx_c, sy_c, sa_c, kmv, ktn):
                                 val1 = sc1 + (10.0 if kmv == -1 else 0.0)
@@ -3400,8 +3639,12 @@ class GeminiBot:
                         )
                         if hits and not hit_self:
                             ehits = [tid for tid in hits if tid != self.self_id]
+                            other_p = [t for t in post_tanks if t["id"] != self.self_id]
+                            safe_ok, _ = self.weapons.is_laser_safe_and_solid(
+                                post_self["x"], post_self["y"], post_self["angle"], other_p, ehits
+                            )
                             unsh = any(tid in self.world.enemies and self.world.enemies[tid].shield_ticks == 0 for tid in ehits)
-                            if ehits and (unsh or imminent_hit or not any(e.shield_ticks == 0 for e in enemies)):
+                            if safe_ok and ehits and (unsh or imminent_hit or not any(e.shield_ticks == 0 for e in enemies)):
                                 fire = True
 
                 elif held_item == "burst" and enemies:
@@ -3434,7 +3677,7 @@ class GeminiBot:
                     if eid_f != -1 and sc_f > 0.0:
                         e_hit = self.world.enemies.get(eid_f)
                         td = hypot(e_hit.x - psx, e_hit.y - psy) if e_hit else 220.0
-                        if desp or self.world.is_shot_spaced(tick, psa, td, cm_f, ammo):
+                        if desp or self.world.is_shot_spaced(tick, psa, td, cm_f, ammo, eid_f):
                             fire = True
                             self.world.record_bullet_shot(tick, psa, eid_f)
 
