@@ -55,7 +55,8 @@ def ready(bot, request, timeout):
     return None
 
 
-def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None):
+def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None,
+               on_step=None, on_decision=None):
     game = Game(plan.arena, rules, range(len(bots)), plan.item_seed)
     failures = [0] * len(bots)
     due_at = [0] * len(bots)
@@ -94,12 +95,16 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None):
                 except ValueError:
                     error = "invalid_action"
             failures[seat] = failures[seat] + 1 if error else 0
+            if on_decision is not None:
+                on_decision(seat, game.tick, getattr(bots[seat], "last_latency_ms", None), error)
             if error == "process_exit" or failures[seat] >= FAILURE_LIMIT:
                 forfeits[seat] = error
             else:
                 held[seat] = action
                 due_at[seat] = game.tick + action.hold_ticks
         penalties.update(forfeits)
+        if on_step is not None:
+            on_step(game, held, forfeits)
         game.step(held, forfeits)
         if observe is not None:
             observe(game)

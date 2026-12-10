@@ -1,14 +1,40 @@
-"""SQLite storage for completed local rounds, referee events, and structured analytics."""
+"""SQLite storage (WAL mode) for local rounds, semantic events, replays, and rich analytics."""
 
 from collections import defaultdict
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from json import dumps, loads
+from math import ceil
 from pathlib import Path
 from sqlite3 import Row, connect
 from tempfile import TemporaryDirectory
+from threading import Lock, local as thread_local
 
-from .analytics import CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS
+from .analytics import (
+    CAUSE_DETAIL_LABELS,
+    CAUSE_LABELS,
+    FACTOR_LABELS,
+    PHASE_LABELS,
+    POSTURE_LABELS,
+    TERRAIN_DETAIL_LABELS,
+    TERRAIN_LABELS,
+    WEAPON_LABELS,
+    cached_terrain_topology,
+    classify_cause_detail,
+    classify_death_phase,
+    classify_postures,
+    classify_tactical_factors,
+    classify_terrain_detail,
+)
+from .rules import CELL_SIZE, COLORS
+
+PERSISTED_EVENT_KINDS = frozenset({
+    "box_spawned", "box_expired", "pickup", "used", "shield_blocked",
+    "laser", "burst_exploded", "eliminated", "forfeit", "finished",
+})
+NOISE_EVENT_KINDS = ("shot", "bounce", "projectile_end", "reloaded")
+POWERUP_KINDS = ("laser", "shield", "burst", "guided")
+ITEM_LABELS = {"laser": "反弹激光", "shield": "无敌护盾", "burst": "爆裂弹", "guided": "手控弹"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS series (
@@ -82,10 +108,59 @@ CREATE TABLE IF NOT EXISTS round_stats (
     zero_ammo_ticks INTEGER NOT NULL DEFAULT 0,
     ammo_sum INTEGER NOT NULL DEFAULT 0,
     dead_end_ticks INTEGER NOT NULL DEFAULT 0,
+    death_order INTEGER NOT NULL DEFAULT 0,
+    elim_tick INTEGER,
+    distance_moved REAL NOT NULL DEFAULT 0,
+    move_fwd_ticks INTEGER NOT NULL DEFAULT 0,
+    move_rev_ticks INTEGER NOT NULL DEFAULT 0,
+    turn_ticks INTEGER NOT NULL DEFAULT 0,
+    item_hold_ticks INTEGER NOT NULL DEFAULT 0,
+    shield_active_ticks INTEGER NOT NULL DEFAULT 0,
+    powerup_json TEXT NOT NULL DEFAULT '{}',
+    decisions INTEGER NOT NULL DEFAULT 0,
+    latency_avg_ms REAL,
+    latency_p95_ms REAL,
+    latency_max_ms REAL,
+    timeouts INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (series_id, round_number, seat),
     FOREIGN KEY (series_id, round_number) REFERENCES rounds(series_id, number)
 );
+CREATE TABLE IF NOT EXISTS replays (
+    series_id TEXT NOT NULL,
+    round_number INTEGER NOT NULL,
+    format_version INTEGER NOT NULL DEFAULT 1,
+    codec TEXT NOT NULL DEFAULT 'zlib',
+    ticks INTEGER NOT NULL,
+    seat_count INTEGER NOT NULL,
+    action_blob BLOB NOT NULL,
+    forfeits_json TEXT NOT NULL DEFAULT '{}',
+    final_hash TEXT NOT NULL,
+    raw_bytes INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (series_id, round_number),
+    FOREIGN KEY (series_id, round_number) REFERENCES rounds(series_id, number)
+);
+CREATE INDEX IF NOT EXISTS idx_round_stats_bot ON round_stats(bot_name);
+CREATE INDEX IF NOT EXISTS idx_eliminations_victim ON eliminations(victim_name);
+CREATE INDEX IF NOT EXISTS idx_eliminations_killer ON eliminations(killer_name);
+CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind);
 """
+
+_ROUND_STATS_MIGRATIONS = (
+    ("death_order", "INTEGER NOT NULL DEFAULT 0"),
+    ("elim_tick", "INTEGER"),
+    ("distance_moved", "REAL NOT NULL DEFAULT 0"),
+    ("move_fwd_ticks", "INTEGER NOT NULL DEFAULT 0"),
+    ("move_rev_ticks", "INTEGER NOT NULL DEFAULT 0"),
+    ("turn_ticks", "INTEGER NOT NULL DEFAULT 0"),
+    ("item_hold_ticks", "INTEGER NOT NULL DEFAULT 0"),
+    ("shield_active_ticks", "INTEGER NOT NULL DEFAULT 0"),
+    ("powerup_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("decisions", "INTEGER NOT NULL DEFAULT 0"),
+    ("latency_avg_ms", "REAL"),
+    ("latency_p95_ms", "REAL"),
+    ("latency_max_ms", "REAL"),
+    ("timeouts", "INTEGER NOT NULL DEFAULT 0"),
+)
 
 
 def now():
@@ -128,24 +203,138 @@ def add_deaths(counts, events):
                 counts[seat] = 1
 
 
+def _safe_loads_dict(raw):
+    if not raw:
+        return {}
+    try:
+        parsed = loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
 class LocalHistory:
-    def __init__(self, path):
+    def __init__(self, path, *, keep_open=False):
         self.path = Path(path).resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.connection() as db:
-            db.executescript(SCHEMA)
-            cols = {row["name"] for row in db.execute("PRAGMA table_info(entrants)")}
-            if "deaths" not in cols:
-                db.execute("ALTER TABLE entrants ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0")
-                db.execute("UPDATE entrants SET deaths = CASE WHEN state != 'alive' THEN 1 ELSE 0 END")
+        self._keep_open = keep_open
+        self._tls = thread_local()
+        self._conn_lock = Lock()
+        self._open_conns = []
+        with closing(connect(self.path, timeout=5.0)) as init_db:
+            init_db.execute("PRAGMA journal_mode = WAL")
+            init_db.execute("PRAGMA synchronous = NORMAL")
+            init_db.execute("PRAGMA foreign_keys = ON")
+            init_db.executescript(SCHEMA)
+            ent_cols = {row[1] for row in init_db.execute("PRAGMA table_info(entrants)")}
+            if "deaths" not in ent_cols:
+                init_db.execute("ALTER TABLE entrants ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0")
+                init_db.execute("UPDATE entrants SET deaths = CASE WHEN state != 'alive' THEN 1 ELSE 0 END")
+            rs_cols = {row[1] for row in init_db.execute("PRAGMA table_info(round_stats)")}
+            for col_name, col_def in _ROUND_STATS_MIGRATIONS:
+                if col_name not in rs_cols:
+                    init_db.execute(f"ALTER TABLE round_stats ADD COLUMN {col_name} {col_def}")
+            init_db.commit()
+
+    def _open_conn(self):
+        db = connect(self.path, timeout=5.0)
+        db.row_factory = Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA synchronous = NORMAL")
+        db.execute("PRAGMA busy_timeout = 5000")
+        return db
+
+    def close(self):
+        with self._conn_lock:
+            conns, self._open_conns = self._open_conns, []
+        self._tls = thread_local()
+        for db in conns:
+            try:
+                db.close()
+            except Exception:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
 
     @contextmanager
     def connection(self):
-        with closing(connect(self.path)) as db:
-            db.row_factory = Row
-            db.execute("PRAGMA foreign_keys = ON")
-            with db:
-                yield db
+        if not self._keep_open:
+            with closing(self._open_conn()) as db:
+                with db:
+                    yield db
+            return
+        db = getattr(self._tls, "conn", None)
+        if db is None:
+            db = self._open_conn()
+            self._tls.conn = db
+            with self._conn_lock:
+                self._open_conns.append(db)
+        with db:
+            yield db
+
+    def _disk_bytes(self):
+        total = 0
+        for suffix in ("", "-wal", "-shm"):
+            candidate = Path(str(self.path) + suffix)
+            try:
+                if candidate.is_file():
+                    total += candidate.stat().st_size
+            except OSError:
+                pass
+        return total
+
+    def db_stats(self):
+        with self.connection() as db:
+            series_count = db.execute("SELECT COUNT(*) FROM series").fetchone()[0]
+            round_count = db.execute("SELECT COUNT(*) FROM rounds").fetchone()[0]
+            elim_count = db.execute("SELECT COUNT(*) FROM eliminations").fetchone()[0]
+            event_count = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            placeholders = ",".join("?" for _ in NOISE_EVENT_KINDS)
+            noise_count = db.execute(
+                f"SELECT COUNT(*) FROM events WHERE kind IN ({placeholders})", NOISE_EVENT_KINDS
+            ).fetchone()[0]
+            rp = db.execute(
+                "SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(action_blob)), 0) AS comp, "
+                "COALESCE(SUM(raw_bytes), 0) AS raw FROM replays"
+            ).fetchone()
+        return {
+            "file_bytes": self._disk_bytes(),
+            "series_count": series_count,
+            "round_count": round_count,
+            "elimination_count": elim_count,
+            "event_count": event_count,
+            "noise_event_count": noise_count,
+            "semantic_event_count": max(0, event_count - noise_count),
+            "replay_count": rp["n"],
+            "replay_bytes": rp["comp"],
+            "replay_raw_bytes": rp["raw"],
+        }
+
+    def compact_noise_events(self):
+        """Delete high-frequency legacy noise rows from events and VACUUM the database."""
+        before = self._disk_bytes()
+        placeholders = ",".join("?" for _ in NOISE_EVENT_KINDS)
+        with self.connection() as db:
+            cursor = db.execute(f"DELETE FROM events WHERE kind IN ({placeholders})", NOISE_EVENT_KINDS)
+            deleted = cursor.rowcount
+        self.close()
+        with closing(connect(self.path, timeout=15.0, isolation_level=None)) as db:
+            db.execute("PRAGMA busy_timeout = 15000")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        after = self._disk_bytes()
+        return {
+            "deleted_rows": deleted,
+            "before_bytes": before,
+            "after_bytes": after,
+            "saved_bytes": max(0, before - after),
+            "stats": self.db_stats(),
+        }
 
     def create(self, series_id, mode, seed, engine, ruleset, rules, roster):
         with self.connection() as db:
@@ -172,10 +361,12 @@ class LocalHistory:
             return {tuple(map(tuple, loads(row["arena_json"])["walls"])) for row in rows}
 
     def save_round(self, series_id, plan, record, events, kills, deaths=None,
-                   eliminations=None, round_stats=None):
+                   eliminations=None, round_stats=None, replay=None):
         result = record["result"]
         if deaths is None:
             deaths = [0 if st == "alive" else 1 for st in result["states"]]
+        if replay is None and isinstance(record, dict):
+            replay = record.get("replay")
         with self.connection() as db:
             db.execute(
                 """INSERT INTO rounds VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -190,11 +381,12 @@ class LocalHistory:
                 [(series_id, plan.number, seat, score[0], kills[seat], deaths[seat], result["states"][seat],
                   record["forfeits"].get(seat)) for seat, score in enumerate(result["scores"])],
             )
-            db.executemany(
-                "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)",
-                [(series_id, plan.number, sequence, event["tick"], event["kind"], pack(event))
-                 for sequence, event in enumerate(events)],
-            )
+            if events:
+                db.executemany(
+                    "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)",
+                    [(series_id, plan.number, sequence, event["tick"], event["kind"], pack(event))
+                     for sequence, event in enumerate(events)],
+                )
             if eliminations:
                 db.executemany(
                     """INSERT INTO eliminations (
@@ -229,8 +421,15 @@ class LocalHistory:
                            series_id, round_number, seat, bot_name, bot_sha,
                            placement, survival_ticks, shots_fired, self_kills,
                            boxes_picked, items_used, shield_blocks,
-                           zero_ammo_ticks, ammo_sum, dead_end_ticks
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                           zero_ammo_ticks, ammo_sum, dead_end_ticks,
+                           death_order, elim_tick, distance_moved,
+                           move_fwd_ticks, move_rev_ticks, turn_ticks,
+                           item_hold_ticks, shield_active_ticks, powerup_json,
+                           decisions, latency_avg_ms, latency_p95_ms, latency_max_ms, timeouts
+                       ) VALUES (
+                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                       )""",
                     [(
                         series_id, plan.number, s["seat"], s["bot_name"], s.get("bot_sha"),
                         int(s["placement"]), int(s["survival_ticks"]),
@@ -238,33 +437,175 @@ class LocalHistory:
                         int(s.get("boxes_picked", 0)), int(s.get("items_used", 0)),
                         int(s.get("shield_blocks", 0)), int(s.get("zero_ammo_ticks", 0)),
                         int(s.get("ammo_sum", 0)), int(s.get("dead_end_ticks", 0)),
+                        int(s.get("death_order", 0)), s.get("elim_tick"),
+                        round(float(s.get("distance_moved", 0.0)), 1),
+                        int(s.get("move_fwd_ticks", 0)), int(s.get("move_rev_ticks", 0)),
+                        int(s.get("turn_ticks", 0)), int(s.get("item_hold_ticks", 0)),
+                        int(s.get("shield_active_ticks", 0)),
+                        s["powerup_json"] if isinstance(s.get("powerup_json"), str)
+                        else pack(s.get("powerups", {})),
+                        int(s.get("decisions", 0)),
+                        s.get("latency_avg_ms"), s.get("latency_p95_ms"), s.get("latency_max_ms"),
+                        int(s.get("timeouts", 0)),
                     ) for s in round_stats],
+                )
+            if replay is not None:
+                db.execute(
+                    """INSERT INTO replays (
+                           series_id, round_number, format_version, codec, ticks,
+                           seat_count, action_blob, forfeits_json, final_hash, raw_bytes
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        series_id, plan.number,
+                        int(replay.get("format_version", 1)),
+                        str(replay.get("codec", "zlib")),
+                        int(replay["ticks"]), int(replay["seat_count"]),
+                        replay["action_blob"],
+                        replay.get("forfeits_json", "{}"),
+                        str(replay.get("final_hash", "")),
+                        int(replay.get("raw_bytes", 0)),
+                    ),
                 )
 
     def settle(self, series_id):
         with self.connection() as db:
             db.execute("UPDATE series SET settled_at = ? WHERE id = ? AND settled_at IS NULL", (now(), series_id))
 
+    def _format_series_row(self, row):
+        record = dict(row)
+        roster = loads(record.pop("roster_json"))
+        record["practice"] = is_practice(roster)
+        record["player"] = next((entry["name"] for entry in roster if entry["kind"] == "human"), None)
+        record["versions"] = [
+            {"name": entry["name"], "sha8": roster_sha8(entry)}
+            for entry in roster if entry.get("controller") == "strategy"
+        ]
+        return record
+
     def list_series(self):
         with self.connection() as db:
             rows = db.execute(
                 """SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.roster_json,
-                          COUNT(r.number) AS completed_rounds
-                   FROM series s LEFT JOIN rounds r ON r.series_id = s.id
+                          COUNT(DISTINCT r.number) AS completed_rounds,
+                          COUNT(DISTINCT rp.round_number) AS replay_rounds
+                   FROM series s
+                   LEFT JOIN rounds r ON r.series_id = s.id
+                   LEFT JOIN replays rp ON rp.series_id = s.id
                    GROUP BY s.id ORDER BY s.started_at DESC, s.rowid DESC"""
             )
-            history = []
-            for row in rows:
-                record = dict(row)
-                roster = loads(record.pop("roster_json"))
-                record["practice"] = is_practice(roster)
-                record["player"] = next((entry["name"] for entry in roster if entry["kind"] == "human"), None)
-                record["versions"] = [
-                    {"name": entry["name"], "sha8": roster_sha8(entry)}
-                    for entry in roster if entry.get("controller") == "strategy"
-                ]
-                history.append(record)
-            return history
+            return [self._format_series_row(row) for row in rows]
+
+    def list_series_page(self, *, page=1, page_size=15, ruleset=None, mode=None, status=None):
+        page = max(1, int(page))
+        page_size = max(1, min(50, int(page_size)))
+        clauses, params = [], []
+        if ruleset:
+            clauses.append("s.ruleset = ?")
+            params.append(ruleset)
+        if mode:
+            clauses.append("s.mode = ?")
+            params.append(mode)
+        if status == "settled":
+            clauses.append("s.settled_at IS NOT NULL")
+        elif status == "active":
+            clauses.append("s.settled_at IS NULL")
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        with self.connection() as db:
+            rulesets = [r["ruleset"] for r in db.execute(
+                "SELECT DISTINCT ruleset FROM series ORDER BY ruleset DESC"
+            )]
+            modes = [r["mode"] for r in db.execute(
+                "SELECT DISTINCT mode FROM series ORDER BY mode"
+            )]
+            total = db.execute(f"SELECT COUNT(*) FROM series s {where}", params).fetchone()[0]
+            total_pages = max(1, ceil(total / page_size)) if total else 1
+            page = min(page, total_pages)
+            offset = (page - 1) * page_size
+            rows = db.execute(
+                f"""SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.roster_json,
+                           COUNT(DISTINCT r.number) AS completed_rounds,
+                           COUNT(DISTINCT rp.round_number) AS replay_rounds
+                    FROM series s
+                    LEFT JOIN rounds r ON r.series_id = s.id
+                    LEFT JOIN replays rp ON rp.series_id = s.id
+                    {where}
+                    GROUP BY s.id
+                    ORDER BY s.started_at DESC, s.rowid DESC
+                    LIMIT ? OFFSET ?""",
+                (*params, page_size, offset),
+            )
+            items = [self._format_series_row(row) for row in rows]
+        return {
+            "items": items,
+            "page": page,
+            "page_size": page_size,
+            "total": total,
+            "total_pages": total_pages,
+            "filters": {
+                "rulesets": rulesets,
+                "modes": modes,
+                "ruleset": ruleset or "",
+                "mode": mode or "",
+                "status": status or "",
+            },
+            "db_stats": self.db_stats(),
+        }
+
+    def get_replay_bundle(self, series_id, round_number):
+        """Load everything needed to reconstruct and display a single round replay."""
+        series = self.lookup(series_id)
+        if series is None:
+            return None
+        with self.connection() as db:
+            round_row = db.execute(
+                """SELECT number, map_seed, item_seed, arena_json, duration_ticks, reason, completed_at
+                   FROM rounds WHERE series_id = ? AND number = ?""",
+                (series_id, round_number),
+            ).fetchone()
+            if round_row is None:
+                return None
+            replay_row = db.execute(
+                """SELECT format_version, codec, ticks, seat_count, action_blob,
+                          forfeits_json, final_hash, raw_bytes
+                   FROM replays WHERE series_id = ? AND round_number = ?""",
+                (series_id, round_number),
+            ).fetchone()
+            if replay_row is None:
+                return None
+            elims = [dict(r) for r in db.execute(
+                """SELECT seq, tick, victim_seat, victim_name, killer_seat, killer_name,
+                          is_self_kill, weapon, bounces, shield_pierced, shooter_dist,
+                          terrain_tag, dead_end_depth, cause_tag, victim_ammo, victim_item
+                   FROM eliminations WHERE series_id = ? AND round_number = ? ORDER BY seq""",
+                (series_id, round_number),
+            )]
+            rstats = [dict(r) for r in db.execute(
+                """SELECT seat, bot_name, placement, survival_ticks, death_order, elim_tick,
+                          shots_fired, self_kills, boxes_picked, items_used, shield_blocks,
+                          distance_moved, latency_avg_ms, latency_p95_ms
+                   FROM round_stats WHERE series_id = ? AND round_number = ? ORDER BY seat""",
+                (series_id, round_number),
+            )]
+            replay_nums = [r["round_number"] for r in db.execute(
+                "SELECT round_number FROM replays WHERE series_id = ? ORDER BY round_number",
+                (series_id,),
+            )]
+        return {
+            "series": series,
+            "round": {
+                "number": round_row["number"],
+                "map_seed": round_row["map_seed"],
+                "item_seed": round_row["item_seed"],
+                "arena": loads(round_row["arena_json"]),
+                "duration_ticks": round_row["duration_ticks"],
+                "reason": round_row["reason"],
+                "completed_at": round_row["completed_at"],
+            },
+            "replay": dict(replay_row),
+            "eliminations": elims,
+            "round_stats": rstats,
+            "replay_rounds": replay_nums,
+        }
 
     def export(self):
         with TemporaryDirectory() as temporary:
@@ -277,12 +618,43 @@ class LocalHistory:
         series = self.lookup(series_id)
         if series is None:
             return None
+        tps = float(series["rules"].get("ticks_per_second", 60))
+        tank_r = float(series["rules"].get("tank", {}).get("radius", 14.0))
         with self.connection() as db:
-            rounds = {row["number"]: {**dict(row), "entrants": [], "eliminations": []} for row in db.execute(
-                """SELECT number, map_seed, duration_ticks, reason, completed_at FROM rounds
-                   WHERE series_id = ? ORDER BY number""", (series_id,))}
+            replay_map = {
+                row["round_number"]: row["sz"]
+                for row in db.execute(
+                    "SELECT round_number, LENGTH(action_blob) AS sz FROM replays WHERE series_id = ?",
+                    (series_id,),
+                )
+            }
+            round_topos = {}
+            rounds = {}
+            for row in db.execute(
+                """SELECT number, map_seed, arena_json, duration_ticks, reason, completed_at FROM rounds
+                   WHERE series_id = ? ORDER BY number""", (series_id,)
+            ):
+                rn = row["number"]
+                round_topos[rn] = cached_terrain_topology(row["arena_json"])
+                rounds[rn] = {
+                    "number": rn,
+                    "map_seed": row["map_seed"],
+                    "duration_ticks": row["duration_ticks"],
+                    "reason": row["reason"],
+                    "completed_at": row["completed_at"],
+                    "entrants": [],
+                    "eliminations": [],
+                    "stats": [],
+                    "semantic_events": [],
+                    "has_replay": rn in replay_map,
+                    "replay_bytes": replay_map.get(rn, 0),
+                }
             totals = [
-                dict(entry, seat=seat, score=0, kills=0, deaths=0, self_kills=0, sha8=roster_sha8(entry))
+                dict(
+                    entry, seat=seat, score=0, kills=0, deaths=0, self_kills=0,
+                    sha8=roster_sha8(entry), _stat_n=0, _place_sum=0, _surv_sum=0.0,
+                    _boxes=0, _shots=0, _lat_sum=0.0, _lat_n=0, _first_outs=0,
+                )
                 for seat, entry in enumerate(series["roster"])
             ]
             for row in db.execute(
@@ -294,23 +666,107 @@ class LocalHistory:
                 totals[entry["seat"]]["score"] += entry["score"]
                 totals[entry["seat"]]["kills"] += entry["kills"]
                 totals[entry["seat"]]["deaths"] += entry["deaths"]
+
             for row in db.execute(
-                """SELECT round_number, seat, self_kills FROM round_stats
-                   WHERE series_id = ?""", (series_id,)
+                """SELECT round_number, seat, bot_name, bot_sha, placement, survival_ticks,
+                          shots_fired, self_kills, boxes_picked, items_used, shield_blocks,
+                          zero_ammo_ticks, ammo_sum, dead_end_ticks,
+                          death_order, elim_tick, distance_moved,
+                          move_fwd_ticks, move_rev_ticks, turn_ticks,
+                          item_hold_ticks, shield_active_ticks, powerup_json,
+                          decisions, latency_avg_ms, latency_p95_ms, latency_max_ms, timeouts
+                   FROM round_stats WHERE series_id = ? ORDER BY round_number, placement, seat""",
+                (series_id,),
             ):
-                totals[row["seat"]]["self_kills"] += row["self_kills"]
+                item = dict(row)
+                rn = item.pop("round_number")
+                seat = item["seat"]
+                dur = max(1, rounds[rn]["duration_ticks"]) if rn in rounds else 1
+                surv_s = item["survival_ticks"] / max(1.0, tps)
+                move_tot = item["move_fwd_ticks"] + item["move_rev_ticks"]
+                item["survival_s"] = round(surv_s, 1)
+                item["survival_pct"] = round(min(100.0, 100.0 * item["survival_ticks"] / dur), 1)
+                item["avg_speed"] = round(item["distance_moved"] / surv_s, 1) if (surv_s > 0 and item["distance_moved"] > 0) else None
+                item["reverse_pct"] = round(100.0 * item["move_rev_ticks"] / move_tot, 1) if move_tot > 0 else None
+                item["powerups"] = _safe_loads_dict(item.pop("powerup_json", "{}"))
+                if rn in rounds:
+                    rounds[rn]["stats"].append(item)
+                t = totals[seat]
+                t["self_kills"] += item["self_kills"]
+                t["_stat_n"] += 1
+                t["_place_sum"] += item["placement"]
+                t["_surv_sum"] += surv_s
+                t["_boxes"] += item["boxes_picked"]
+                t["_shots"] += item["shots_fired"]
+                if item["death_order"] == 1:
+                    t["_first_outs"] += 1
+                if item["latency_avg_ms"] is not None and item["decisions"] > 0:
+                    t["_lat_sum"] += item["latency_avg_ms"] * item["decisions"]
+                    t["_lat_n"] += item["decisions"]
+
             for row in db.execute(
                 """SELECT round_number, seq, tick, victim_seat, victim_name, victim_sha,
                           killer_seat, killer_name, killer_sha, is_self_kill, weapon,
                           bounces, shield_pierced, shooter_dist, shooter_cell_dist,
-                          cell_degree, dead_end_depth, terrain_tag, nearby_enemies,
-                          victim_ammo, victim_item, victim_controlling, victim_speed, cause_tag
+                          death_x, death_y, cell_degree, dead_end_depth, terrain_tag,
+                          nearby_enemies, victim_ammo, victim_item, victim_controlling,
+                          victim_speed, cause_tag
                    FROM eliminations WHERE series_id = ? ORDER BY round_number, seq""", (series_id,)
             ):
                 item = dict(row)
                 rn = item.pop("round_number")
+                topo = round_topos.get(rn)
+                item["terrain_detail"] = classify_terrain_detail(
+                    topo, item["death_x"], item["death_y"],
+                    cell_degree=item["cell_degree"], dead_end_depth=item["dead_end_depth"],
+                )
+                item["postures"] = classify_postures(
+                    topo, item["death_x"], item["death_y"], item["victim_speed"], tank_radius=tank_r,
+                )
+                item["cause_detail"] = classify_cause_detail(
+                    item["cause_tag"], weapon=item["weapon"], bounces=item["bounces"],
+                    is_self_kill=bool(item["is_self_kill"]), shooter_dist=item["shooter_dist"],
+                )
                 if rn in rounds:
                     rounds[rn]["eliminations"].append(item)
+
+            sem_placeholders = ",".join("?" for _ in PERSISTED_EVENT_KINDS)
+            for row in db.execute(
+                f"""SELECT round_number, tick, kind, detail_json FROM events
+                    WHERE series_id = ? AND kind IN ({sem_placeholders})
+                    ORDER BY round_number, sequence""",
+                (series_id, *sorted(PERSISTED_EVENT_KINDS)),
+            ):
+                rn = row["round_number"]
+                if rn in rounds:
+                    detail = _safe_loads_dict(row["detail_json"])
+                    rounds[rn]["semantic_events"].append({
+                        "tick": row["tick"],
+                        "kind": row["kind"],
+                        "seat": detail.get("seat"),
+                        "item": detail.get("item"),
+                        "cause": detail.get("cause"),
+                        "reason": detail.get("reason"),
+                    })
+
+        total_rounds = len(rounds)
+        for entry in totals:
+            sn = entry.pop("_stat_n")
+            place_sum = entry.pop("_place_sum")
+            surv_sum = entry.pop("_surv_sum")
+            boxes = entry.pop("_boxes")
+            shots = entry.pop("_shots")
+            lat_sum = entry.pop("_lat_sum")
+            lat_n = entry.pop("_lat_n")
+            first_outs = entry.pop("_first_outs")
+            entry["win_rate"] = round(100.0 * entry["score"] / total_rounds, 1) if total_rounds else 0.0
+            entry["avg_placement"] = round(place_sum / sn, 2) if sn else None
+            entry["avg_survival_s"] = round(surv_sum / sn, 1) if sn else None
+            entry["boxes_picked"] = boxes if sn else None
+            entry["shots_fired"] = shots if sn else None
+            entry["first_outs"] = first_outs if sn else None
+            entry["latency_avg_ms"] = round(lat_sum / lat_n, 2) if lat_n else None
+
         ranking = sorted(totals, key=lambda entry: (-entry["score"], -entry["kills"], entry["deaths"]))
         place = 0
         for index, entry in enumerate(ranking):
@@ -319,15 +775,25 @@ class LocalHistory:
             entry["rank"] = place
         return {
             "id": series_id, "mode": series["mode"], "seed": series["seed"],
+            "ruleset": series["ruleset"],
             "started_at": series["started_at"], "settled_at": series["settled_at"],
             "practice": is_practice(series["roster"]),
             "ticks_per_second": series["rules"]["ticks_per_second"],
             "rounds": list(rounds.values()), "ranking": ranking,
-            "labels": {"weapon": WEAPON_LABELS, "terrain": TERRAIN_LABELS, "cause": CAUSE_LABELS},
+            "replay_count": len(replay_map),
+            "labels": {
+                "weapon": WEAPON_LABELS,
+                "terrain": TERRAIN_LABELS,
+                "terrain_detail": TERRAIN_DETAIL_LABELS,
+                "posture": POSTURE_LABELS,
+                "cause": CAUSE_LABELS,
+                "cause_detail": CAUSE_DETAIL_LABELS,
+                "item": ITEM_LABELS,
+            },
         }
 
     def analytics(self, *, ruleset=None, mode=None, group_by="model"):
-        """Aggregate cross-series performance, death causes, terrains, weapons, and matchup matrix."""
+        """Aggregate cross-series Elo, clutch, playstyle, powerup ROI, latency, deaths, and heatmap."""
         if group_by not in ("model", "version"):
             group_by = "model"
         with self.connection() as db:
@@ -338,8 +804,7 @@ class LocalHistory:
                 "SELECT DISTINCT mode FROM series ORDER BY mode"
             )]
 
-            clauses = []
-            params = []
+            clauses, params = [], []
             if ruleset:
                 clauses.append("s.ruleset = ?")
                 params.append(ruleset)
@@ -349,7 +814,8 @@ class LocalHistory:
             where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
 
             series_rows = db.execute(
-                f"SELECT s.id, s.mode, s.ruleset, s.rules_json, s.roster_json FROM series s {where}",
+                f"SELECT s.id, s.mode, s.ruleset, s.started_at, s.rules_json, s.roster_json "
+                f"FROM series s {where} ORDER BY s.started_at ASC, s.rowid ASC",
                 params,
             ).fetchall()
             series_meta = {}
@@ -359,26 +825,45 @@ class LocalHistory:
                 series_meta[row["id"]] = {
                     "roster": roster,
                     "tps": float(rules_pub.get("ticks_per_second", 60)),
+                    "tank_r": float(rules_pub.get("tank", {}).get("radius", 14.0)),
                     "practice": is_practice(roster),
+                    "started_at": row["started_at"],
                 }
 
-            total_rounds = db.execute(
-                f"SELECT COUNT(*) AS n FROM rounds r JOIN series s ON s.id = r.series_id {where}",
+            round_rows = db.execute(
+                f"""SELECT r.series_id, r.number, r.arena_json, r.duration_ticks, r.reason, r.completed_at
+                    FROM rounds r JOIN series s ON s.id = r.series_id {where}
+                    ORDER BY s.started_at ASC, s.rowid ASC, r.number ASC""",
                 params,
-            ).fetchone()["n"]
+            ).fetchall()
+            total_rounds = len(round_rows)
+            round_dur = {(r["series_id"], r["number"]): max(1, r["duration_ticks"]) for r in round_rows}
+            round_arena_json = {(r["series_id"], r["number"]): r["arena_json"] for r in round_rows}
+
+            replay_keys = {
+                (r["series_id"], r["round_number"])
+                for r in db.execute(
+                    f"SELECT rp.series_id, rp.round_number FROM replays rp JOIN series s ON s.id = rp.series_id {where}",
+                    params,
+                )
+            }
+            replay_count = len(replay_keys)
 
             def make_key(name, sha):
                 if group_by == "version" and sha:
                     return f"{name}@{sha}"
                 return name
 
-            # 1. Leaderboard from entrants LEFT JOIN round_stats
-            board = {}
+            # 1. Load entrants LEFT JOIN round_stats
             ent_rows = db.execute(
-                f"""SELECT e.series_id, e.round_number, e.seat, e.score, e.kills, e.deaths,
+                f"""SELECT e.series_id, e.round_number, e.seat, e.score, e.kills, e.deaths, e.state, e.forfeit,
                            rs.bot_name, rs.bot_sha, rs.placement, rs.survival_ticks,
                            rs.shots_fired, rs.self_kills, rs.boxes_picked, rs.items_used,
-                           rs.shield_blocks, rs.zero_ammo_ticks, rs.ammo_sum, rs.dead_end_ticks
+                           rs.shield_blocks, rs.zero_ammo_ticks, rs.ammo_sum, rs.dead_end_ticks,
+                           rs.death_order, rs.elim_tick, rs.distance_moved,
+                           rs.move_fwd_ticks, rs.move_rev_ticks, rs.turn_ticks,
+                           rs.item_hold_ticks, rs.shield_active_ticks, rs.powerup_json,
+                           rs.decisions, rs.latency_avg_ms, rs.latency_p95_ms, rs.latency_max_ms, rs.timeouts
                     FROM entrants e
                     JOIN series s ON s.id = e.series_id
                     LEFT JOIN round_stats rs
@@ -387,8 +872,26 @@ class LocalHistory:
                 params,
             ).fetchall()
 
+            board = {}
+            round_entries = defaultdict(list)
+            powerup_roi = {}
+
+            def ensure_roi(k):
+                roi = powerup_roi.get(k)
+                if roi is None:
+                    roi = {
+                        "items": {kind: {"picked": 0, "used": 0, "kills": 0, "blocks": 0} for kind in POWERUP_KINDS},
+                        "with_box_rounds": 0, "with_box_wins": 0,
+                        "no_box_rounds": 0, "no_box_wins": 0,
+                    }
+                    powerup_roi[k] = roi
+                return roi
+
+            ensure_roi("__ALL__")
+
             for row in ent_rows:
-                meta = series_meta.get(row["series_id"])
+                sid = row["series_id"]
+                meta = series_meta.get(sid)
                 if meta is None:
                     continue
                 seat = row["seat"]
@@ -400,23 +903,54 @@ class LocalHistory:
                 if acc is None:
                     acc = {
                         "key": key, "name": name, "sha8": sha if group_by == "version" else None,
+                        "color": None,
                         "shas": set(), "rounds": 0, "wins": 0, "kills": 0, "deaths": 0,
-                        "stat_rounds": 0, "placement_sum": 0, "survival_sec_sum": 0.0,
+                        "forfeits": 0, "stat_rounds": 0, "placement_sum": 0,
+                        "survival_sec_sum": 0.0, "survival_pct_sum": 0.0,
                         "shots_fired": 0, "self_kills": 0, "boxes_picked": 0,
                         "items_used": 0, "shield_blocks": 0,
                         "alive_ticks": 0, "zero_ammo_ticks": 0, "ammo_sum": 0, "dead_end_ticks": 0,
+                        "distance_moved": 0.0, "move_alive_sec": 0.0,
+                        "move_fwd_ticks": 0, "move_rev_ticks": 0, "turn_ticks": 0, "move_stat_ticks": 0,
+                        "item_hold_ticks": 0, "shield_active_ticks": 0,
+                        "decisions": 0, "lat_weighted_sum": 0.0, "lat_p95_list": [], "lat_max": None,
+                        "timeouts": 0,
+                        "top2_rounds": 0, "top2_eligible": 0,
+                        "clutch_wins": 0, "clutch_entries": 0,
+                        "first_bloods": 0, "first_blood_eligible": 0,
+                        "first_outs": 0, "first_out_eligible": 0,
+                        "multi_kill_rounds": 0,
                     }
                     board[key] = acc
                 if sha:
                     acc["shas"].add(sha)
+                if 0 <= seat < len(COLORS):
+                    acc["color"] = COLORS[seat]
                 acc["rounds"] += 1
                 acc["wins"] += row["score"]
                 acc["kills"] += row["kills"]
                 acc["deaths"] += row["deaths"]
+                if row["state"] == "forfeit" or row["forfeit"]:
+                    acc["forfeits"] += 1
+
+                r_key = (sid, row["round_number"])
+                dur = round_dur.get(r_key, 1)
+                tps = max(1.0, meta["tps"])
+                round_entries[r_key].append({
+                    "key": key,
+                    "seat": seat,
+                    "score": row["score"],
+                    "state": row["state"],
+                    "placement": row["placement"],
+                    "practice": meta["practice"],
+                })
+
                 if row["survival_ticks"] is not None:
                     acc["stat_rounds"] += 1
                     acc["placement_sum"] += row["placement"]
-                    acc["survival_sec_sum"] += row["survival_ticks"] / max(1.0, meta["tps"])
+                    surv_s = row["survival_ticks"] / tps
+                    acc["survival_sec_sum"] += surv_s
+                    acc["survival_pct_sum"] += min(100.0, 100.0 * row["survival_ticks"] / dur)
                     acc["shots_fired"] += row["shots_fired"]
                     acc["self_kills"] += row["self_kills"]
                     acc["boxes_picked"] += row["boxes_picked"]
@@ -426,65 +960,378 @@ class LocalHistory:
                     acc["zero_ammo_ticks"] += row["zero_ammo_ticks"]
                     acc["ammo_sum"] += row["ammo_sum"]
                     acc["dead_end_ticks"] += row["dead_end_ticks"]
+                    if row["distance_moved"] > 0 or row["move_fwd_ticks"] > 0 or row["move_rev_ticks"] > 0 or row["turn_ticks"] > 0:
+                        acc["distance_moved"] += row["distance_moved"]
+                        acc["move_alive_sec"] += surv_s
+                        acc["move_fwd_ticks"] += row["move_fwd_ticks"]
+                        acc["move_rev_ticks"] += row["move_rev_ticks"]
+                        acc["turn_ticks"] += row["turn_ticks"]
+                        acc["move_stat_ticks"] += row["survival_ticks"]
+                    acc["item_hold_ticks"] += row["item_hold_ticks"]
+                    acc["shield_active_ticks"] += row["shield_active_ticks"]
+                    if row["decisions"] > 0 and row["latency_avg_ms"] is not None:
+                        acc["decisions"] += row["decisions"]
+                        acc["lat_weighted_sum"] += row["latency_avg_ms"] * row["decisions"]
+                        if row["latency_p95_ms"] is not None:
+                            acc["lat_p95_list"].append(row["latency_p95_ms"])
+                        if row["latency_max_ms"] is not None:
+                            acc["lat_max"] = (
+                                row["latency_max_ms"]
+                                if acc["lat_max"] is None
+                                else max(acc["lat_max"], row["latency_max_ms"])
+                            )
+                    acc["timeouts"] += row["timeouts"]
 
-            leaderboard = []
-            for acc in board.values():
-                r_cnt = max(1, acc["rounds"])
-                sr_cnt = acc["stat_rounds"]
-                at = max(1, acc["alive_ticks"])
-                kd = acc["kills"] / acc["deaths"] if acc["deaths"] > 0 else float(acc["kills"])
-                leaderboard.append({
-                    "key": acc["key"],
-                    "name": acc["name"],
-                    "sha8": acc["sha8"],
-                    "version_count": len(acc["shas"]),
-                    "rounds": acc["rounds"],
-                    "wins": acc["wins"],
-                    "win_rate": round(100.0 * acc["wins"] / r_cnt, 1),
-                    "kills": acc["kills"],
-                    "deaths": acc["deaths"],
-                    "kd": round(kd, 2),
-                    "self_kills": acc["self_kills"] if sr_cnt else None,
-                    "avg_placement": round(acc["placement_sum"] / sr_cnt, 2) if sr_cnt else None,
-                    "avg_survival_s": round(acc["survival_sec_sum"] / sr_cnt, 1) if sr_cnt else None,
-                    "avg_ammo": round(acc["ammo_sum"] / at, 2) if sr_cnt else None,
-                    "zero_ammo_pct": round(100.0 * acc["zero_ammo_ticks"] / at, 1) if sr_cnt else None,
-                    "dead_end_pct": round(100.0 * acc["dead_end_ticks"] / at, 1) if sr_cnt else None,
-                    "boxes_picked": acc["boxes_picked"] if sr_cnt else None,
-                    "shield_blocks": acc["shield_blocks"] if sr_cnt else None,
-                    "stat_rounds": sr_cnt,
-                })
-            leaderboard.sort(key=lambda r: (-r["win_rate"], -r["wins"], -r["kd"], -r["kills"]))
+                    # Powerup ROI accumulation
+                    for target_k in (key, "__ALL__"):
+                        roi = ensure_roi(target_k)
+                        if row["boxes_picked"] > 0:
+                            roi["with_box_rounds"] += 1
+                            roi["with_box_wins"] += row["score"]
+                        else:
+                            roi["no_box_rounds"] += 1
+                            roi["no_box_wins"] += row["score"]
+                        pdata = _safe_loads_dict(row["powerup_json"])
+                        for kind in POWERUP_KINDS:
+                            kd = pdata.get(kind)
+                            if isinstance(kd, dict):
+                                slot = roi["items"][kind]
+                                slot["picked"] += int(kd.get("p", 0))
+                                slot["used"] += int(kd.get("u", 0))
+                                slot["kills"] += int(kd.get("k", 0))
+                                slot["blocks"] += int(kd.get("b", 0))
 
-            # 2. Death attribution: causes, terrains, weapons, killer -> victim matrix
+            # 2. Pairwise Battle-Royale Elo & Top2/Clutch computation in chronological order
+            elo = {k: 1500.0 for k in board}
+            elo_initial = dict(elo)
+            elo_snapshots = []
+            elo_round_idx = 0
+            for rr in round_rows:
+                r_key = (rr["series_id"], rr["number"])
+                ents = round_entries.get(r_key)
+                if not ents or len(ents) < 2 or ents[0]["practice"]:
+                    continue
+                n = len(ents)
+                # Top-2 and 1v1 Clutch stats (only meaningful when N >= 3)
+                if n >= 3 and all(e["placement"] is not None for e in ents):
+                    top2_ents = [e for e in ents if e["placement"] <= 2]
+                    for e in ents:
+                        board[e["key"]]["top2_eligible"] += 1
+                        if e["placement"] <= 2:
+                            board[e["key"]]["top2_rounds"] += 1
+                    if len(top2_ents) == 2:
+                        for e in top2_ents:
+                            board[e["key"]]["clutch_entries"] += 1
+                            board[e["key"]]["clutch_wins"] += e["score"]
+
+                # Pairwise Elo update
+                ranks = []
+                for e in ents:
+                    if e["placement"] is not None:
+                        rk = e["placement"]
+                    else:
+                        rk = 1 if e["score"] == 1 else (2 if e["state"] == "alive" else 3)
+                    ranks.append(rk)
+                k_factor = 28.0 / (n - 1)
+                deltas = defaultdict(float)
+                for i in range(n):
+                    ki, ri = ents[i]["key"], elo[ents[i]["key"]]
+                    for j in range(i + 1, n):
+                        kj, rj = ents[j]["key"], elo[ents[j]["key"]]
+                        if ki == kj:
+                            continue
+                        if ranks[i] < ranks[j]:
+                            s_ij = 1.0
+                        elif ranks[i] > ranks[j]:
+                            s_ij = 0.0
+                        else:
+                            s_ij = 0.5
+                        e_ij = 1.0 / (1.0 + 10.0 ** ((rj - ri) / 400.0))
+                        delta = k_factor * (s_ij - e_ij)
+                        deltas[ki] += delta
+                        deltas[kj] -= delta
+                for k_name, d_val in deltas.items():
+                    elo[k_name] += d_val
+                elo_round_idx += 1
+                elo_snapshots.append((elo_round_idx, {k: round(v, 1) for k, v in elo.items()}))
+
+            # Downsample elo_history to at most 100 points preserving endpoints
+            if len(elo_snapshots) > 100:
+                step = (len(elo_snapshots) - 1) / 99.0
+                sampled_idx = sorted({int(round(i * step)) for i in range(100)})
+                elo_snapshots = [elo_snapshots[i] for i in sampled_idx]
+            elo_history = {
+                "labels": [f"#{idx}" for idx, _ in elo_snapshots],
+                "series": {
+                    k: [snap.get(k, 1500.0) for _, snap in elo_snapshots]
+                    for k in board
+                },
+            }
+
+            # 3. Death attribution, First Blood/Out, Multi-Kills, Weapons, Matrix & Spatial Heatmap
             elim_rows = db.execute(
                 f"""SELECT el.*
                     FROM eliminations el
                     JOIN series s ON s.id = el.series_id
-                    {where}""",
+                    {where}
+                    ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
                 params,
             ).fetchall()
 
             causes_by = defaultdict(lambda: defaultdict(int))
+            causes_detail_by = defaultdict(lambda: defaultdict(int))
             terrains_by = defaultdict(lambda: defaultdict(int))
+            terrains_detail_by = defaultdict(lambda: defaultdict(int))
+            postures_by = defaultdict(lambda: defaultdict(int))
+            factors_by = defaultdict(lambda: defaultdict(int))
+            phases_by = defaultdict(lambda: defaultdict(int))
+            elim_totals = defaultdict(int)
             weapons_by = defaultdict(lambda: defaultdict(int))
             matrix = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
 
+            hm_cols, hm_rows = 14, 8
+            hm_grids = defaultdict(lambda: [0] * (hm_cols * hm_rows))
+            hm_points = defaultdict(list)
+            elim_samples = []
+
+            elims_by_round = defaultdict(list)
             for el in elim_rows:
                 v_key = make_key(el["victim_name"], el["victim_sha"])
+                k_key = make_key(el["killer_name"], el["killer_sha"]) if (not el["is_self_kill"] and el["killer_name"]) else None
+                r_key = (el["series_id"], el["round_number"])
+                elims_by_round[r_key].append((el, v_key, k_key))
+
+                meta = series_meta.get(el["series_id"], {"tps": 60.0, "tank_r": 14.0})
+                topo = cached_terrain_topology(round_arena_json.get(r_key))
+                t_det = classify_terrain_detail(
+                    topo, el["death_x"], el["death_y"],
+                    cell_degree=el["cell_degree"], dead_end_depth=el["dead_end_depth"],
+                )
+                postures = classify_postures(
+                    topo, el["death_x"], el["death_y"], el["victim_speed"], tank_radius=meta["tank_r"],
+                )
+                c_det = classify_cause_detail(
+                    el["cause_tag"], weapon=el["weapon"], bounces=el["bounces"],
+                    is_self_kill=bool(el["is_self_kill"]), shooter_dist=el["shooter_dist"],
+                )
+                factors = classify_tactical_factors(el, postures)
+                phase = classify_death_phase(el["tick"], meta["tps"])
+
+                elim_totals[v_key] += 1
+                elim_totals["__ALL__"] += 1
                 causes_by[v_key][el["cause_tag"]] += 1
                 causes_by["__ALL__"][el["cause_tag"]] += 1
+                causes_detail_by[v_key][c_det] += 1
+                causes_detail_by["__ALL__"][c_det] += 1
                 terrains_by[v_key][el["terrain_tag"]] += 1
                 terrains_by["__ALL__"][el["terrain_tag"]] += 1
+                terrains_detail_by[v_key][t_det] += 1
+                terrains_detail_by["__ALL__"][t_det] += 1
+                phases_by[v_key][phase] += 1
+                phases_by["__ALL__"][phase] += 1
+                for p_tag in postures:
+                    postures_by[v_key][p_tag] += 1
+                    postures_by["__ALL__"][p_tag] += 1
+                for f_tag in factors:
+                    factors_by[v_key][f_tag] += 1
+                    factors_by["__ALL__"][f_tag] += 1
 
-                if not el["is_self_kill"] and el["killer_name"]:
-                    k_key = make_key(el["killer_name"], el["killer_sha"])
+                # Spatial heatmap bin + scatter point
+                cx = max(0, min(hm_cols - 1, int(el["death_x"] // CELL_SIZE)))
+                cy = max(0, min(hm_rows - 1, int(el["death_y"] // CELL_SIZE)))
+                cell_idx = cy * hm_cols + cx
+                hm_grids[v_key][cell_idx] += 1
+                hm_grids["__ALL__"][cell_idx] += 1
+                pt = [round(el["death_x"], 1), round(el["death_y"], 1), c_det, el["weapon"]]
+                hm_points[v_key].append(pt)
+                hm_points["__ALL__"].append(pt)
+
+                killer_label = (
+                    "自杀" if el["is_self_kill"]
+                    else (el["killer_name"] or ("裁判" if el["weapon"] == "forfeit" else "多人合击"))
+                )
+                elim_samples.append({
+                    "sid": el["series_id"],
+                    "rn": el["round_number"],
+                    "tick": el["tick"],
+                    "tps": int(round(meta["tps"])),
+                    "has_replay": r_key in replay_keys,
+                    "v_key": v_key,
+                    "victim": el["victim_name"],
+                    "killer": killer_label,
+                    "weapon": el["weapon"],
+                    "bounces": el["bounces"],
+                    "x": round(el["death_x"], 1),
+                    "y": round(el["death_y"], 1),
+                    "terrain": t_det,
+                    "cause": c_det,
+                    "postures": postures,
+                    "factors": factors,
+                    "phase": phase,
+                })
+
+                if k_key:
                     w = el["weapon"]
                     weapons_by[k_key][w] += 1
                     weapons_by["__ALL__"][w] += 1
+                    if w == "bullet" and el["bounces"] >= 1:
+                        weapons_by[k_key]["bank_bullet"] += 1
+                        weapons_by["__ALL__"]["bank_bullet"] += 1
                     matrix[k_key][v_key]["total"] += 1
                     matrix[k_key][v_key][w] += 1
 
+            # Compute First Blood, First Out, Multi-Kill rounds from elims_by_round
+            for r_key, r_elims in elims_by_round.items():
+                participants = {e["key"] for e in round_entries.get(r_key, [])}
+                for pk in participants:
+                    if pk in board:
+                        board[pk]["first_blood_eligible"] += 1
+                        board[pk]["first_out_eligible"] += 1
+                first_tick = min(el["tick"] for el, _, _ in r_elims)
+                fb_credited = set()
+                fo_credited = set()
+                round_kills = defaultdict(int)
+                for el, v_key, k_key in r_elims:
+                    if el["tick"] == first_tick:
+                        if v_key in board and v_key not in fo_credited:
+                            board[v_key]["first_outs"] += 1
+                            fo_credited.add(v_key)
+                        if k_key and k_key in board and k_key not in fb_credited:
+                            board[k_key]["first_bloods"] += 1
+                            fb_credited.add(k_key)
+                    if k_key:
+                        round_kills[k_key] += 1
+                for k_key, cnt in round_kills.items():
+                    if cnt >= 2 and k_key in board:
+                        board[k_key]["multi_kill_rounds"] += 1
+
+            # Trim heatmap points to most recent 400 per key
+            hm_points_trimmed = {k: pts[-400:] for k, pts in hm_points.items()}
+
+            # 4. Assemble leaderboard, radar, latency, and powerup ROI
+            leaderboard = []
+            radar = {}
+            latency_rows = []
+            for acc in board.values():
+                key = acc["key"]
+                r_cnt = max(1, acc["rounds"])
+                sr_cnt = acc["stat_rounds"]
+                at = max(1, acc["alive_ticks"])
+                kd = acc["kills"] / acc["deaths"] if acc["deaths"] > 0 else float(acc["kills"])
+                cur_elo = round(elo[key], 1)
+                avg_spd = round(acc["distance_moved"] / acc["move_alive_sec"], 1) if acc["move_alive_sec"] > 0 else None
+                move_tot = acc["move_fwd_ticks"] + acc["move_rev_ticks"]
+                rev_pct = round(100.0 * acc["move_rev_ticks"] / move_tot, 1) if move_tot > 0 else None
+                turn_pct = round(100.0 * acc["turn_ticks"] / acc["move_stat_ticks"], 1) if acc["move_stat_ticks"] > 0 else None
+                avg_ammo = round(acc["ammo_sum"] / at, 2) if sr_cnt else None
+                zero_ammo_pct = round(100.0 * acc["zero_ammo_ticks"] / at, 1) if sr_cnt else None
+                dead_end_pct = round(100.0 * acc["dead_end_ticks"] / at, 1) if sr_cnt else None
+                lat_avg = round(acc["lat_weighted_sum"] / acc["decisions"], 2) if acc["decisions"] > 0 else None
+                lat_p95 = None
+                if acc["lat_p95_list"]:
+                    s_p95 = sorted(acc["lat_p95_list"])
+                    lat_p95 = round(s_p95[len(s_p95) // 2], 2)
+                lat_max = round(acc["lat_max"], 2) if acc["lat_max"] is not None else None
+                fb_rate = round(100.0 * acc["first_bloods"] / acc["first_blood_eligible"], 1) if acc["first_blood_eligible"] else None
+                fo_rate = round(100.0 * acc["first_outs"] / acc["first_out_eligible"], 1) if acc["first_out_eligible"] else None
+                top2_rate = round(100.0 * acc["top2_rounds"] / acc["top2_eligible"], 1) if acc["top2_eligible"] else None
+                clutch_rate = round(100.0 * acc["clutch_wins"] / acc["clutch_entries"], 1) if acc["clutch_entries"] else None
+                spk = round(acc["shots_fired"] / acc["kills"], 1) if (sr_cnt and acc["kills"] > 0) else None
+
+                row_out = {
+                    "key": key,
+                    "name": acc["name"],
+                    "sha8": acc["sha8"],
+                    "color": acc["color"],
+                    "version_count": len(acc["shas"]),
+                    "rounds": acc["rounds"],
+                    "wins": acc["wins"],
+                    "win_rate": round(100.0 * acc["wins"] / r_cnt, 1),
+                    "elo": cur_elo,
+                    "elo_delta": round(cur_elo - elo_initial[key], 1),
+                    "kills": acc["kills"],
+                    "deaths": acc["deaths"],
+                    "kd": round(kd, 2),
+                    "self_kills": acc["self_kills"] if sr_cnt else None,
+                    "forfeits": acc["forfeits"],
+                    "avg_placement": round(acc["placement_sum"] / sr_cnt, 2) if sr_cnt else None,
+                    "top2_rate": top2_rate,
+                    "clutch_1v1_rate": clutch_rate,
+                    "clutch_1v1_n": acc["clutch_entries"],
+                    "first_blood_rate": fb_rate,
+                    "first_out_rate": fo_rate,
+                    "multi_kill_rounds": acc["multi_kill_rounds"],
+                    "avg_survival_s": round(acc["survival_sec_sum"] / sr_cnt, 1) if sr_cnt else None,
+                    "avg_survival_pct": round(acc["survival_pct_sum"] / sr_cnt, 1) if sr_cnt else None,
+                    "shots_fired": acc["shots_fired"] if sr_cnt else None,
+                    "shots_per_kill": spk,
+                    "avg_ammo": avg_ammo,
+                    "zero_ammo_pct": zero_ammo_pct,
+                    "dead_end_pct": dead_end_pct,
+                    "boxes_picked": acc["boxes_picked"] if sr_cnt else None,
+                    "items_used": acc["items_used"] if sr_cnt else None,
+                    "shield_blocks": acc["shield_blocks"] if sr_cnt else None,
+                    "avg_speed": avg_spd,
+                    "reverse_pct": rev_pct,
+                    "turn_pct": turn_pct,
+                    "item_hold_avg_s": round(acc["item_hold_ticks"] / (60.0 * sr_cnt), 1) if sr_cnt else None,
+                    "shield_active_avg_s": round(acc["shield_active_ticks"] / (60.0 * sr_cnt), 1) if sr_cnt else None,
+                    "decisions": acc["decisions"],
+                    "latency_avg_ms": lat_avg,
+                    "latency_p95_ms": lat_p95,
+                    "latency_max_ms": lat_max,
+                    "timeouts": acc["timeouts"],
+                    "stat_rounds": sr_cnt,
+                }
+                leaderboard.append(row_out)
+
+                if sr_cnt > 0:
+                    radar[key] = {
+                        "mobility": round(min(100.0, (avg_spd or 0.0) / 205.0 * 100.0), 1),
+                        "kiting": round(min(100.0, (rev_pct or 0.0) * 2.2), 1),
+                        "ammo_discipline": round(min(100.0, (avg_ammo or 0.0) / 8.0 * 100.0), 1),
+                        "map_safety": round(max(0.0, 100.0 - (dead_end_pct or 0.0) * 3.0), 1),
+                        "item_control": round(min(100.0, (acc["boxes_picked"] / sr_cnt) * 65.0), 1),
+                        "aggression": round(min(100.0, (acc["kills"] / r_cnt) * 55.0 + (fb_rate or 0.0) * 0.6), 1),
+                    }
+                latency_rows.append({
+                    "key": key, "name": acc["name"], "sha8": acc["sha8"], "color": acc["color"],
+                    "decisions": acc["decisions"], "avg_ms": lat_avg,
+                    "p95_ms": lat_p95, "max_ms": lat_max,
+                    "timeouts": acc["timeouts"], "forfeits": acc["forfeits"],
+                })
+
+            leaderboard.sort(key=lambda r: (-r["win_rate"], -r["wins"], -r["kd"], -r["kills"]))
+            latency_rows.sort(key=lambda r: (r["avg_ms"] is None, r["avg_ms"] if r["avg_ms"] is not None else 9999))
+
+            # Finalize powerup ROI percentages
+            roi_out = {}
+            for k, roi in powerup_roi.items():
+                items_fmt = {}
+                for kind, slot in roi["items"].items():
+                    picked = slot["picked"]
+                    used = slot["used"]
+                    kills = slot["kills"]
+                    blocks = slot["blocks"]
+                    eff = blocks if kind == "shield" else kills
+                    items_fmt[kind] = {
+                        "picked": picked,
+                        "used": used,
+                        "kills": kills,
+                        "blocks": blocks,
+                        "use_rate_pct": round(100.0 * used / picked, 1) if picked else None,
+                        "effect_rate_pct": round(100.0 * eff / used, 1) if used else None,
+                    }
+                wb_r, nb_r = roi["with_box_rounds"], roi["no_box_rounds"]
+                roi_out[k] = {
+                    "items": items_fmt,
+                    "with_box_rounds": wb_r,
+                    "with_box_win_rate": round(100.0 * roi["with_box_wins"] / wb_r, 1) if wb_r else None,
+                    "no_box_rounds": nb_r,
+                    "no_box_win_rate": round(100.0 * roi["no_box_wins"] / nb_r, 1) if nb_r else None,
+                }
+
+            top_elo = max(leaderboard, key=lambda r: r["elo"], default=None)
             return {
                 "filters": {
                     "ruleset": ruleset or "",
@@ -497,10 +1344,33 @@ class LocalHistory:
                     "series_count": len(series_rows),
                     "round_count": total_rounds,
                     "elimination_count": len(elim_rows),
+                    "replay_count": replay_count,
+                    "top_elo_name": top_elo["key"] if top_elo else None,
+                    "top_elo_rating": top_elo["elo"] if top_elo else None,
                 },
                 "leaderboard": leaderboard,
+                "colors": {acc["key"]: acc["color"] for acc in board.values() if acc["color"]},
+                "elo_history": elo_history,
+                "radar": radar,
+                "powerup_roi": roi_out,
+                "latency": latency_rows,
+                "heatmap": {
+                    "cols": hm_cols,
+                    "rows": hm_rows,
+                    "width": hm_cols * CELL_SIZE,
+                    "height": hm_rows * CELL_SIZE,
+                    "grids": {k: g for k, g in hm_grids.items()},
+                    "points": hm_points_trimmed,
+                },
                 "causes": {k: dict(v) for k, v in causes_by.items()},
+                "causes_detail": {k: dict(v) for k, v in causes_detail_by.items()},
                 "terrains": {k: dict(v) for k, v in terrains_by.items()},
+                "terrains_detail": {k: dict(v) for k, v in terrains_detail_by.items()},
+                "postures": {k: dict(v) for k, v in postures_by.items()},
+                "tactical_factors": {k: dict(v) for k, v in factors_by.items()},
+                "death_phases": {k: dict(v) for k, v in phases_by.items()},
+                "elim_totals": dict(elim_totals),
+                "elim_samples": elim_samples[-600:],
                 "weapons": {k: dict(v) for k, v in weapons_by.items()},
                 "matrix": {
                     k: {vk: dict(vv) for vk, vv in v.items()}
@@ -509,6 +1379,12 @@ class LocalHistory:
                 "labels": {
                     "weapon": WEAPON_LABELS,
                     "terrain": TERRAIN_LABELS,
+                    "terrain_detail": TERRAIN_DETAIL_LABELS,
+                    "posture": POSTURE_LABELS,
                     "cause": CAUSE_LABELS,
+                    "cause_detail": CAUSE_DETAIL_LABELS,
+                    "factor": FACTOR_LABELS,
+                    "phase": PHASE_LABELS,
+                    "item": ITEM_LABELS,
                 },
             }

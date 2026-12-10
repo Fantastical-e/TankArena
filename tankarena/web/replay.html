@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>60fps 战场回放 · TankArena</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+  <nav class="site-nav" aria-label="复盘导航">
+    <a class="nav-tab" href="/analytics">总览排行</a>
+    <a class="nav-tab" href="/diagnostics">战术诊断</a>
+    <a class="nav-tab" href="/archive">对局档案</a>
+  </nav>
+  <div class="header-right">
+    <a class="nav-link" id="back-results" href="/archive">← 返回本场复盘</a>
+  </div>
+</div></header>
+
+<main class="replay-wrap">
+  <div class="replay-top">
+    <div>
+      <h1 id="replay-title">战场回放</h1>
+      <p class="hint" id="replay-meta">正在重建 60fps 确定性战场画面…</p>
+    </div>
+    <div class="actions">
+      <span class="pill pill-muted" id="verify-badge">等待校验</span>
+      <label class="inline-filter">切换局号 <select id="round-select"></select></label>
+      <button class="button small" id="prev-round" type="button">← 上一局</button>
+      <button class="button small" id="next-round" type="button">下一局 →</button>
+    </div>
+  </div>
+
+  <div class="status-toast error" id="replay-error" hidden></div>
+
+  <div class="replay-grid" id="replay-main">
+    <div class="replay-stage">
+      <div class="arena"><canvas width="1128" height="648" tabindex="0" aria-label="回放赛场"></canvas></div>
+
+      <section class="replay-controls" aria-label="回放播控">
+        <div class="scrubber-wrap">
+          <div class="scrubber-markers" id="scrubber-markers"></div>
+          <input class="scrubber-range" id="scrubber" type="range" min="0" max="1" step="1" value="0" aria-label="回放进度">
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-group">
+            <button class="button primary small" id="play-btn" type="button">播放 (Space)</button>
+            <button class="button small" id="step-back" type="button" title="后退 2 帧 (←)">◀ 单步</button>
+            <button class="button small" id="step-fwd" type="button" title="前进 2 帧 (→)">单步 ▶</button>
+            <button class="button small" id="restart-btn" type="button" title="从头播放 (R)">↺ 重播</button>
+          </div>
+          <div class="ctrl-group">
+            <span class="battle-clock" id="time-readout">0:00.0 / 0:00.0</span>
+          </div>
+          <div class="ctrl-group" id="speed-group" aria-label="播放倍速">
+            <button class="button small speed-btn" data-speed="0.25" type="button">0.25×</button>
+            <button class="button small speed-btn" data-speed="0.5" type="button">0.5×</button>
+            <button class="button small speed-btn active" data-speed="1" type="button">1×</button>
+            <button class="button small speed-btn" data-speed="2" type="button">2×</button>
+            <button class="button small speed-btn" data-speed="4" type="button">4×</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="replay-roster-strip" id="roster-strip" aria-label="实时同步坦克状态"></section>
+    </div>
+
+    <aside class="replay-panel" aria-label="关键事件快跳">
+      <div class="block-head">
+        <h2>关键事件（点击跳至前 4 秒）</h2>
+      </div>
+      <div class="replay-feed" id="replay-feed"></div>
+    </aside>
+  </div>
+</main>
+
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script src="/tank_render.js"></script>
+<script type="module" src="/replay.js"></script>
+</body></html>

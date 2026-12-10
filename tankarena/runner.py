@@ -51,6 +51,7 @@ class BotProcess:
         self.inbox = Queue(maxsize=1)
         self.outbox = Queue(maxsize=12)
         self.broken = Event()
+        self.last_latency_ms = None
         self.reader = Thread(target=self.read_output, daemon=True)
         self.writer = Thread(target=self.write_input, daemon=True)
         self.reader.start()
@@ -106,6 +107,7 @@ class BotProcess:
         return self.broken.is_set()
 
     def receive(self, request, timeout, tick=None):
+        self.last_latency_ms = None
         if request is None:
             return None, self.failure()
         if not request.sent.wait(timeout) or request.at is None:
@@ -129,6 +131,7 @@ class BotProcess:
                 return None, "invalid_action"
             if tick is not None and type(message.get("tick")) is int and message["tick"] < tick:
                 continue
+            self.last_latency_ms = max(0.0, (at - request.at) * 1000.0)
             return message, None
 
     def failure(self):

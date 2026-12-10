@@ -1,7 +1,8 @@
-"""Local browser menu, manually started rounds and results."""
+"""Local browser menu, manually started rounds, replay theater, and multi-page analytics."""
 
 from collections import deque
 from contextlib import ExitStack
+import gzip
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from json import dumps, loads
@@ -15,13 +16,22 @@ from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
 
 from . import __version__
-from .analytics import ArenaTopology, classify_cause, classify_terrain
+from .analytics import ArenaTopology, CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS, classify_cause, classify_terrain
 from .engine import Game
-from .local_history import LocalHistory, add_deaths, add_kills, roster_sha8
+from .local_history import (
+    ITEM_LABELS,
+    PERSISTED_EVENT_KINDS,
+    POWERUP_KINDS,
+    LocalHistory,
+    add_deaths,
+    add_kills,
+    roster_sha8,
+)
 from .local_roster import discover, make_roster, strategy_path
 from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
 from .protocol import Action, IDLE
+from .replay import encode_action, pack_replay, reconstruct_round
 from .rules import COLORS, PROTOCOL, RULESET, BulletRules, Rules
 from .runner import trusted_bot
 
@@ -29,12 +39,31 @@ UI = Path(__file__).with_name("web")
 PROJECT_ROOT = UI.parent.parent
 KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
-ITEMS = {"laser": "反弹激光", "shield": "无敌护盾", "burst": "爆裂弹", "guided": "手控弹"}
+ITEMS = dict(ITEM_LABELS)
 NAMES = ("红车", "绿车", "蓝车", "紫车", "橘车", "黑车")
-PAGES = {"/": "menu.html", "/battle": "battle.html", "/results": "results.html", "/database": "database.html"}
-ASSETS = {"/tank_render.js": TANK_SCRIPT, "/style.css": UI / "style.css",
-          "/menu.js": UI / "menu.js", "/battle.js": UI / "battle.js",
-          "/results.js": UI / "results.js", "/arena.js": UI / "arena.js", "/database.js": UI / "database.js"}
+PAGES = {
+    "/": "menu.html",
+    "/battle": "battle.html",
+    "/results": "results.html",
+    "/analytics": "analytics.html",
+    "/diagnostics": "diagnostics.html",
+    "/archive": "archive.html",
+    "/replay": "replay.html",
+}
+ASSETS = {
+    "/tank_render.js": TANK_SCRIPT,
+    "/style.css": UI / "style.css",
+    "/shared.js": UI / "shared.js",
+    "/menu.js": UI / "menu.js",
+    "/battle.js": UI / "battle.js",
+    "/results.js": UI / "results.js",
+    "/arena.js": UI / "arena.js",
+    "/analytics.js": UI / "analytics.js",
+    "/diagnostics.js": UI / "diagnostics.js",
+    "/archive.js": UI / "archive.js",
+    "/replay.js": UI / "replay.js",
+}
+_WEAPON_TO_POWERUP = {"laser": "laser", "burst": "burst", "frag": "burst", "guided": "guided"}
 
 
 def current_version(series):
@@ -62,6 +91,7 @@ def spectator_frame(game, player_seat=None):
 class Stationary:
     """A practice target using the same interface as an active strategy."""
     disconnected = False
+    last_latency_ms = None
 
     def send(self, message):
         return None
@@ -141,21 +171,58 @@ class LocalRound:
         names = [entry["name"] for entry in self.roster]
         shas = [roster_sha8(entry) for entry in self.roster]
         tank_r = float(self.rules.tank.radius)
+        inv_tps = 1.0 / max(1, self.rules.ticks_per_second)
         stats = [
             {
                 "seat": seat, "bot_name": names[seat], "bot_sha": shas[seat],
                 "placement": 1, "survival_ticks": 0, "shots_fired": 0, "self_kills": 0,
                 "boxes_picked": 0, "items_used": 0, "shield_blocks": 0,
                 "zero_ammo_ticks": 0, "ammo_sum": 0, "dead_end_ticks": 0,
+                "death_order": 0, "elim_tick": None, "distance_moved": 0.0,
+                "move_fwd_ticks": 0, "move_rev_ticks": 0, "turn_ticks": 0,
+                "item_hold_ticks": 0, "shield_active_ticks": 0,
+                "powerups": {}, "decisions": 0,
+                "latency_avg_ms": None, "latency_p95_ms": None, "latency_max_ms": None,
+                "timeouts": 0,
             }
             for seat in range(n_seats)
         ]
+        powerups = [
+            {kind: {"p": 0, "u": 0, "k": 0, "b": 0} for kind in POWERUP_KINDS}
+            for _ in range(n_seats)
+        ]
+        latencies = [[] for _ in range(n_seats)]
+        action_bufs = [bytearray() for _ in range(n_seats)]
+        forfeits_by_tick = {}
         elim_tick = [None] * n_seats
         prev_box_cells = []
         final_frame = None
+        last_game = None
+
+        def on_decision(seat, _tick, latency_ms, error):
+            if error == "timeout":
+                stats[seat]["timeouts"] += 1
+            if latency_ms is not None:
+                latencies[seat].append(latency_ms)
+
+        def on_step(game, held, forfeits):
+            if forfeits:
+                forfeits_by_tick[game.tick] = dict(forfeits)
+            for tank in game.tanks:
+                if tank.state == "alive" and tank.id not in forfeits:
+                    act = held.get(tank.id, IDLE)
+                    action_bufs[tank.id].append(encode_action(act))
+                    st = stats[tank.id]
+                    if act.move > 0:
+                        st["move_fwd_ticks"] += 1
+                    elif act.move < 0:
+                        st["move_rev_ticks"] += 1
+                    if act.turn != 0:
+                        st["turn_ticks"] += 1
 
         def observe(game):
-            nonlocal deadline, final_frame, prev_box_cells
+            nonlocal deadline, final_frame, prev_box_cells, last_game
+            last_game = game
             if self.stopped.is_set():
                 raise RoundStopped
             if game.tick == 0:
@@ -165,7 +232,12 @@ class LocalRound:
                      player_seat=self.player_seat)
                 deadline = monotonic()
                 return
-            events.extend(game.events)
+
+            # Keep only high-value semantic events for DB persistence (~10 rows/round)
+            for ev in game.events:
+                if ev["kind"] in PERSISTED_EVENT_KINDS:
+                    events.append(ev)
+
             add_kills(kills, game.events)
             add_deaths(deaths, game.events)
 
@@ -175,7 +247,7 @@ class LocalRound:
             cur_box_cells = [topo.cell_of(b.x, b.y) for b in game.boxes]
             active_box_cells = set(cur_box_cells) | set(prev_box_cells)
 
-            # Accumulate per-tick telemetry for tanks alive during this tick
+            # Accumulate O(N_tanks) per-tick scalar telemetry for tanks alive during this tick
             for tank in game.tanks:
                 if tank.state == "alive" or tank.id in same_tick_dead:
                     st = stats[tank.id]
@@ -185,6 +257,12 @@ class LocalRound:
                         st["zero_ammo_ticks"] += 1
                     if topo.dead_depth[topo.cell_of(tank.x, tank.y)] > 0:
                         st["dead_end_ticks"] += 1
+                    if tank.vx or tank.vy:
+                        st["distance_moved"] += hypot(tank.vx, tank.vy) * inv_tps
+                    if tank.item is not None:
+                        st["item_hold_ticks"] += 1
+                    if tank.shield_until > game.tick:
+                        st["shield_active_ticks"] += 1
 
             for event in game.events:
                 kind = event["kind"]
@@ -193,16 +271,26 @@ class LocalRound:
                         stats[event["seat"]]["shots_fired"] += 1
                     traces.append(event)
                 elif kind == "pickup":
-                    stats[event["seat"]]["boxes_picked"] += 1
-                    tank = game.tanks[event["seat"]]
+                    seat = event["seat"]
+                    stats[seat]["boxes_picked"] += 1
+                    item_k = event.get("item")
+                    if item_k in powerups[seat]:
+                        powerups[seat][item_k]["p"] += 1
+                    tank = game.tanks[seat]
                     traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind == "used":
-                    stats[event["seat"]]["items_used"] += 1
-                    tank = game.tanks[event["seat"]]
+                    seat = event["seat"]
+                    stats[seat]["items_used"] += 1
+                    item_k = event.get("item")
+                    if item_k in powerups[seat]:
+                        powerups[seat][item_k]["u"] += 1
+                    tank = game.tanks[seat]
                     traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind == "shield_blocked":
-                    stats[event["seat"]]["shield_blocks"] += 1
-                    tank = game.tanks[event["seat"]]
+                    seat = event["seat"]
+                    stats[seat]["shield_blocks"] += 1
+                    powerups[seat]["shield"]["b"] += 1
+                    tank = game.tanks[seat]
                     traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind in ("bounce", "projectile_end", "laser", "burst_exploded"):
                     traces.append(event)
@@ -254,6 +342,10 @@ class LocalRound:
                             s_cdist = topo.dist[topo.cell_of(ktank.x, ktank.y)][v_cell]
                             weapon = hits[0].get("projectile", "bullet")
                             bounces = int(hits[0].get("bounces", 0))
+                            if not is_self:
+                                pw_k = _WEAPON_TO_POWERUP.get(weapon)
+                                if pw_k is not None:
+                                    powerups[k_seat][pw_k]["k"] += 1
                         else:
                             k_seat = None
                             k_name = None
@@ -315,7 +407,10 @@ class LocalRound:
                     bots.append(bot)
                 else:
                     bots.append(Stationary())
-            record = play_round(plan, self.rules, bots, observe=observe)
+            record = play_round(
+                plan, self.rules, bots,
+                observe=observe, on_step=on_step, on_decision=on_decision,
+            )
 
         # Compute round placement (1 = survived to end; dead ranked descending by elimination tick)
         states = record["result"]["states"]
@@ -330,6 +425,35 @@ class LocalRound:
                 place = idx + 1
             stats[seat]["placement"] = place
 
+        # Compute explicit death order (1 = first eliminated, 2 = second, ..., 0 = survived)
+        dead_ordered = sorted(
+            ((elim_tick[s], s) for s in range(n_seats) if elim_tick[s] is not None)
+        )
+        d_order = 1
+        for idx, (tick_val, seat) in enumerate(dead_ordered):
+            if idx > 0 and tick_val != dead_ordered[idx - 1][0]:
+                d_order = idx + 1
+            stats[seat]["death_order"] = d_order
+            stats[seat]["elim_tick"] = tick_val
+
+        # Summarize per-seat latency and powerup counters
+        for seat in range(n_seats):
+            lats = latencies[seat]
+            if lats:
+                lats.sort()
+                n_lat = len(lats)
+                stats[seat]["decisions"] = n_lat
+                stats[seat]["latency_avg_ms"] = round(sum(lats) / n_lat, 2)
+                stats[seat]["latency_p95_ms"] = round(lats[min(n_lat - 1, int(n_lat * 0.95))], 2)
+                stats[seat]["latency_max_ms"] = round(lats[-1], 2)
+            stats[seat]["powerups"] = {
+                k: v for k, v in powerups[seat].items()
+                if v["p"] or v["u"] or v["k"] or v["b"]
+            }
+
+        if last_game is not None:
+            record["replay"] = pack_replay(action_bufs, forfeits_by_tick, last_game)
+
         summary = save(self, record, events, kills, deaths, eliminations, stats)
         send("round_end", frame=final_frame, summary=summary, events=traces)
 
@@ -337,12 +461,18 @@ class LocalRound:
 class LocalServer(ThreadingHTTPServer):
     def __init__(self, address, *, seed, db_path, trusted_local=False, strategy_root=PROJECT_ROOT):
         self.seed = seed
-        self.history = LocalHistory(db_path)
+        self.history = LocalHistory(db_path, keep_open=True)
         self.active = None
         self.match_lock = Lock()
         self.trusted_local = trusted_local
         self.strategy_root = strategy_root
         super().__init__(address, LocalHandler)
+
+    def server_close(self):
+        try:
+            self.history.close()
+        finally:
+            super().server_close()
 
     def available_strategies(self):
         return discover(self.strategy_root) if self.trusted_local else []
@@ -354,8 +484,11 @@ class LocalServer(ThreadingHTTPServer):
             paths, notice = [], str(error)
         else:
             notice = ""
-        return {"names": NAMES[:5], "colors": COLORS, "ai_count": len(paths),
-                "has_ai": bool(paths), "notice": notice}
+        return {
+            "names": NAMES[:5], "colors": COLORS, "ai_count": len(paths),
+            "has_ai": bool(paths), "notice": notice,
+            "archive_stats": self.history.db_stats(),
+        }
 
     def create_series(self, mode, player_seat=None):
         roster = make_roster(self.available_strategies(), NAMES, mode, player_seat)
@@ -408,17 +541,24 @@ class LocalServer(ThreadingHTTPServer):
             if self.active is live:
                 self.active = None
 
-    def save_round(self, live, record, events, kills, deaths=None, eliminations=None, round_stats=None):
+    def save_round(self, live, record, events, kills, deaths=None,
+                   eliminations=None, round_stats=None, replay=None):
         with self.match_lock:
             if live.stopped.is_set():
                 raise RoundStopped
             self.history.save_round(
                 live.series_id, live.plan, record, events, kills, deaths,
-                eliminations=eliminations, round_stats=round_stats,
+                eliminations=eliminations, round_stats=round_stats, replay=replay,
             )
             if self.active is live:
                 self.active = None
             return self.history.summary(live.series_id)
+
+    def compact_database(self):
+        with self.match_lock:
+            if self.active is not None and not self.active.stopped.is_set():
+                raise RuntimeError("当前有对局正在进行，请待本局结束后再执行压缩。")
+            return self.history.compact_noise_events()
 
     def settle(self, series_id):
         with self.match_lock:
@@ -430,6 +570,13 @@ class LocalServer(ThreadingHTTPServer):
             return True
 
 
+def _parse_int(value, default):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 class LocalHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
@@ -438,8 +585,13 @@ class LocalHandler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         query = parse_qs(url.query)
         series_id = query.get("id", [""])[0]
+        if url.path == "/database":
+            self.send_response(302)
+            self.send_header("Location", "/analytics")
+            self.end_headers()
+            return
         if url.path in PAGES:
-            self.show_page(url.path, series_id)
+            self.show_page(url.path, series_id, query)
         elif url.path in ASSETS:
             file = ASSETS[url.path]
             mime = "text/css" if file.suffix == ".css" else "text/javascript"
@@ -455,6 +607,51 @@ class LocalHandler(BaseHTTPRequestHandler):
             mode = query.get("mode", [""])[0] or None
             group_by = query.get("group_by", ["model"])[0]
             self.send_json(self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by))
+        elif url.path == "/api/archive":
+            page = _parse_int(query.get("page", ["1"])[0], 1)
+            page_size = _parse_int(query.get("page_size", ["15"])[0], 15)
+            ruleset = query.get("ruleset", [""])[0] or None
+            mode = query.get("mode", [""])[0] or None
+            status = query.get("status", [""])[0] or None
+            self.send_json(self.server.history.list_series_page(
+                page=page, page_size=page_size, ruleset=ruleset, mode=mode, status=status
+            ))
+        elif url.path == "/api/replay":
+            round_num = _parse_int(query.get("round", ["0"])[0], 0)
+            if not series_id or round_num < 1:
+                self.send_error(400)
+                return
+            bundle = self.server.history.get_replay_bundle(series_id, round_num)
+            if bundle is None:
+                self.send_error(404)
+                return
+            rebuilt = reconstruct_round(
+                bundle["round"]["arena"],
+                bundle["series"]["rules"],
+                bundle["round"]["item_seed"],
+                bundle["replay"],
+            )
+            payload = {
+                "series_id": series_id,
+                "round_number": round_num,
+                "ruleset": bundle["series"]["ruleset"],
+                "mode": bundle["series"]["mode"],
+                "map_seed": bundle["round"]["map_seed"],
+                "roster": bundle["series"]["roster"],
+                "colors": COLORS,
+                "items": ITEMS,
+                "eliminations": bundle["eliminations"],
+                "round_stats": bundle["round_stats"],
+                "replay_rounds": bundle["replay_rounds"],
+                "labels": {
+                    "weapon": WEAPON_LABELS,
+                    "terrain": TERRAIN_LABELS,
+                    "cause": CAUSE_LABELS,
+                    "item": ITEM_LABELS,
+                },
+                **rebuilt,
+            }
+            self.send_json(payload, compress=True)
         elif url.path == "/api/live":
             self.stream_round(series_id)
         elif url.path == "/api/database":
@@ -463,14 +660,62 @@ class LocalHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def show_page(self, route, series_id):
+    def show_page(self, route, series_id, query=None):
+        query = query or {}
         page = (UI / PAGES[route]).read_text(encoding="utf-8")
         if route == "/":
             data = self.server.menu()
-        elif route == "/database":
+        elif route == "/analytics":
+            ruleset = query.get("ruleset", [""])[0] or None
+            mode = query.get("mode", [""])[0] or None
+            group_by = query.get("group_by", ["model"])[0]
             data = {
-                "series": self.server.history.list_series(),
-                "analytics": self.server.history.analytics(group_by="model"),
+                "analytics": self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by),
+                "recent_series": self.server.history.list_series_page(page=1, page_size=5)["items"],
+                "db_stats": self.server.history.db_stats(),
+                "colors": COLORS,
+            }
+        elif route == "/diagnostics":
+            ruleset = query.get("ruleset", [""])[0] or None
+            mode = query.get("mode", [""])[0] or None
+            group_by = query.get("group_by", ["model"])[0]
+            target = query.get("target", ["__ALL__"])[0] or "__ALL__"
+            data = {
+                "analytics": self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by),
+                "target": target,
+                "colors": COLORS,
+            }
+        elif route == "/archive":
+            page_no = _parse_int(query.get("page", ["1"])[0], 1)
+            ruleset = query.get("ruleset", [""])[0] or None
+            mode = query.get("mode", [""])[0] or None
+            status = query.get("status", [""])[0] or None
+            data = self.server.history.list_series_page(
+                page=page_no, page_size=15, ruleset=ruleset, mode=mode, status=status
+            )
+        elif route == "/replay":
+            series = self.server.history.lookup(series_id)
+            if series is None:
+                self.send_error(404)
+                return
+            summary = self.server.history.summary(series_id)
+            replay_rounds = [r["number"] for r in summary["rounds"] if r["has_replay"]]
+            req_round = _parse_int(query.get("round", ["0"])[0], 0)
+            if req_round < 1 and replay_rounds:
+                req_round = replay_rounds[0]
+            start_tick = max(0, _parse_int(query.get("t", ["0"])[0], 0))
+            data = {
+                "series_id": series_id,
+                "round_number": req_round,
+                "start_tick": start_tick,
+                "ruleset": series["ruleset"],
+                "mode": series["mode"],
+                "roster": series["roster"],
+                "replay_rounds": replay_rounds,
+                "has_replay": req_round in replay_rounds,
+                "colors": COLORS,
+                "items": ITEMS,
+                "labels": summary["labels"],
             }
         else:
             series = self.server.history.lookup(series_id)
@@ -482,7 +727,12 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.send_header("Location", f"/results?id={series_id}")
                 self.end_headers()
                 return
-            data = {"summary": self.server.history.summary(series_id), "ruleset": series["ruleset"]}
+            data = {
+                "summary": self.server.history.summary(series_id),
+                "ruleset": series["ruleset"],
+                "colors": COLORS,
+                "items": ITEMS,
+            }
             if route == "/battle":
                 settings = series["rules"]
                 ammo_capacity = settings["bullet"]["magazine_size"]
@@ -491,23 +741,28 @@ class LocalHandler(BaseHTTPRequestHandler):
                 preview_rules = Rules(bullet=BulletRules(magazine_size=ammo_capacity))
                 game = Game(plan.arena, preview_rules, range(seats), plan.item_seed)
                 data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=settings["tank"],
-                            ammo_capacity=ammo_capacity, colors=COLORS, items=ITEMS,
-                            can_start=self.server.can_start(series))
+                            ammo_capacity=ammo_capacity, can_start=self.server.can_start(series))
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 
-    def send_data(self, body, mime, status=200, *, filename=None):
+    def send_data(self, body, mime, status=200, *, filename=None, encoding=None):
         self.send_response(status)
         self.send_header("Content-Type", mime if filename else mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
         self.send_header("Content-Length", str(len(body)))
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()
         self.wfile.write(body)
 
-    def send_json(self, value, status=200):
-        self.send_data(dumps(value, ensure_ascii=False).encode(), "application/json", status)
+    def send_json(self, value, status=200, *, compress=False):
+        raw = dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if compress and "gzip" in self.headers.get("Accept-Encoding", "").lower():
+            self.send_data(gzip.compress(raw, compresslevel=5), "application/json", status, encoding="gzip")
+            return
+        self.send_data(raw, "application/json", status)
 
     def send_event(self, kind, **payload):
         packet = dumps({"type": kind, **payload}, separators=(",", ":"), ensure_ascii=False)
@@ -536,8 +791,26 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.server.release_round(live)
 
     def do_POST(self):
-        if self.path not in ("/api/series", "/api/input", "/api/settle"):
+        if self.path not in ("/api/series", "/api/input", "/api/settle", "/api/db/compact"):
             self.send_error(404)
+            return
+        if self.path == "/api/db/compact":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 512:
+                    raise ValueError
+                if length > 0:
+                    self.connection.settimeout(2)
+                    self.rfile.read(length)
+            except (ValueError, OSError):
+                self.send_error(400)
+                return
+            try:
+                result = self.server.compact_database()
+            except RuntimeError as error:
+                self.send_json({"error": str(error)}, 409)
+                return
+            self.send_json(result, 200)
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))

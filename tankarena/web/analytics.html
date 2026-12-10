@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>总览排行 · TankArena 战后复盘</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+  <nav class="site-nav" aria-label="复盘导航">
+    <a class="nav-tab active" href="/analytics" data-keep-filters>总览排行</a>
+    <a class="nav-tab" href="/diagnostics" data-keep-filters>战术诊断</a>
+    <a class="nav-tab" href="/archive">对局档案</a>
+  </nav>
+  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
+</div></header>
+
+<main class="wrap">
+  <div class="page-heading">
+    <div><h1>战绩总览与天梯排行</h1><p class="hint" id="analytics-overview">加载统计中…</p></div>
+    <div class="actions">
+      <a class="button" href="/diagnostics" data-keep-filters>深度战术诊断 →</a>
+      <a class="button primary" href="/archive">对局档案与回放</a>
+    </div>
+  </div>
+
+  <section class="filter-bar" aria-label="数据筛选">
+    <label>规则版本 <select id="filter-ruleset"></select></label>
+    <label>对战模式 <select id="filter-mode">
+      <option value="">全部模式</option>
+      <option value="ai">全 AI 对战</option>
+      <option value="human">人机对战</option>
+    </select></label>
+    <label>统计口径 <select id="filter-group">
+      <option value="model">按模型合并</option>
+      <option value="version">按版本 (SHA) 拆分</option>
+    </select></label>
+  </section>
+
+  <section class="kpi-grid" aria-label="核心指标">
+    <div class="kpi-card"><span class="kpi-label">筛选对局数</span><strong class="kpi-value" id="kpi-rounds">0</strong><span class="kpi-sub" id="kpi-series">0 场比赛</span></div>
+    <div class="kpi-card"><span class="kpi-label">阵亡归因记录</span><strong class="kpi-value" id="kpi-elims">0</strong><span class="kpi-sub">含地形、武器与死因分类</span></div>
+    <div class="kpi-card"><span class="kpi-label">60fps 无损回放</span><strong class="kpi-value" id="kpi-replays">0</strong><span class="kpi-sub" id="kpi-db-size">数据库体积 —</span></div>
+    <div class="kpi-card"><span class="kpi-label">当前 Elo 榜首</span><strong class="kpi-value" id="kpi-top-elo">—</strong><span class="kpi-sub" id="kpi-top-name">基于局内大逃杀两两排名结算</span></div>
+  </section>
+
+  <section class="result-block" aria-labelledby="lb-heading">
+    <div class="block-head">
+      <h2 id="lb-heading">综合战力天梯（点击表头排序 · 点击名称进入诊断）</h2>
+      <span class="hint">含大逃杀 Elo、前二率、1v1 决胜率与响应耗时</span>
+    </div>
+    <div class="table-scroll">
+      <table id="leaderboard-table">
+        <thead><tr>
+          <th class="sortable" data-key="name">模型 / 版本</th>
+          <th class="sortable" data-key="elo">Elo</th>
+          <th class="sortable" data-key="rounds">局数</th>
+          <th class="sortable" data-key="win_rate">胜率</th>
+          <th class="sortable" data-key="avg_placement">场均名次</th>
+          <th class="sortable" data-key="top2_rate">前二率</th>
+          <th class="sortable" data-key="clutch_1v1_rate">1v1 决胜</th>
+          <th class="sortable" data-key="kd">K/D</th>
+          <th class="sortable" data-key="first_blood_rate">首杀 / 首死</th>
+          <th class="sortable" data-key="self_kills">自杀</th>
+          <th class="sortable" data-key="avg_survival_s">场均存活</th>
+          <th class="sortable" data-key="shots_per_kill">单杀弹耗</th>
+          <th class="sortable" data-key="latency_avg_ms">响应均值</th>
+        </tr></thead>
+        <tbody id="leaderboard-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="leaderboard-empty" hidden>当前筛选条件下暂无对战数据。</p>
+  </section>
+
+  <section class="result-block" aria-labelledby="elo-heading">
+    <div class="block-head">
+      <h2 id="elo-heading">Elo 战力走势曲线</h2>
+      <span class="hint">仅统计非练习模式对局，基准分 1500</span>
+    </div>
+    <div class="chart-wrap" id="elo-wrap">
+      <canvas class="chart-canvas" id="elo-canvas"></canvas>
+      <div class="chart-legend" id="elo-legend"></div>
+    </div>
+    <p class="hint" id="elo-empty" hidden>至少完成 1 局多人对战后将展示 Elo 走势曲线。</p>
+  </section>
+
+  <section class="result-block" aria-labelledby="recent-heading">
+    <div class="block-head">
+      <h2 id="recent-heading">最近比赛速览</h2>
+      <a class="button small" href="/archive">查看全部档案 →</a>
+    </div>
+    <div class="recent-grid" id="recent-grid"></div>
+    <p class="hint" id="recent-empty" hidden>暂无比赛记录，去主菜单开一局吧。</p>
+  </section>
+</main>
+
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script type="module" src="/analytics.js"></script>
+</body></html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>对局档案与存储 · TankArena</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+  <nav class="site-nav" aria-label="复盘导航">
+    <a class="nav-tab" href="/analytics">总览排行</a>
+    <a class="nav-tab" href="/diagnostics">战术诊断</a>
+    <a class="nav-tab active" href="/archive">对局档案</a>
+  </nav>
+  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
+</div></header>
+
+<main class="wrap">
+  <div class="page-heading">
+    <div><h1>对局档案馆与存储管理</h1><p class="hint" id="archive-summary">按时间浏览全部历史比赛、跳转单场复盘与 60fps 战场回放</p></div>
+    <div class="actions">
+      <button class="button" id="compact-btn" type="button">清理历史噪音事件并压缩 (VACUUM)</button>
+      <a class="button primary" href="/api/database" download>导出 SQLite 文件</a>
+    </div>
+  </div>
+
+  <div class="status-toast" id="compact-toast" role="status" hidden></div>
+
+  <section class="result-block" aria-label="数据库存储健康状态">
+    <div class="db-banner">
+      <div class="db-metric"><span>数据库占用空间</span><strong id="db-size">—</strong></div>
+      <div class="db-metric"><span>总场次 / 总局数</span><strong id="db-rounds">—</strong></div>
+      <div class="db-metric"><span>已录无损回放</span><strong id="db-replays">—</strong></div>
+      <div class="db-metric"><span>事件表构成（语义 / 可清理噪音）</span><strong id="db-events">—</strong></div>
+    </div>
+  </section>
+
+  <section class="filter-bar" style="margin-top:16px" aria-label="档案筛选">
+    <label>规则版本 <select id="filter-ruleset"></select></label>
+    <label>对战模式 <select id="filter-mode">
+      <option value="">全部模式</option>
+      <option value="ai">全 AI 对战</option>
+      <option value="human">人机对战</option>
+    </select></label>
+    <label>比赛状态 <select id="filter-status">
+      <option value="">全部状态</option>
+      <option value="settled">已结算</option>
+      <option value="active">未结算</option>
+    </select></label>
+  </section>
+
+  <section class="result-block" aria-labelledby="archive-heading">
+    <div class="block-head">
+      <h2 id="archive-heading">历史比赛列表</h2>
+      <span class="hint" id="page-meta"></span>
+    </div>
+    <div class="table-scroll">
+      <table id="archive-table">
+        <thead><tr>
+          <th>开赛时间</th><th>模式</th><th>规则</th><th>参赛策略版本</th><th>已完成局数</th><th>可回放局数</th><th>状态</th><th>操作</th>
+        </tr></thead>
+        <tbody id="archive-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="archive-empty" hidden>当前筛选条件下没有比赛记录。</p>
+    <div class="pager" id="pager" hidden>
+      <span id="pager-info"></span>
+      <div class="pager-controls">
+        <button class="button small" id="prev-page" type="button">← 上一页</button>
+        <button class="button small" id="next-page" type="button">下一页 →</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script type="module" src="/archive.js"></script>
+</body></html>

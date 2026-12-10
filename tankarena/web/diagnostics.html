@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<title>战术诊断 · TankArena 战后复盘</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+  <nav class="site-nav" aria-label="复盘导航">
+    <a class="nav-tab" href="/analytics" data-keep-filters>总览排行</a>
+    <a class="nav-tab active" href="/diagnostics" data-keep-filters>战术诊断</a>
+    <a class="nav-tab" href="/archive">对局档案</a>
+  </nav>
+  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
+</div></header>
+
+<main class="wrap">
+  <div class="page-heading">
+    <div><h1>战术诊断与行为画像实验室</h1><p class="hint" id="diag-overview">按模型或版本深度拆解死因、8 类地形、微观姿态、热力图下钻与响应延迟</p></div>
+    <div class="actions"><a class="button" href="/analytics" data-keep-filters>← 返回总览排行</a></div>
+  </div>
+
+  <section class="filter-bar" aria-label="诊断筛选">
+    <label>规则版本 <select id="filter-ruleset"></select></label>
+    <label>对战模式 <select id="filter-mode">
+      <option value="">全部模式</option>
+      <option value="ai">全 AI 对战</option>
+      <option value="human">人机对战</option>
+    </select></label>
+    <label>统计口径 <select id="filter-group">
+      <option value="model">按模型合并</option>
+      <option value="version">按版本 (SHA) 拆分</option>
+    </select></label>
+    <label>主诊断对象 <select id="diag-target"></select></label>
+    <label>雷达对比 <select id="diag-compare"></select></label>
+  </section>
+
+  <section class="result-block" aria-labelledby="cause-heading">
+    <div class="block-head">
+      <h2 id="cause-heading">死亡归因与 8 类地形风险（点击任意项可联动热力图与直达回放）</h2>
+      <span class="hint" id="cause-target-hint">全部坦克</span>
+    </div>
+    <div class="drill-bar" id="drill-bar" hidden>
+      <span id="drill-status"></span>
+      <button class="button small" id="drill-clear" type="button">× 清除下钻筛选</button>
+    </div>
+    <div id="diag-sections">
+      <div class="analytics-grid" id="diag-grid">
+        <div class="diag-card">
+          <h3>细分死因分布</h3>
+          <div class="bar-list" id="cause-bars"></div>
+        </div>
+        <div class="diag-card">
+          <h3>宏观死亡地形分布（8 类拓扑）</h3>
+          <div class="bar-list" id="terrain-bars"></div>
+        </div>
+      </div>
+      <div class="analytics-grid analytics-grid-3" id="diag-sub-grid">
+        <div class="diag-card">
+          <h3>微观姿态风险（可叠加 · 占总阵亡比）</h3>
+          <div class="bar-list" id="posture-bars"></div>
+        </div>
+        <div class="diag-card">
+          <h3>非互斥战术诱因（不互相覆盖）</h3>
+          <div class="bar-list" id="factor-bars"></div>
+        </div>
+        <div class="diag-card">
+          <h3>阵亡时段分布（节奏诊断）</h3>
+          <div class="bar-list" id="phase-bars"></div>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="diag-empty" hidden>当前筛选条件下暂无结构化死亡归因记录。</p>
+  </section>
+
+  <section class="result-block" id="drill-cases-block" aria-labelledby="drill-cases-heading" hidden>
+    <div class="block-head">
+      <h2 id="drill-cases-heading">命中阵亡案例（最近 10 条 · 一键跳至阵亡前 4s 回放）</h2>
+      <span class="hint" id="drill-cases-meta"></span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>局号 / 时刻</th><th>阵亡方</th><th>击杀方</th><th>武器</th><th>地形与姿态</th><th>细分死因</th><th>复盘定位</th>
+        </tr></thead>
+        <tbody id="drill-cases-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="result-block" aria-labelledby="spatial-heading">
+    <div class="block-head">
+      <h2 id="spatial-heading">空间阵亡热力图（14×8 迷宫）与打法风格雷达</h2>
+      <label class="inline-filter"><input type="checkbox" id="hm-points-toggle" checked> 叠加死亡散点</label>
+    </div>
+    <div class="analytics-grid">
+      <div class="diag-card">
+        <h3 id="heatmap-title">阵亡空间热点分布</h3>
+        <canvas class="heatmap-canvas" id="heatmap-canvas" width="560" height="320"></canvas>
+        <p class="hint" id="heatmap-note" style="margin-top:8px"></p>
+      </div>
+      <div class="diag-card">
+        <h3>打法风格 6 维雷达</h3>
+        <div id="radar-wrap"></div>
+        <div class="chart-legend" id="radar-legend" style="justify-content:center"></div>
+        <div id="style-metrics" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="result-block" aria-labelledby="roi-heading">
+    <div class="block-head">
+      <h2 id="roi-heading">道具 ROI 与拾箱胜率加成</h2>
+      <span class="hint" id="box-win-compare"></span>
+    </div>
+    <div class="table-scroll">
+      <table id="roi-table">
+        <thead><tr>
+          <th>道具类型</th><th>拾取次数</th><th>使用次数</th><th>使用率</th><th>造成击杀 / 挡伤</th><th>单次使用转化率</th>
+        </tr></thead>
+        <tbody id="roi-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="roi-empty" hidden>暂无道具使用统计数据（新开对局起自动记录）。</p>
+  </section>
+
+  <section class="result-block" aria-labelledby="matrix-heading">
+    <div class="block-head">
+      <h2 id="matrix-heading">击杀对阵克制矩阵（行=击杀方 · 列=阵亡方）</h2>
+      <span class="hint">悬停单元格查看各武器击杀明细</span>
+    </div>
+    <div class="table-scroll" id="matrix-wrap"></div>
+    <p class="hint" id="matrix-empty" hidden>暂无击杀对阵数据。</p>
+  </section>
+
+  <section class="result-block" aria-labelledby="weapon-heading">
+    <div class="block-head">
+      <h2 id="weapon-heading">武器击杀构成与跳弹能力</h2>
+    </div>
+    <div class="table-scroll">
+      <table id="weapon-table">
+        <thead><tr><th>击杀方</th><th>合计</th><th>普通弹（含跳弹）</th><th>跳弹击杀</th><th>激光</th><th>爆裂碎片</th><th>手控弹</th></tr></thead>
+        <tbody id="weapon-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="weapon-empty" hidden>暂无武器击杀构成数据。</p>
+  </section>
+
+  <section class="result-block" aria-labelledby="latency-heading">
+    <div class="block-head">
+      <h2 id="latency-heading">AI 决策耗时与稳定性监控</h2>
+      <span class="hint">单帧裁判超时上限 50 ms · 超过 35 ms 标红预警</span>
+    </div>
+    <div class="table-scroll">
+      <table id="latency-table">
+        <thead><tr><th>模型 / 版本</th><th>决策总次数</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>单帧超时</th><th>累计判负</th></tr></thead>
+        <tbody id="latency-body"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="latency-empty" hidden>暂无响应延迟记录（新开对局起自动采样）。</p>
+  </section>
+</main>
+
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script type="module" src="/diagnostics.js"></script>
+</body></html>

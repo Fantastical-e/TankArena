@@ -5,26 +5,75 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
-<title>结算 · TankArena</title>
+<title>单场复盘 · TankArena</title>
 </head>
 <body>
 <header class="site-header"><div class="wrap">
-<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
-<a class="nav-link" href="/">主菜单</a>
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
+  <nav class="site-nav" aria-label="复盘导航">
+    <a class="nav-tab" href="/analytics">总览排行</a>
+    <a class="nav-tab" href="/diagnostics">战术诊断</a>
+    <a class="nav-tab" href="/archive">对局档案</a>
+  </nav>
+  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
 </div></header>
+
 <main class="wrap">
-<div class="page-heading">
-<div><h1>比赛结算</h1><p class="hint" id="summary"></p></div>
-<div class="actions"><a class="button" href="/database">数据库</a><a class="button primary" href="/">新开一场</a></div>
-</div>
-<section class="result-block" aria-labelledby="rank-heading">
-<h2 id="rank-heading">积分排行</h2>
-<table><thead><tr><th>排名</th><th>坦克</th><th>版本</th><th>积分</th><th>击杀</th><th>死亡</th><th>K/D</th><th>自杀</th></tr></thead><tbody id="ranking"></tbody></table>
-</section>
-<section class="result-block" aria-labelledby="round-heading">
-<h2 id="round-heading">每局详情</h2><div id="rounds"></div>
-</section>
+  <div class="page-heading">
+    <div><h1>单场战后复盘</h1><p class="hint" id="summary"></p></div>
+    <div class="actions">
+      <a class="button" id="replay-first-btn" hidden>▶ 60fps 复盘回放</a>
+      <a class="button" href="/archive">对局档案</a>
+      <a class="button primary" href="/">新开一场</a>
+    </div>
+  </div>
+
+  <section class="result-block" aria-labelledby="rank-heading">
+    <div class="block-head">
+      <h2 id="rank-heading">本场综合积分与表现</h2>
+      <span class="hint" id="rank-meta"></span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>排名</th><th>坦克</th><th>版本</th><th>积分</th><th>胜率</th>
+          <th>场均名次</th><th>场均存活</th><th>击杀</th><th>死亡</th>
+          <th>K/D</th><th>自杀</th><th>首死</th><th>抢箱</th><th>响应均值</th>
+        </tr></thead>
+        <tbody id="ranking"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="result-block" id="matrix-block" aria-labelledby="rm-heading" hidden>
+    <div class="block-head">
+      <h2 id="rm-heading">全局名次与存活速览（点击局号定位详情）</h2>
+      <span class="hint">每格显示该局名次与存活秒数，绿色为胜局</span>
+    </div>
+    <div class="table-scroll" id="round-matrix-wrap"></div>
+  </section>
+
+  <section class="result-block" aria-labelledby="round-heading">
+    <div class="block-head">
+      <h2 id="round-heading">逐局详细复盘（存活时间轴 · 死亡顺序 · 阵亡归因）</h2>
+      <div class="actions">
+        <label class="inline-filter">排序 <select id="round-order">
+          <option value="desc">最新局在前</option>
+          <option value="asc">按局号正序</option>
+        </select></label>
+      </div>
+    </div>
+    <div id="rounds"></div>
+    <div class="pager" id="rounds-pager" hidden>
+      <span id="rounds-pager-info"></span>
+      <div class="pager-controls">
+        <button class="button small" id="rounds-prev" type="button">← 上一页</button>
+        <button class="button small" id="rounds-next" type="button">下一页 →</button>
+      </div>
+    </div>
+  </section>
 </main>
+
 <script type="application/json" id="initial">__INITIAL_STATE__</script>
 <script type="module" src="/results.js"></script>
 </body></html>

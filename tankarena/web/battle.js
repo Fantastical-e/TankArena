@@ -6,6 +6,7 @@ const settle = document.querySelector("#settle");
 const status = document.querySelector("#status");
 const clockDisplay = document.querySelector("#clock");
 const completed = document.querySelector("#completed");
+const reviewLink = document.querySelector("#review-link");
 const fullscreen = document.querySelector("#fullscreen");
 const keys = new Set();
 const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
@@ -118,6 +119,10 @@ function scoreboard(frame, liveKills = [], finished = false, liveDeaths = []) {
   }
   const progress = "已完成 " + summary.rounds.length + " 局";
   if (completed.textContent !== progress) completed.textContent = progress;
+  if (reviewLink) {
+    reviewLink.href = "/results?id=" + encodeURIComponent(id);
+    reviewLink.hidden = summary.rounds.length === 0;
+  }
 }
 function showPlayerItem(frame) {
   const tps = summary.ticks_per_second || 60;

@@ -883,5 +883,21 @@ export function createArena(canvas, initial) {
       marks.push(...events.filter(event => event.kind in effectTicks));
       if (frame) draw(frame, frame.tick);
     },
+    setBoard(arena, roster) {
+      if (roster) names = roster;
+      running = false;
+      buffer = [];
+      marks = [];
+      setArena(arena);
+    },
+    renderSnapshot(aFrame, bFrame, intervalEvents, activeMarks, tick) {
+      running = false;
+      marks = activeMarks ? activeMarks.slice() : [];
+      const t = tick ?? aFrame.tick;
+      const frame = (bFrame && bFrame.tick > aFrame.tick && t > aFrame.tick)
+        ? between(aFrame, bFrame, intervalEvents || [], t)
+        : aFrame;
+      draw(frame, t);
+    },
   };
 }
