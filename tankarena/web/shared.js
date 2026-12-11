@@ -1,11 +1,13 @@
 /* Shared helpers for TankArena multi-page analytics, review, archive, and replay UIs. */
 
 export const MODEL_COLORS = {
+  ChatGPT: "#2baa65",
   Codex: "#2baa65",
   MiniMax: "#e34849",
   DeepSeek: "#387de0",
   Gemini: "#b678e1",
   Claude: "#f28c28",
+  Player: "#1e2028",
   黑车: "#1e2028",
   绿车: "#2baa65",
   红车: "#e34849",

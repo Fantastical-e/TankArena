@@ -20,7 +20,7 @@
 
 <main class="wrap">
   <div class="page-heading">
-    <div><h1>战术诊断与行为画像实验室</h1><p class="hint" id="diag-overview">按模型或版本深度拆解死因、8 类地形、微观姿态、热力图下钻与响应延迟</p></div>
+    <div><h1>战术诊断与行为画像实验室</h1><p class="hint" id="diag-overview">按坦克深度拆解死因、8 类地形、微观姿态、热力图下钻与响应延迟</p></div>
     <div class="actions"><a class="button" href="/analytics" data-keep-filters>← 返回总览排行</a></div>
   </div>
 
@@ -30,10 +30,6 @@
       <option value="">全部模式</option>
       <option value="ai">全 AI 对战</option>
       <option value="human">人机对战</option>
-    </select></label>
-    <label>统计口径 <select id="filter-group">
-      <option value="model">按模型合并</option>
-      <option value="version">按版本 (SHA) 拆分</option>
     </select></label>
     <label>主诊断对象 <select id="diag-target"></select></label>
     <label>雷达对比 <select id="diag-compare"></select></label>
@@ -157,7 +153,7 @@
     </div>
     <div class="table-scroll">
       <table id="latency-table">
-        <thead><tr><th>模型 / 版本</th><th>决策总次数</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>单帧超时</th><th>累计判负</th></tr></thead>
+        <thead><tr><th>坦克</th><th>决策总次数</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>单帧超时</th><th>累计判负</th></tr></thead>
         <tbody id="latency-body"></tbody>
       </table>
     </div>

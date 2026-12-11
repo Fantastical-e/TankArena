@@ -1,4 +1,5 @@
 import {createArena} from "/arena.js";
+import {audio, mountAudioControl} from "/audio.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
 const canvas = document.querySelector("canvas");
@@ -55,7 +56,7 @@ function displayName({seat,kind,name}, color) {
   const header = document.createElement("header");
   const state = text("span", "", "team-state");
   header.append(text("strong", name));
-  if (kind === "human" && name !== "玩家") header.append(text("span", "玩家", "player-badge"));
+  if (kind === "human" && name !== "玩家" && name !== "Player") header.append(text("span", "玩家", "player-badge"));
   header.append(state);
   const icon = document.createElement("canvas");
   icon.className = "tank-icon";
@@ -237,6 +238,24 @@ async function refreshSummary() {
     // The current screen remains usable if the connection comes back.
   }
 }
+let lastBoxCount = 0;
+function updateAudioScene(frame) {
+  if (!frame) return;
+  const aliveCount = frame.tanks ? frame.tanks.length : 0;
+  const hasBoxes = Boolean(frame.boxes && frame.boxes.length > 0);
+  if ((frame.boxes?.length || 0) > lastBoxCount) {
+    audio.playEvents([{kind: "box_spawned"}]);
+  }
+  lastBoxCount = frame.boxes?.length || 0;
+  if (frame.buffer_ticks > 0) {
+    audio.setScene("buffer", 0.9);
+  } else if (aliveCount <= 2 || hasBoxes) {
+    audio.setScene("duel", 1.5);
+  } else {
+    audio.setScene("battle", 1.8);
+  }
+}
+
 function startRound() {
   cancelAutoNext();
   if (settling || !initial.can_start || run) return;
@@ -251,24 +270,31 @@ function startRound() {
       run.token = packet.token;
       run.number = packet.number;
       keys.clear();
+      lastBoxCount = packet.frame?.boxes?.length || 0;
       arena.start(packet.arena, packet.frame, names);
       scoreboard(packet.frame, packet.kills, false, packet.deaths);
       showPlayerItem(packet.frame);
       status.textContent = "";
       showClock(packet.frame.time_left_ticks);
+      updateAudioScene(packet.frame);
     } else if (packet.type === "frame") {
       arena.update(packet.frame, packet.events);
       scoreboard(packet.frame, packet.kills, false, packet.deaths);
       showPlayerItem(packet.frame);
       showClock(packet.frame.time_left_ticks);
       showBufferStatus(packet.frame);
+      updateAudioScene(packet.frame);
+      audio.playEvents(packet.events);
     } else if (packet.type === "round_end") {
       summary = packet.summary;
       arena.finish(packet.frame, packet.events);
+      audio.playEvents(packet.events);
       closeRound();
       scoreboard(packet.frame, [], true, []);
       const finished = summary.rounds.at(-1);
       const winner = finished.entrants.find(row => row.score === 1);
+      audio.playRoundEnd(Boolean(winner));
+      audio.setScene("menu", 1.4);
       const outcome = winner ? names[winner.seat]+"得 1 分" : "无人得分";
       const prefix = "第 " + finished.number + " 局结束 · " + outcome;
       status.textContent = prefix;
@@ -311,6 +337,7 @@ window.addEventListener("pagehide", () => {
   closeRound();
 });
 
+mountAudioControl(document.querySelector("#battle-audio-slot"), {compact: true});
 scoreboard();
 if (initial.can_start) startRound();
 else status.textContent = "历史对战";

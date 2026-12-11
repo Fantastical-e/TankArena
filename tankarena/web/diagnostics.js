@@ -7,7 +7,6 @@ let data = initial.analytics;
 
 const filterRuleset = document.querySelector("#filter-ruleset");
 const filterMode = document.querySelector("#filter-mode");
-const filterGroup = document.querySelector("#filter-group");
 const diagTarget = document.querySelector("#diag-target");
 const diagCompare = document.querySelector("#diag-compare");
 const hmToggle = document.querySelector("#hm-points-toggle");
@@ -55,7 +54,7 @@ function populateTargets(preferred) {
   allOpt.value = "__ALL__";
   diagTarget.append(allOpt);
   for (const r of lb) {
-    const opt = el("option", r.sha8 ? `${r.name}@${r.sha8}` : r.name);
+    const opt = el("option", r.name);
     opt.value = r.key;
     diagTarget.append(opt);
   }
@@ -66,7 +65,7 @@ function populateTargets(preferred) {
   noneOpt.value = "";
   diagCompare.append(noneOpt);
   for (const r of lb) {
-    const opt = el("option", r.sha8 ? `${r.name}@${r.sha8}` : r.name);
+    const opt = el("option", r.name);
     opt.value = r.key;
     diagCompare.append(opt);
   }
@@ -162,9 +161,10 @@ function renderDrillCases(target) {
   }
 
   const matched = (data.elim_samples || []).filter(s => matchSample(s, target, drill));
+  const winNote = data.elim_samples_truncated ? "（最近 2500 条样本窗口）" : "";
   drillBar.hidden = false;
   drillStatus.textContent =
-    `当前下钻：${DIM_TITLES[drill.dim] || drill.dim} = 「${drill.label}」 · 命中 ${matched.length} 条记录（热力图已同步高亮）`;
+    `当前下钻：${DIM_TITLES[drill.dim] || drill.dim} = 「${drill.label}」 · 命中 ${matched.length} 条记录${winNote}（热力图已同步高亮）`;
 
   block.hidden = false;
   meta.textContent = `展示最近 ${Math.min(10, matched.length)} / ${matched.length} 条命中记录`;
@@ -609,7 +609,6 @@ function renderLatency() {
     const tr = document.createElement("tr");
     const nameTd = document.createElement("td");
     nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), el("strong", r.name));
-    if (r.sha8) nameTd.append(" ", el("span", r.sha8, "ver-tag"));
 
     const avgTd = document.createElement("td");
     if (r.avg_ms !== null) {
@@ -655,7 +654,6 @@ function renderAll(preferredTarget) {
   syncFilterNavLinks({
     ruleset: filterRuleset.value,
     mode: filterMode.value,
-    group_by: filterGroup.value,
   });
   populateTargets(preferredTarget);
   renderTargetSections();
@@ -668,7 +666,6 @@ async function reload() {
   const qs = new URLSearchParams();
   if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
   if (filterMode.value) qs.set("mode", filterMode.value);
-  qs.set("group_by", filterGroup.value);
   if (diagTarget.value && diagTarget.value !== "__ALL__") qs.set("target", diagTarget.value);
   history.replaceState(null, "", "/diagnostics" + (qs.toString() ? "?" + qs.toString() : ""));
   try {
@@ -683,12 +680,10 @@ async function reload() {
 
 populateRulesets(data.filters.rulesets || [], data.filters.ruleset);
 filterMode.value = data.filters.mode || "";
-filterGroup.value = data.filters.group_by || "model";
 renderAll(initial.target || "__ALL__");
 
 filterRuleset.onchange = reload;
 filterMode.onchange = reload;
-filterGroup.onchange = reload;
 diagTarget.onchange = () => { drill = null; renderTargetSections(); };
 diagCompare.onchange = renderTargetSections;
 hmToggle.onchange = () => renderHeatmap(diagTarget.value || "__ALL__");

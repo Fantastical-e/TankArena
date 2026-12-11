@@ -1,4 +1,5 @@
 import {createArena} from "/arena.js";
+import {audio, mountAudioControl} from "/audio.js";
 import {ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration} from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
@@ -38,6 +39,7 @@ let arena = null;
 let cards = [];
 let fxEvents = [];
 let currentTick = 0;
+let lastAudioTick = -1;
 let playing = false;
 let speed = 1;
 let lastRaf = null;
@@ -184,7 +186,9 @@ function renderTick(tick) {
 function setPlaying(nextState) {
   playing = nextState;
   lastRaf = null;
+  lastAudioTick = currentTick;
   playBtn.textContent = playing ? "暂停 (Space)" : "播放 (Space)";
+  audio.setScene(playing ? "battle" : "idle", 0.9);
 }
 
 function jumpToTick(targetTick, autoPlay = true) {
@@ -370,6 +374,16 @@ function loop(now) {
     setPlaying(false);
   } else {
     renderTick(nextTick);
+    // Play subtle SFX during normal/slow replay speeds (skip at 4x fast-forward)
+    if (speed <= 2 && fxEvents.length && nextTick > lastAudioTick) {
+      const triggered = [];
+      for (const ev of fxEvents) {
+        if (ev.tick > lastAudioTick && ev.tick <= nextTick) triggered.push(ev);
+        else if (ev.tick > nextTick) break;
+      }
+      if (triggered.length) audio.playEvents(triggered);
+    }
+    lastAudioTick = nextTick;
   }
 }
 requestAnimationFrame(loop);
@@ -424,6 +438,7 @@ window.addEventListener("keydown", e => {
   }
 });
 
+mountAudioControl(document.querySelector("#replay-audio-slot"), {compact: true});
 if (initial.has_replay && initial.round_number) {
   loadRound(initial.round_number, initial.start_tick || 0);
 } else {

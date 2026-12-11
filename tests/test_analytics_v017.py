@@ -294,6 +294,106 @@ class AnalyticsAndFairnessTests(unittest.TestCase):
             self.assertTrue(ent["sha256"].startswith(ent["sha8"]))
             self.assertIn("T", ent["updated_at"])
 
+    def test_audit_bugfixes_first_blood_timeout_clutch_codex_migration_and_primary_hit(self):
+        from tankarena.local_play import _select_primary_hit
+
+        # 1. Deterministic primary hit selection for same-attacker multi-hits
+        self.assertEqual(
+            _select_primary_hit([{"projectile": "bullet", "bounces": 3}, {"projectile": "bullet", "bounces": 0}]),
+            ("bullet", 0),
+        )
+        self.assertEqual(
+            _select_primary_hit([{"projectile": "bullet", "bounces": 0}, {"projectile": "laser", "bounces": 2}]),
+            ("laser", 2),
+        )
+
+        with TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "audit.sqlite3"
+            h = LocalHistory(db_path)
+            roster = [
+                {"name": "Codex", "kind": "ai", "controller": "strategy", "sha8": "11111111"},
+                {"name": "Gemini", "kind": "ai", "controller": "strategy", "sha8": "22222222"},
+                {"name": "MiniMax", "kind": "ai", "controller": "strategy", "sha8": "33333333"},
+            ]
+            rules = Rules(powerups_enabled=True)
+            h.create("s_audit", "ai", 77, "0.9.0", RULESET, rules.public(), roster)
+            # Round 1: MiniMax self-kills at tick 50, then Gemini kills Codex at tick 150 -> Gemini must get First Blood!
+            p1 = plan_round(77, 3, 1, set())
+            rec1 = {
+                "result": {"tick": 210, "reason": "last_survivor", "scores": [[0, 1], [1, 1], [0, 1]],
+                           "states": ["eliminated", "alive", "eliminated"]},
+                "forfeits": {},
+            }
+            elims1 = [
+                {
+                    "tick": 50, "victim_seat": 2, "victim_name": "MiniMax", "victim_sha": "33333333",
+                    "killer_seat": 2, "killer_name": "MiniMax", "killer_sha": "33333333",
+                    "is_self_kill": True, "weapon": "bullet", "bounces": 1, "shield_pierced": False,
+                    "shooter_dist": 0.0, "shooter_cell_dist": 0, "death_x": 120.0, "death_y": 120.0,
+                    "cell_degree": 2, "dead_end_depth": 0, "terrain_tag": "corridor",
+                    "nearby_enemies": 0, "victim_ammo": 7, "victim_item": None,
+                    "victim_controlling": None, "victim_speed": 100.0, "cause_tag": "self_kill",
+                },
+                {
+                    "tick": 150, "victim_seat": 0, "victim_name": "Codex", "victim_sha": "11111111",
+                    "killer_seat": 1, "killer_name": "Gemini", "killer_sha": "22222222",
+                    "is_self_kill": False, "weapon": "bullet", "bounces": 0, "shield_pierced": False,
+                    "shooter_dist": 160.0, "shooter_cell_dist": 2, "death_x": 280.0, "death_y": 200.0,
+                    "cell_degree": 3, "dead_end_depth": 0, "terrain_tag": "hub",
+                    "nearby_enemies": 1, "victim_ammo": 6, "victim_item": None,
+                    "victim_controlling": None, "victim_speed": 120.0, "cause_tag": "direct_duel",
+                },
+            ]
+            rstats1 = [
+                {"seat": 0, "bot_name": "Codex", "bot_sha": "11111111", "placement": 2, "survival_ticks": 150, "death_order": 2, "elim_tick": 150},
+                {"seat": 1, "bot_name": "Gemini", "bot_sha": "22222222", "placement": 1, "survival_ticks": 210, "death_order": 0},
+                {"seat": 2, "bot_name": "MiniMax", "bot_sha": "33333333", "placement": 3, "survival_ticks": 50, "death_order": 1, "elim_tick": 50, "self_kills": 1},
+            ]
+            h.save_round("s_audit", p1, rec1, [], [0, 1, 0], [1, 0, 1], eliminations=elims1, round_stats=rstats1)
+
+            # Round 2: Timeout with 2 alive (Codex & Gemini tie #1, MiniMax dies earlier) -> must NOT count as clutch loss!
+            p2 = plan_round(77, 3, 2, {p1.arena.walls})
+            rec2 = {
+                "result": {"tick": 600, "reason": "timeout", "scores": [[0, 1], [0, 1], [0, 1]],
+                           "states": ["alive", "alive", "eliminated"]},
+                "forfeits": {},
+            }
+            elims2 = [
+                {
+                    "tick": 200, "victim_seat": 2, "victim_name": "MiniMax", "victim_sha": "33333333",
+                    "killer_seat": 0, "killer_name": "Codex", "killer_sha": "11111111",
+                    "is_self_kill": False, "weapon": "laser", "bounces": 0, "shield_pierced": False,
+                    "shooter_dist": 240.0, "shooter_cell_dist": 3, "death_x": 300.0, "death_y": 300.0,
+                    "cell_degree": 2, "dead_end_depth": 0, "terrain_tag": "corridor",
+                    "nearby_enemies": 1, "victim_ammo": 8, "victim_item": None,
+                    "victim_controlling": None, "victim_speed": 100.0, "cause_tag": "laser_sniped",
+                },
+            ]
+            rstats2 = [
+                {"seat": 0, "bot_name": "Codex", "bot_sha": "11111111", "placement": 1, "survival_ticks": 600, "death_order": 0},
+                {"seat": 1, "bot_name": "Gemini", "bot_sha": "22222222", "placement": 1, "survival_ticks": 600, "death_order": 0},
+                {"seat": 2, "bot_name": "MiniMax", "bot_sha": "33333333", "placement": 3, "survival_ticks": 200, "death_order": 1, "elim_tick": 200},
+            ]
+            h.save_round("s_audit", p2, rec2, [], [1, 0, 0], [0, 0, 1], eliminations=elims2, round_stats=rstats2)
+            h.close()
+
+            # Re-open LocalHistory -> triggers idempotent Codex -> ChatGPT migration!
+            h2 = LocalHistory(db_path)
+            an = h2.analytics(group_by="model")
+            lb = {r["name"]: r for r in an["leaderboard"]}
+            self.assertNotIn("Codex", lb)
+            self.assertIn("ChatGPT", lb)
+            self.assertEqual(lb["ChatGPT"]["color"], "#2baa65")
+            # Round 1: Gemini got First Blood despite MiniMax self-killing earlier -> 50% across 2 rounds
+            self.assertEqual(lb["Gemini"]["first_blood_rate"], 50.0)
+            self.assertEqual(lb["ChatGPT"]["first_blood_rate"], 50.0)
+            # Round 2 timeout must NOT add clutch_1v1_n! Only Round 1 counts -> Gemini 1/1 = 100%, ChatGPT 0/1 = 0%
+            self.assertEqual(lb["Gemini"]["clutch_1v1_n"], 1)
+            self.assertEqual(lb["Gemini"]["clutch_1v1_rate"], 100.0)
+            self.assertEqual(lb["ChatGPT"]["clutch_1v1_n"], 1)
+            self.assertEqual(lb["ChatGPT"]["clutch_1v1_rate"], 0.0)
+            h2.close()
+
 
 if __name__ == "__main__":
     unittest.main()

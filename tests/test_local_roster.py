@@ -23,7 +23,7 @@ class LocalRosterTests(unittest.TestCase):
         self.configure(green="bot_codex.py", red="bot_minimax.py", blue="bot_deepseek.py", purple="bot_gemini.py")
         roster = make_roster(discover(self.root), NAMES, "ai", None)
         self.assertEqual([(e["name"], e["source"]) for e in roster], [
-            ("MiniMax", "bot_minimax.py"), ("Codex", "bot_codex.py"),
+            ("MiniMax", "bot_minimax.py"), ("ChatGPT", "bot_codex.py"),
             ("DeepSeek", "bot_deepseek.py"), ("Gemini", "bot_gemini.py"),
         ])
 
@@ -32,7 +32,7 @@ class LocalRosterTests(unittest.TestCase):
             with self.subTest(count=count):
                 paths = [self.root / file for file in ("bot_codex.py", "bot_minimax.py", "bot_deepseek.py")]
                 roster = make_roster(paths[:count], NAMES, "ai", None)
-                expected = ["MiniMax", "Codex", "DeepSeek"][:count]
+                expected = ["MiniMax", "ChatGPT", "DeepSeek"][:count]
                 self.assertEqual([e["name"] for e in roster], expected)
 
     def test_explicit_seats_and_unconfigured_fourth(self):
@@ -40,7 +40,7 @@ class LocalRosterTests(unittest.TestCase):
         self.configure(green="bot_codex.py", red="bot_gemini.py", blue="bot_deepseek.py")
         roster = make_roster(discover(self.root), NAMES, "ai", None)
         self.assertEqual([(item["name"], item["source"]) for item in roster], [
-            ("Gemini", "bot_gemini.py"), ("Codex", "bot_codex.py"),
+            ("Gemini", "bot_gemini.py"), ("ChatGPT", "bot_codex.py"),
             ("DeepSeek", "bot_deepseek.py"), ("Spare", "bot_spare.py"),
         ])
 
@@ -56,11 +56,11 @@ class LocalRosterTests(unittest.TestCase):
         roster = make_roster(discover(self.root), NAMES, "human", None)
         self.assertEqual([(e["name"], e["kind"], e["source"]) for e in roster], [
             ("MiniMax", "ai", "bot_minimax.py"),
-            ("Codex", "ai", "bot_codex.py"),
+            ("ChatGPT", "ai", "bot_codex.py"),
             ("DeepSeek", "ai", "bot_deepseek.py"),
             ("Gemini", "ai", "bot_gemini.py"),
             ("Spare", "ai", "bot_spare.py"),
-            ("黑车", "human", "keyboard"),
+            ("Player", "human", "keyboard"),
         ])
 
     def test_invalid_pins_rejected(self):

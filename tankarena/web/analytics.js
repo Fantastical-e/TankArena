@@ -9,7 +9,6 @@ const dbStats = initial.db_stats || {};
 
 const filterRuleset = document.querySelector("#filter-ruleset");
 const filterMode = document.querySelector("#filter-mode");
-const filterGroup = document.querySelector("#filter-group");
 const lbBody = document.querySelector("#leaderboard-body");
 const eloCanvas = document.querySelector("#elo-canvas");
 const eloLegend = document.querySelector("#elo-legend");
@@ -94,7 +93,6 @@ function renderLeaderboard() {
   const qs = new URLSearchParams();
   if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
   if (filterMode.value) qs.set("mode", filterMode.value);
-  if (filterGroup.value !== "model") qs.set("group_by", filterGroup.value);
 
   lb.forEach((r, idx) => {
     const tr = document.createElement("tr");
@@ -104,8 +102,6 @@ function renderLeaderboard() {
     const link = el("a", r.name, "table-link");
     link.href = "/diagnostics?" + targetQs.toString();
     nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), link);
-    if (r.sha8) nameTd.append(" ", el("span", r.sha8, "ver-tag"));
-    else if (r.version_count > 1) nameTd.append(" ", el("span", `${r.version_count} 版`, "ver-tag"));
 
     const eloTd = document.createElement("td");
     eloTd.append(el("strong", String(Math.round(r.elo))));
@@ -614,7 +610,6 @@ function renderAll() {
   syncFilterNavLinks({
     ruleset: filterRuleset.value,
     mode: filterMode.value,
-    group_by: filterGroup.value,
   });
   renderLeaderboard();
   renderEloChart();
@@ -626,7 +621,6 @@ async function reload() {
   const qs = new URLSearchParams();
   if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
   if (filterMode.value) qs.set("mode", filterMode.value);
-  qs.set("group_by", filterGroup.value);
   history.replaceState(null, "", "/analytics" + (qs.toString() ? "?" + qs.toString() : ""));
   try {
     const res = await fetch("/api/analytics?" + qs.toString());
@@ -652,11 +646,9 @@ for (const th of document.querySelectorAll("#leaderboard-table th.sortable")) {
 
 populateRulesets(data.filters.rulesets || [], data.filters.ruleset);
 filterMode.value = data.filters.mode || "";
-filterGroup.value = data.filters.group_by || "model";
 renderRecent();
 renderAll();
 window.addEventListener("resize", renderEloChart);
 
 filterRuleset.onchange = reload;
 filterMode.onchange = reload;
-filterGroup.onchange = reload;

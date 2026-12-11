@@ -1,5 +1,5 @@
 import {
-  ITEM_NAMES, REASONS, STATES, deathOrderLabel, el, fmtBytes, fmtDuration,
+  ITEM_NAMES, MODEL_COLORS, REASONS, STATES, deathOrderLabel, el, fmtBytes, fmtDuration,
   fmtOpt, modeLabel, teamDot,
 } from "/shared.js";
 
@@ -10,12 +10,12 @@ const labels = summary.labels || {weapon: {}, terrain: {}, cause: {}, item: ITEM
 const itemLabels = labels.item || ITEM_NAMES;
 
 function entrantName(entry) {
-  return entry.kind === "human" && entry.name !== "玩家" ? entry.name + " · 玩家" : entry.name;
+  return entry.name === "黑车" ? "Player" : entry.name;
 }
 
 const bySeat = Object.fromEntries(summary.ranking.map(e => [e.seat, e]));
 const names = Object.fromEntries(summary.ranking.map(e => [e.seat, entrantName(e)]));
-const seatColor = seat => colors[seat] || "#244e43";
+const seatColor = seat => MODEL_COLORS[names[seat]] || colors[seat] || "#244e43";
 
 const mode = modeLabel(summary.mode, summary.practice);
 document.querySelector("#summary").textContent =
@@ -38,13 +38,10 @@ for (const row of summary.ranking) {
   const tr = document.createElement("tr");
   const nameTd = document.createElement("td");
   nameTd.append(teamDot(seatColor(row.seat)), el("strong", names[row.seat]));
-  const verTd = document.createElement("td");
-  verTd.append(row.sha8 ? el("span", row.sha8, "ver-tag") : el("span", "—", "muted"));
 
   tr.append(
     el("td", `#${row.rank}`),
     nameTd,
-    verTd,
     el("td", String(row.score)),
     el("td", `${row.win_rate ?? 0}%`),
     el("td", row.avg_placement !== null && row.avg_placement !== undefined ? `#${row.avg_placement}` : "—"),

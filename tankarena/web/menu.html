@@ -9,15 +9,14 @@
 </head>
 <body class="menu-view">
 <main class="title-screen">
+<div class="menu-audio-bar" id="menu-audio-slot"></div>
 <div class="title-content">
 <h1 class="game-title" aria-label="TankArena"><span aria-hidden="true">TANK</span><span aria-hidden="true">ARENA</span></h1>
-<div class="title-actions">
-<button class="title-button" id="watch" type="button" disabled>全 AI 对战 <small id="watch-status">等待参赛策略</small></button>
-<button class="title-button title-primary" type="button" id="practice">玩家练习 <span aria-hidden="true">→</span></button>
-</div>
-<nav class="title-review-bar" aria-label="复盘与数据入口">
-<a class="title-sub-link" href="/analytics"><strong>战后复盘与天梯</strong><span>Elo · 胜率 · 决胜 · 死因诊断 →</span></a>
-<a class="title-sub-link" href="/archive"><strong>对局档案与回放</strong><span id="archive-meta">查看历史对局与 60fps 回放 →</span></a>
+<nav class="title-menu-grid" aria-label="主菜单入口">
+<button class="menu-tile" id="watch" type="button" disabled><span class="menu-art-text">全 AI 对战</span></button>
+<button class="menu-tile menu-tile-primary" id="practice" type="button"><span class="menu-art-text">玩家对战</span></button>
+<a class="menu-tile" href="/analytics"><span class="menu-art-text">战力天梯</span></a>
+<a class="menu-tile" href="/archive"><span class="menu-art-text">对局档案</span></a>
 </nav>
 <p class="menu-error" id="match-error" role="status" hidden></p>
 </div>

@@ -78,7 +78,7 @@ class ScriptedBot:
 
 
 def _make_roster(n=5):
-    names = ("Codex", "Gemini", "DeepSeek", "MiniMax", "Claude")
+    names = ("ChatGPT", "Gemini", "DeepSeek", "MiniMax", "Claude")
     return [
         {
             "name": names[i],
@@ -287,7 +287,7 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
                     elims = [
                         {
                             "tick": 100, "victim_seat": 3, "victim_name": "MiniMax", "victim_sha": "00000004",
-                            "killer_seat": 0, "killer_name": "Codex", "killer_sha": "00000001",
+                            "killer_seat": 0, "killer_name": "ChatGPT", "killer_sha": "00000001",
                             "is_self_kill": False, "weapon": "laser", "bounces": 1, "shield_pierced": False,
                             "shooter_dist": 200.0, "shooter_cell_dist": 3, "death_x": 120.0, "death_y": 120.0,
                             "cell_degree": 2, "dead_end_depth": 0, "terrain_tag": "corridor",
@@ -296,7 +296,7 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
                         },
                         {
                             "tick": 200, "victim_seat": 2, "victim_name": "DeepSeek", "victim_sha": "00000003",
-                            "killer_seat": 0, "killer_name": "Codex", "killer_sha": "00000001",
+                            "killer_seat": 0, "killer_name": "ChatGPT", "killer_sha": "00000001",
                             "is_self_kill": False, "weapon": "bullet", "bounces": 2, "shield_pierced": False,
                             "shooter_dist": 180.0, "shooter_cell_dist": 2, "death_x": 500.0, "death_y": 300.0,
                             "cell_degree": 1, "dead_end_depth": 1, "terrain_tag": "dead_end",
@@ -305,7 +305,7 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
                         },
                         {
                             "tick": 320, "victim_seat": 1, "victim_name": "Gemini", "victim_sha": "00000002",
-                            "killer_seat": 0, "killer_name": "Codex", "killer_sha": "00000001",
+                            "killer_seat": 0, "killer_name": "ChatGPT", "killer_sha": "00000001",
                             "is_self_kill": False, "weapon": "frag", "bounces": 0, "shield_pierced": False,
                             "shooter_dist": 90.0, "shooter_cell_dist": 1, "death_x": 880.0, "death_y": 500.0,
                             "cell_degree": 3, "dead_end_depth": 0, "terrain_tag": "hub",
@@ -315,7 +315,7 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
                     ]
                     rstats = [
                         {
-                            "seat": 0, "bot_name": "Codex", "bot_sha": "00000001", "placement": 1,
+                            "seat": 0, "bot_name": "ChatGPT", "bot_sha": "00000001", "placement": 1,
                             "survival_ticks": 400, "shots_fired": 6, "boxes_picked": 2, "items_used": 2,
                             "death_order": 0, "distance_moved": 1100.0, "move_fwd_ticks": 300, "move_rev_ticks": 50,
                             "turn_ticks": 120, "ammo_sum": 2800,
@@ -348,15 +348,15 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
 
             an = history.analytics(group_by="model")
             lb = {r["name"]: r for r in an["leaderboard"]}
-            self.assertGreater(lb["Codex"]["elo"], 1500)
+            self.assertGreater(lb["ChatGPT"]["elo"], 1500)
             self.assertLess(lb["MiniMax"]["elo"], 1500)
-            self.assertEqual(lb["Codex"]["clutch_1v1_rate"], 100.0)
+            self.assertEqual(lb["ChatGPT"]["clutch_1v1_rate"], 100.0)
             self.assertEqual(lb["Gemini"]["clutch_1v1_rate"], 0.0)
-            self.assertEqual(lb["Codex"]["first_blood_rate"], 100.0)
+            self.assertEqual(lb["ChatGPT"]["first_blood_rate"], 100.0)
             self.assertEqual(lb["MiniMax"]["first_out_rate"], 100.0)
-            self.assertEqual(lb["Codex"]["multi_kill_rounds"], 6)
-            self.assertEqual(an["weapons"]["Codex"]["bank_bullet"], 6)
-            self.assertEqual(an["powerup_roi"]["Codex"]["items"]["laser"]["effect_rate_pct"], 100.0)
+            self.assertEqual(lb["ChatGPT"]["multi_kill_rounds"], 6)
+            self.assertEqual(an["weapons"]["ChatGPT"]["bank_bullet"], 6)
+            self.assertEqual(an["powerup_roi"]["ChatGPT"]["items"]["laser"]["effect_rate_pct"], 100.0)
             self.assertEqual(sum(an["heatmap"]["grids"]["__ALL__"]), 18)
             self.assertEqual(len(an["elo_history"]["labels"]), 6)
 
@@ -701,8 +701,8 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
                 h.save_round("leg", plan, rec, evs, [2, 0, 0], [0, 1, 1])
             an = h.analytics(group_by="model")
             lb = {r["name"]: r for r in an["leaderboard"]}
-            # Codex (seat 0) > Gemini (seat 1, #2 every round) > DeepSeek (seat 2, #3 every round)
-            self.assertGreater(lb["Codex"]["elo"], lb["Gemini"]["elo"])
+            # ChatGPT (seat 0) > Gemini (seat 1, #2 every round) > DeepSeek (seat 2, #3 every round)
+            self.assertGreater(lb["ChatGPT"]["elo"], lb["Gemini"]["elo"])
             self.assertGreater(lb["Gemini"]["elo"], lb["DeepSeek"]["elo"])
             self.assertEqual(lb["Gemini"]["top2_rate"], 100.0)
             self.assertEqual(lb["DeepSeek"]["top2_rate"], 0.0)

@@ -1,4 +1,4 @@
-import {el, fmtBytes, fmtDate, modeLabel} from "/shared.js";
+import {MODEL_COLORS, el, fmtBytes, fmtDate, modeLabel, teamDot} from "/shared.js";
 
 let state = JSON.parse(document.querySelector("#initial").textContent);
 
@@ -61,11 +61,16 @@ function renderTable() {
     const tr = document.createElement("tr");
     const mode = modeLabel(m.mode, m.practice);
     const verTd = document.createElement("td");
-    const versions = m.versions || [];
-    if (versions.length) {
+    const tankNames = (m.tanks && m.tanks.length)
+      ? m.tanks
+      : (m.versions || []).map(v => v.name);
+    if (tankNames.length) {
       const wrap = el("div", "", "ver-list");
-      for (const v of versions) {
-        wrap.append(el("span", v.sha8 ? `${v.name}@${v.sha8}` : v.name, "ver-tag"));
+      for (const name of tankNames) {
+        const tag = el("span", "", "ver-tag");
+        if (MODEL_COLORS[name]) tag.append(teamDot(MODEL_COLORS[name]));
+        tag.append(name);
+        wrap.append(tag);
       }
       verTd.append(wrap);
     } else {
@@ -90,6 +95,33 @@ function renderTable() {
       contLink.href = "/battle?id=" + encodeURIComponent(m.id);
       ops.append(contLink);
     }
+    const delBtn = el("button", "删除", "button small");
+    delBtn.type = "button";
+    delBtn.onclick = async () => {
+      if (!confirm(`确定永久删除这场「${mode}」（${m.completed_rounds} 局）的记录吗？删除后将同步更新天梯统计且无法恢复。`)) {
+        return;
+      }
+      delBtn.disabled = true;
+      try {
+        const res = await fetch("/api/series/delete", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({id: m.id}),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw Error(body.error || "删除失败");
+        compactToast.className = "status-toast";
+        compactToast.textContent = "已删除该场比赛记录。";
+        compactToast.hidden = false;
+        await loadPage(state.page);
+      } catch (err) {
+        compactToast.className = "status-toast error";
+        compactToast.textContent = err.message || "删除失败，请稍后重试。";
+        compactToast.hidden = false;
+        delBtn.disabled = false;
+      }
+    };
+    ops.append(delBtn);
     opsTd.append(ops);
 
     tr.append(

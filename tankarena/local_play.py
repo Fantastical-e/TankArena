@@ -31,7 +31,7 @@ from .local_roster import discover, make_roster, strategy_path
 from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
 from .protocol import Action, IDLE
-from .replay import encode_action, pack_replay, reconstruct_round
+from .replay import encode_action, pack_replay, reconstruct_round, rules_from_dict
 from .rules import COLORS, PROTOCOL, RULESET, BulletRules, Rules
 from .runner import trusted_bot
 
@@ -40,7 +40,7 @@ PROJECT_ROOT = UI.parent.parent
 KEYS = frozenset({"KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"})
 ITEMS = dict(ITEM_LABELS)
-NAMES = ("红车", "绿车", "蓝车", "紫车", "橘车", "黑车")
+NAMES = ("红车", "绿车", "蓝车", "紫车", "橘车", "Player")
 PAGES = {
     "/": "menu.html",
     "/battle": "battle.html",
@@ -54,6 +54,7 @@ ASSETS = {
     "/tank_render.js": TANK_SCRIPT,
     "/style.css": UI / "style.css",
     "/shared.js": UI / "shared.js",
+    "/audio.js": UI / "audio.js",
     "/menu.js": UI / "menu.js",
     "/battle.js": UI / "battle.js",
     "/results.js": UI / "results.js",
@@ -64,6 +65,20 @@ ASSETS = {
     "/replay.js": UI / "replay.js",
 }
 _WEAPON_TO_POWERUP = {"laser": "laser", "burst": "burst", "frag": "burst", "guided": "guided"}
+_WEAPON_PRIORITY = {"laser": 0, "guided": 1, "burst": 2, "frag": 3, "bullet": 4}
+
+
+def _select_primary_hit(hits):
+    if not hits:
+        return "bullet", 0
+    best = min(
+        hits,
+        key=lambda h: (
+            _WEAPON_PRIORITY.get(h.get("projectile", "bullet"), 9),
+            int(h.get("bounces", 0)),
+        ),
+    )
+    return best.get("projectile", "bullet"), int(best.get("bounces", 0))
 
 
 def current_version(series):
@@ -241,6 +256,9 @@ class LocalRound:
             add_kills(kills, game.events)
             add_deaths(deaths, game.events)
 
+            same_tick_elim = {
+                ev["seat"]: ev for ev in game.events if ev["kind"] == "eliminated"
+            }
             same_tick_dead = {
                 ev["seat"] for ev in game.events if ev["kind"] in ("eliminated", "forfeit")
             }
@@ -259,7 +277,11 @@ class LocalRound:
                         st["dead_end_ticks"] += 1
                     if tank.vx or tank.vy:
                         st["distance_moved"] += hypot(tank.vx, tank.vy) * inv_tps
-                    if tank.item is not None:
+                    elif tank.id in same_tick_elim:
+                        ev_spd = float(same_tick_elim[tank.id].get("speed", 0.0))
+                        if ev_spd > 0.0:
+                            st["distance_moved"] += ev_spd * inv_tps
+                    if tank.item is not None or (tank.id in same_tick_elim and same_tick_elim[tank.id].get("item")):
                         st["item_hold_ticks"] += 1
                     if tank.shield_until > game.tick:
                         st["shield_active_ticks"] += 1
@@ -340,8 +362,7 @@ class LocalRound:
                             ktank = game.tanks[k_seat]
                             s_dist = round(hypot(ktank.x - dx, ktank.y - dy), 1)
                             s_cdist = topo.dist[topo.cell_of(ktank.x, ktank.y)][v_cell]
-                            weapon = hits[0].get("projectile", "bullet")
-                            bounces = int(hits[0].get("bounces", 0))
+                            weapon, bounces = _select_primary_hit(hits)
                             if not is_self:
                                 pw_k = _WEAPON_TO_POWERUP.get(weapon)
                                 if pw_k is not None:
@@ -532,7 +553,7 @@ class LocalServer(ThreadingHTTPServer):
             plan = plan_round(int(series["seed"]), len(roster), len(played) + 1, played)
             player_seat = next((seat for seat, entry in enumerate(roster)
                                 if entry["kind"] == "human"), None)
-            rules = Rules(powerups_enabled=series["rules"]["powerups_enabled"])
+            rules = rules_from_dict(series["rules"])
             self.active = LocalRound(series_id, player_seat, plan, rules=rules, roster=roster, scripts=scripts)
             return self.active
 
@@ -559,6 +580,12 @@ class LocalServer(ThreadingHTTPServer):
             if self.active is not None and not self.active.stopped.is_set():
                 raise RuntimeError("当前有对局正在进行，请待本局结束后再执行压缩。")
             return self.history.compact_noise_events()
+
+    def delete_series(self, series_id):
+        with self.match_lock:
+            if self.active is not None and self.active.series_id == series_id and not self.active.stopped.is_set():
+                raise RuntimeError("该场比赛正在进行中，请先停止或结算后再删除。")
+            return self.history.delete_series(series_id)
 
     def settle(self, series_id):
         with self.match_lock:
@@ -667,21 +694,33 @@ class LocalHandler(BaseHTTPRequestHandler):
             data = self.server.menu()
         elif route == "/analytics":
             ruleset = query.get("ruleset", [""])[0] or None
-            mode = query.get("mode", [""])[0] or None
+            if "mode" in query:
+                mode = query.get("mode", [""])[0] or None
+            else:
+                mode = "ai"
             group_by = query.get("group_by", ["model"])[0]
+            an = self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by)
+            if "mode" not in query and an["overview"]["round_count"] == 0 and "ai" not in an["filters"]["modes"]:
+                an = self.server.history.analytics(ruleset=ruleset, mode=None, group_by=group_by)
             data = {
-                "analytics": self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by),
+                "analytics": an,
                 "recent_series": self.server.history.list_series_page(page=1, page_size=5)["items"],
                 "db_stats": self.server.history.db_stats(),
                 "colors": COLORS,
             }
         elif route == "/diagnostics":
             ruleset = query.get("ruleset", [""])[0] or None
-            mode = query.get("mode", [""])[0] or None
+            if "mode" in query:
+                mode = query.get("mode", [""])[0] or None
+            else:
+                mode = "ai"
             group_by = query.get("group_by", ["model"])[0]
             target = query.get("target", ["__ALL__"])[0] or "__ALL__"
+            an = self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by)
+            if "mode" not in query and an["overview"]["round_count"] == 0 and "ai" not in an["filters"]["modes"]:
+                an = self.server.history.analytics(ruleset=ruleset, mode=None, group_by=group_by)
             data = {
-                "analytics": self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by),
+                "analytics": an,
                 "target": target,
                 "colors": COLORS,
             }
@@ -791,7 +830,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.server.release_round(live)
 
     def do_POST(self):
-        if self.path not in ("/api/series", "/api/input", "/api/settle", "/api/db/compact"):
+        if self.path not in ("/api/series", "/api/series/delete", "/api/input", "/api/settle", "/api/db/compact"):
             self.send_error(404)
             return
         if self.path == "/api/db/compact":
@@ -830,6 +869,21 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.send_json({"error": str(error)}, 400)
                 return
             self.send_json({"id": series_id}, 201)
+            return
+        if self.path == "/api/series/delete":
+            series_id = message.get("id")
+            if not isinstance(series_id, str) or not series_id:
+                self.send_error(400)
+                return
+            try:
+                deleted = self.server.delete_series(series_id)
+            except RuntimeError as error:
+                self.send_json({"error": str(error)}, 409)
+                return
+            if not deleted:
+                self.send_error(404)
+                return
+            self.send_json({"deleted": True, "db_stats": self.server.history.db_stats()}, 200)
             return
         if self.path == "/api/settle":
             series_id = message.get("id")

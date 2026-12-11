@@ -52,7 +52,7 @@ def discover(root, preferred_green=None):
 
 def entrant(path):
     name = path.stem[4:].replace("_", " ")
-    name = {"deepseek": "DeepSeek", "minimax": "MiniMax"}.get(name, name[:1].upper() + name[1:])
+    name = {"codex": "ChatGPT", "deepseek": "DeepSeek", "minimax": "MiniMax"}.get(name, name[:1].upper() + name[1:])
     digest = sha256(path.read_bytes()).hexdigest()
     updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
     return {
@@ -77,6 +77,6 @@ def make_roster(paths, names, mode, player_seat=None):
               for name in ai_names]
     for seat, path in zip(COLORS_ORDER, paths):
         roster[seat] = entrant(path)
-    player_name = names[len(ai_names)] if len(names) > len(ai_names) else "黑车"
+    player_name = names[len(ai_names)] if len(names) > len(ai_names) else "Player"
     roster.append({"name": player_name, "kind": "human", "source": "keyboard"})
     return roster

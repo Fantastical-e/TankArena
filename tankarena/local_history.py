@@ -36,6 +36,16 @@ PERSISTED_EVENT_KINDS = frozenset({
 NOISE_EVENT_KINDS = ("shot", "bounce", "projectile_end", "reloaded")
 POWERUP_KINDS = ("laser", "shield", "burst", "guided")
 ITEM_LABELS = {"laser": "反弹激光", "shield": "无敌护盾", "burst": "爆裂弹", "guided": "手控弹"}
+CANONICAL_COLORS = {
+    "MiniMax": "#e34849",
+    "ChatGPT": "#2baa65",
+    "Codex": "#2baa65",
+    "DeepSeek": "#387de0",
+    "Gemini": "#b678e1",
+    "Claude": "#f28c28",
+    "Player": "#1e2028",
+    "黑车": "#1e2028",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS series (
@@ -235,6 +245,25 @@ class LocalHistory:
             for col_name, col_def in _ROUND_STATS_MIGRATIONS:
                 if col_name not in rs_cols:
                     init_db.execute(f"ALTER TABLE round_stats ADD COLUMN {col_name} {col_def}")
+            # Idempotent historical display-name migration: Codex -> ChatGPT
+            init_db.execute("UPDATE round_stats SET bot_name = 'ChatGPT' WHERE bot_name = 'Codex'")
+            init_db.execute("UPDATE eliminations SET victim_name = 'ChatGPT' WHERE victim_name = 'Codex'")
+            init_db.execute("UPDATE eliminations SET killer_name = 'ChatGPT' WHERE killer_name = 'Codex'")
+            legacy_series = init_db.execute(
+                "SELECT id, roster_json FROM series WHERE roster_json LIKE '%\"Codex\"%'"
+            ).fetchall()
+            for sid, rjson in legacy_series:
+                try:
+                    roster = loads(rjson)
+                except (ValueError, TypeError):
+                    continue
+                changed = False
+                for entry in roster:
+                    if isinstance(entry, dict) and entry.get("name") == "Codex":
+                        entry["name"] = "ChatGPT"
+                        changed = True
+                if changed:
+                    init_db.execute("UPDATE series SET roster_json = ? WHERE id = ?", (pack(roster), sid))
             init_db.commit()
 
     def _open_conn(self):
@@ -472,11 +501,26 @@ class LocalHistory:
         with self.connection() as db:
             db.execute("UPDATE series SET settled_at = ? WHERE id = ? AND settled_at IS NULL", (now(), series_id))
 
+    def delete_series(self, series_id):
+        """Permanently delete a series and all its rounds, entrants, events, stats, eliminations, and replays."""
+        with self.connection() as db:
+            row = db.execute("SELECT id FROM series WHERE id = ?", (series_id,)).fetchone()
+            if row is None:
+                return False
+            for tbl in ("replays", "eliminations", "round_stats", "events", "entrants", "rounds"):
+                db.execute(f"DELETE FROM {tbl} WHERE series_id = ?", (series_id,))
+            db.execute("DELETE FROM series WHERE id = ?", (series_id,))
+            return True
+
     def _format_series_row(self, row):
         record = dict(row)
         roster = loads(record.pop("roster_json"))
         record["practice"] = is_practice(roster)
         record["player"] = next((entry["name"] for entry in roster if entry["kind"] == "human"), None)
+        record["tanks"] = [
+            entry["name"]
+            for entry in roster if entry.get("controller") != "stationary"
+        ]
         record["versions"] = [
             {"name": entry["name"], "sha8": roster_sha8(entry)}
             for entry in roster if entry.get("controller") == "strategy"
@@ -487,11 +531,11 @@ class LocalHistory:
         with self.connection() as db:
             rows = db.execute(
                 """SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.roster_json,
-                          COUNT(DISTINCT r.number) AS completed_rounds,
-                          COUNT(DISTINCT rp.round_number) AS replay_rounds
+                          COUNT(r.number) AS completed_rounds,
+                          COUNT(rp.round_number) AS replay_rounds
                    FROM series s
                    LEFT JOIN rounds r ON r.series_id = s.id
-                   LEFT JOIN replays rp ON rp.series_id = s.id
+                   LEFT JOIN replays rp ON rp.series_id = r.series_id AND rp.round_number = r.number
                    GROUP BY s.id ORDER BY s.started_at DESC, s.rowid DESC"""
             )
             return [self._format_series_row(row) for row in rows]
@@ -524,11 +568,11 @@ class LocalHistory:
             offset = (page - 1) * page_size
             rows = db.execute(
                 f"""SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.roster_json,
-                           COUNT(DISTINCT r.number) AS completed_rounds,
-                           COUNT(DISTINCT rp.round_number) AS replay_rounds
+                           COUNT(r.number) AS completed_rounds,
+                           COUNT(rp.round_number) AS replay_rounds
                     FROM series s
                     LEFT JOIN rounds r ON r.series_id = s.id
-                    LEFT JOIN replays rp ON rp.series_id = s.id
+                    LEFT JOIN replays rp ON rp.series_id = r.series_id AND rp.round_number = r.number
                     {where}
                     GROUP BY s.id
                     ORDER BY s.started_at DESC, s.rowid DESC
@@ -822,21 +866,27 @@ class LocalHistory:
             series_meta = {}
             for row in series_rows:
                 roster = loads(row["roster_json"])
+                # Exclude stationary-target practice series from competitive ratings & leaderboard
+                if is_practice(roster):
+                    continue
                 rules_pub = loads(row["rules_json"])
                 series_meta[row["id"]] = {
                     "roster": roster,
                     "tps": float(rules_pub.get("ticks_per_second", 60)),
                     "tank_r": float(rules_pub.get("tank", {}).get("radius", 14.0)),
-                    "practice": is_practice(roster),
+                    "practice": False,
                     "started_at": row["started_at"],
                 }
 
-            round_rows = db.execute(
-                f"""SELECT r.series_id, r.number, r.arena_json, r.duration_ticks, r.reason, r.completed_at
-                    FROM rounds r JOIN series s ON s.id = r.series_id {where}
-                    ORDER BY s.started_at ASC, s.rowid ASC, r.number ASC""",
-                params,
-            ).fetchall()
+            round_rows = [
+                r for r in db.execute(
+                    f"""SELECT r.series_id, r.number, r.arena_json, r.duration_ticks, r.reason, r.completed_at
+                        FROM rounds r JOIN series s ON s.id = r.series_id {where}
+                        ORDER BY s.started_at ASC, s.rowid ASC, r.number ASC""",
+                    params,
+                ).fetchall()
+                if r["series_id"] in series_meta
+            ]
             total_rounds = len(round_rows)
             round_dur = {(r["series_id"], r["number"]): max(1, r["duration_ticks"]) for r in round_rows}
             round_arena_json = {(r["series_id"], r["number"]): r["arena_json"] for r in round_rows}
@@ -847,6 +897,7 @@ class LocalHistory:
                     f"SELECT rp.series_id, rp.round_number FROM replays rp JOIN series s ON s.id = rp.series_id {where}",
                     params,
                 )
+                if r["series_id"] in series_meta
             }
             replay_count = len(replay_keys)
 
@@ -906,7 +957,8 @@ class LocalHistory:
                         "key": key, "name": name, "sha8": sha if group_by == "version" else None,
                         "color": None,
                         "shas": set(), "rounds": 0, "wins": 0, "kills": 0, "deaths": 0,
-                        "forfeits": 0, "stat_rounds": 0, "placement_sum": 0,
+                        "forfeits": 0, "stat_rounds": 0, "stat_kills": 0, "placement_sum": 0,
+                        "resolved_place_sum": 0, "resolved_place_n": 0,
                         "survival_sec_sum": 0.0, "survival_pct_sum": 0.0,
                         "shots_fired": 0, "self_kills": 0, "boxes_picked": 0,
                         "items_used": 0, "shield_blocks": 0,
@@ -925,7 +977,9 @@ class LocalHistory:
                     board[key] = acc
                 if sha:
                     acc["shas"].add(sha)
-                if 0 <= seat < len(COLORS):
+                if name in CANONICAL_COLORS:
+                    acc["color"] = CANONICAL_COLORS[name]
+                elif 0 <= seat < len(COLORS):
                     acc["color"] = COLORS[seat]
                 acc["rounds"] += 1
                 acc["wins"] += row["score"]
@@ -948,6 +1002,7 @@ class LocalHistory:
 
                 if row["survival_ticks"] is not None:
                     acc["stat_rounds"] += 1
+                    acc["stat_kills"] += row["kills"]
                     acc["placement_sum"] += row["placement"]
                     surv_s = row["survival_ticks"] / tps
                     acc["survival_sec_sum"] += surv_s
@@ -1058,14 +1113,19 @@ class LocalHistory:
                             rk = pos + 1
                         resolved_ranks[idx] = rk
 
-                # Top-2 and 1v1 Clutch stats (only meaningful when N >= 3 and full order known)
+                # Reconstructed full placement average + Top-2 and 1v1 Clutch stats
+                if has_full_order:
+                    for i, e in enumerate(ents):
+                        board[e["key"]]["resolved_place_sum"] += resolved_ranks[i]
+                        board[e["key"]]["resolved_place_n"] += 1
                 if n >= 3 and has_full_order:
                     top2_indices = [i for i in range(n) if resolved_ranks[i] <= 2]
                     for i, e in enumerate(ents):
                         board[e["key"]]["top2_eligible"] += 1
                         if resolved_ranks[i] <= 2:
                             board[e["key"]]["top2_rounds"] += 1
-                    if len(top2_indices) == 2:
+                    # Only count true decisive or mutual-elim final 1v1 showdowns; timeout draws aren't clutch losses
+                    if len(top2_indices) == 2 and rr["reason"] != "timeout":
                         for i in top2_indices:
                             e = ents[i]
                             board[e["key"]]["clutch_entries"] += 1
@@ -1079,14 +1139,17 @@ class LocalHistory:
             os_ratings, elo_history = compute_openskill_ratings(rating_rounds, board.keys())
 
             # 3. Death attribution, First Blood/Out, Multi-Kills, Weapons, Matrix & Spatial Heatmap
-            elim_rows = db.execute(
-                f"""SELECT el.*
-                    FROM eliminations el
-                    JOIN series s ON s.id = el.series_id
-                    {where}
-                    ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
-                params,
-            ).fetchall()
+            elim_rows = [
+                el for el in db.execute(
+                    f"""SELECT el.*
+                        FROM eliminations el
+                        JOIN series s ON s.id = el.series_id
+                        {where}
+                        ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
+                    params,
+                ).fetchall()
+                if el["series_id"] in series_meta
+            ]
 
             causes_by = defaultdict(lambda: defaultdict(int))
             causes_detail_by = defaultdict(lambda: defaultdict(int))
@@ -1190,22 +1253,32 @@ class LocalHistory:
                     matrix[k_key][v_key]["total"] += 1
                     matrix[k_key][v_key][w] += 1
 
-            # Compute First Blood, First Out, Multi-Kill rounds from elims_by_round
-            for r_key, r_elims in elims_by_round.items():
+            # Compute First Blood, First Out, Multi-Kill rounds (separate first_blood_tick vs first_out_tick!)
+            stat_round_keys = {
+                r_key for r_key, ents in round_entries.items()
+                if any(e["placement"] is not None for e in ents)
+            }
+            eligible_elim_rounds = set(elims_by_round.keys()) | stat_round_keys
+            for r_key in eligible_elim_rounds:
                 participants = {e["key"] for e in round_entries.get(r_key, [])}
                 for pk in participants:
                     if pk in board:
                         board[pk]["first_blood_eligible"] += 1
                         board[pk]["first_out_eligible"] += 1
-                first_tick = min(el["tick"] for el, _, _ in r_elims)
+                r_elims = elims_by_round.get(r_key)
+                if not r_elims:
+                    continue
+                first_out_tick = min(el["tick"] for el, _, _ in r_elims)
+                first_blood_tick = min((el["tick"] for el, _, kk in r_elims if kk), default=None)
                 fb_credited = set()
                 fo_credited = set()
                 round_kills = defaultdict(int)
                 for el, v_key, k_key in r_elims:
-                    if el["tick"] == first_tick:
+                    if el["tick"] == first_out_tick:
                         if v_key in board and v_key not in fo_credited:
                             board[v_key]["first_outs"] += 1
                             fo_credited.add(v_key)
+                    if first_blood_tick is not None and el["tick"] == first_blood_tick:
                         if k_key and k_key in board and k_key not in fb_credited:
                             board[k_key]["first_bloods"] += 1
                             fb_credited.add(k_key)
@@ -1247,7 +1320,12 @@ class LocalHistory:
                 fo_rate = round(100.0 * acc["first_outs"] / acc["first_out_eligible"], 1) if acc["first_out_eligible"] else None
                 top2_rate = round(100.0 * acc["top2_rounds"] / acc["top2_eligible"], 1) if acc["top2_eligible"] else None
                 clutch_rate = round(100.0 * acc["clutch_wins"] / acc["clutch_entries"], 1) if acc["clutch_entries"] else None
-                spk = round(acc["shots_fired"] / acc["kills"], 1) if (sr_cnt and acc["kills"] > 0) else None
+                spk = round(acc["shots_fired"] / acc["stat_kills"], 1) if (sr_cnt and acc["stat_kills"] > 0) else None
+                avg_place = (
+                    round(acc["resolved_place_sum"] / acc["resolved_place_n"], 2)
+                    if acc["resolved_place_n"] > 0
+                    else (round(acc["placement_sum"] / sr_cnt, 2) if sr_cnt else None)
+                )
 
                 row_out = {
                     "key": key,
@@ -1272,7 +1350,7 @@ class LocalHistory:
                     "kd": round(kd, 2),
                     "self_kills": acc["self_kills"] if sr_cnt else None,
                     "forfeits": acc["forfeits"],
-                    "avg_placement": round(acc["placement_sum"] / sr_cnt, 2) if sr_cnt else None,
+                    "avg_placement": avg_place,
                     "top2_rate": top2_rate,
                     "clutch_1v1_rate": clutch_rate,
                     "clutch_1v1_n": acc["clutch_entries"],
@@ -1319,7 +1397,7 @@ class LocalHistory:
                     "timeouts": acc["timeouts"], "forfeits": acc["forfeits"],
                 })
 
-            leaderboard.sort(key=lambda r: (-r["win_rate"], -r["wins"], -r["kd"], -r["kills"]))
+            leaderboard.sort(key=lambda r: (-r["elo"], -r["win_rate"], -r["kills"]))
             latency_rows.sort(key=lambda r: (r["avg_ms"] is None, r["avg_ms"] if r["avg_ms"] is not None else 9999))
 
             # Finalize powerup ROI percentages
@@ -1359,7 +1437,7 @@ class LocalHistory:
                     "modes": modes,
                 },
                 "overview": {
-                    "series_count": len(series_rows),
+                    "series_count": len(series_meta),
                     "round_count": total_rounds,
                     "elimination_count": len(elim_rows),
                     "replay_count": replay_count,
@@ -1390,7 +1468,8 @@ class LocalHistory:
                 "tactical_factors": {k: dict(v) for k, v in factors_by.items()},
                 "death_phases": {k: dict(v) for k, v in phases_by.items()},
                 "elim_totals": dict(elim_totals),
-                "elim_samples": elim_samples[-600:],
+                "elim_samples": elim_samples[-2500:],
+                "elim_samples_truncated": len(elim_samples) > 2500,
                 "weapons": {k: dict(v) for k, v in weapons_by.items()},
                 "matrix": {
                     k: {vk: dict(vv) for vk, vv in v.items()}
