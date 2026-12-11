@@ -13,14 +13,55 @@
 <div class="title-content">
 <h1 class="game-title" aria-label="TankArena"><span aria-hidden="true">TANK</span><span aria-hidden="true">ARENA</span></h1>
 <nav class="title-menu-grid" aria-label="主菜单入口">
-<button class="menu-tile" id="watch" type="button" disabled><span class="menu-art-text">全 AI 对战</span></button>
+<button class="menu-tile" id="watch" type="button" disabled><span class="menu-art-text">AI 对战</span></button>
 <button class="menu-tile menu-tile-primary" id="practice" type="button"><span class="menu-art-text">玩家对战</span></button>
-<a class="menu-tile" href="/analytics"><span class="menu-art-text">战力天梯</span></a>
-<a class="menu-tile" href="/archive"><span class="menu-art-text">对局档案</span></a>
+<button class="menu-tile" id="team-battle" type="button" disabled><span class="menu-art-text">阵营对战</span></button>
+<a class="menu-tile" href="/analytics"><span class="menu-art-text">数据中心</span></a>
 </nav>
 <p class="menu-error" id="match-error" role="status" hidden></p>
 </div>
 </main>
+<div class="team-modal-backdrop" id="team-modal" hidden>
+<div class="team-modal" role="dialog" aria-modal="true" aria-labelledby="team-modal-title">
+<div class="team-modal-head">
+<div>
+<h2 id="team-modal-title">红蓝阵营对战配置</h2>
+<p class="hint" id="team-quota-hint">全场最多 6 辆坦克 · 红队先选，蓝队在剩余名额中自由选择</p>
+</div>
+<button class="quiet-button" id="team-modal-close" type="button" aria-label="关闭">✕</button>
+</div>
+<div class="team-config-grid">
+<section class="team-config-card team-config-red">
+<header><strong>红队</strong><span class="team-cap-pill" id="red-cap-pill">可选 1–5 辆</span></header>
+<label class="team-field">
+<span>选择模型（同队统一）</span>
+<select id="red-model"></select>
+</label>
+<div class="team-field">
+<span>红队数量</span>
+<div class="count-pills" id="red-counts" role="radiogroup" aria-label="红队数量"></div>
+</div>
+</section>
+<section class="team-config-card team-config-blue">
+<header><strong>蓝队</strong><span class="team-cap-pill" id="blue-cap-pill">剩余可选 1–3 辆</span></header>
+<label class="team-field">
+<span>选择模型（可与红队相同）</span>
+<select id="blue-model"></select>
+</label>
+<div class="team-field">
+<span>蓝队数量</span>
+<div class="count-pills" id="blue-counts" role="radiogroup" aria-label="蓝队数量"></div>
+</div>
+</section>
+</div>
+<p class="team-preview-line" id="team-preview-line"></p>
+<p class="menu-error team-modal-error" id="team-modal-error" role="status" hidden></p>
+<div class="team-modal-actions">
+<button class="button" id="team-modal-cancel" type="button">取消</button>
+<button class="button primary" id="team-modal-start" type="button">开始阵营对战</button>
+</div>
+</div>
+</div>
 <script type="application/json" id="initial">__INITIAL_STATE__</script>
 <script type="module" src="/menu.js"></script>
 </body></html>

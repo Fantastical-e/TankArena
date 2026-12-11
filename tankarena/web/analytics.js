@@ -1,5 +1,5 @@
 import {
-  colorForKey, el, fmtBytes, fmtDate, fmtOpt, modeLabel, syncFilterNavLinks, teamDot,
+  colorForKey, el, fmtBytes, fmtDate, fmtDuration, fmtOpt, modeLabel, syncFilterNavLinks, teamDot,
 } from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
@@ -52,7 +52,10 @@ function renderRecent() {
   for (const m of recentSeries) {
     const a = el("a", "", "recent-card");
     a.href = (m.settled_at ? "/results?id=" : "/battle?id=") + encodeURIComponent(m.id);
-    const title = el("strong", `${modeLabel(m.mode, m.practice)}${m.player ? " · " + m.player : ""}`);
+    const suffix = m.mode === "team" && m.team_matchup
+      ? " · " + m.team_matchup
+      : (m.player ? " · " + m.player : "");
+    const title = el("strong", `${modeLabel(m.mode, m.practice)}${suffix}`);
     const meta = el("span", `${fmtDate(m.started_at)} · v${m.ruleset || "—"}`);
     const badges = el("div", "", "ver-list");
     badges.append(el("span", `${m.completed_rounds} 局`, "pill pill-accent"));
@@ -586,6 +589,109 @@ for (const btn of document.querySelectorAll("#chart-mode-group .seg-btn")) {
 }
 bandToggle.onchange = renderEloChart;
 
+function renderTeamAnalytics() {
+  const block = document.querySelector("#team-analytics-block");
+  const lbBlock = document.querySelector("#leaderboard-block");
+  const eloBlock = document.querySelector("#elo-block");
+  const ta = data.team_analytics;
+  if (!block) return;
+  if (!ta) {
+    block.hidden = true;
+    if (lbBlock) lbBlock.hidden = false;
+    if (eloBlock) eloBlock.hidden = false;
+    return;
+  }
+  block.hidden = false;
+  if (lbBlock) lbBlock.hidden = true;
+  if (eloBlock) eloBlock.hidden = true;
+
+  const ov = ta.overview || {};
+  document.querySelector("#team-an-overview").textContent =
+    `红胜 ${ov.red_wins || 0} / 蓝胜 ${ov.blue_wins || 0} / 平局 ${ov.draws || 0} · 敌杀 ${ov.enemy_kills || 0} · 友伤 ${ov.friendly_kills || 0} (${ov.friendly_fire_pct || 0}%) · 逆风翻盘 ${ov.comebacks || 0} 次`;
+
+  const tbody = document.querySelector("#team-models-body");
+  tbody.replaceChildren();
+  const models = ta.models || [];
+  if (!models.length) {
+    const tr = document.createElement("tr");
+    const td = el("td", "当前筛选条件下暂无阵营对战数据。");
+    td.colSpan = 11;
+    td.className = "hint";
+    tr.append(td);
+    tbody.append(tr);
+  } else {
+    for (const r of models) {
+      const tr = document.createElement("tr");
+      const nameTd = document.createElement("td");
+      nameTd.append(teamDot(r.color || colorForKey(r.model)), el("strong", r.model));
+      const cbText = r.comeback_entries > 0
+        ? `${r.comeback_wins}/${r.comeback_entries} (${r.comeback_rate}%)`
+        : "—";
+      const ffTd = el("td", `${r.friendly_fire_pct}%`);
+      if (r.friendly_fire_pct >= 15) ffTd.className = "pill-danger";
+      tr.append(
+        nameTd,
+        el("td", String(r.team_rounds)),
+        el("td", String(r.team_wins)),
+        el("td", `${r.team_win_rate}%`),
+        el("td", String(r.enemy_kills)),
+        el("td", String(r.deaths)),
+        el("td", String(r.friendly_kills)),
+        ffTd,
+        el("td", r.net_kd.toFixed(2)),
+        el("td", r.avg_survivors_on_win !== null ? `${r.avg_survivors_on_win} 辆` : "—"),
+        el("td", cbText),
+      );
+      tbody.append(tr);
+    }
+  }
+
+  const mList = document.querySelector("#team-matchups-list");
+  mList.replaceChildren();
+  const matchups = ta.matchups || [];
+  if (!matchups.length) {
+    mList.append(el("p", "暂无编制记录", "hint"));
+  } else {
+    for (const m of matchups) {
+      const row = el("div", "", "bar-row");
+      const head = el("div", "", "bar-head");
+      head.append(
+        el("strong", m.formation),
+        el("span", `${m.rounds} 局 · 红胜 ${m.red_wins} / 蓝胜 ${m.blue_wins} / 平 ${m.draws} · 友伤 ${m.friendly_kills}`, "muted"),
+      );
+      row.append(head);
+      mList.append(row);
+    }
+  }
+
+  const ffList = document.querySelector("#team-ff-cases");
+  ffList.replaceChildren();
+  const cases = ta.recent_ff_cases || [];
+  const wLabels = (data.labels && data.labels.weapon) || {};
+  if (!cases.length) {
+    ffList.append(el("p", "暂无队友误伤记录（配合默契！）", "hint"));
+  } else {
+    for (const c of cases.slice(0, 10)) {
+      const row = el("div", "", "bar-row");
+      const head = el("div", "", "bar-head");
+      const wText = wLabels[c.weapon] || c.weapon;
+      const bounceTxt = c.bounces > 0 ? ` (${c.bounces}跳)` : "";
+      head.append(el("span", `${c.killer} → 误伤 ${c.victim} · ${wText}${bounceTxt}`));
+      const right = el("span", "", "bar-val");
+      right.append(el("span", `R${c.rn} @ ${fmtDuration(c.tick, c.tps)}`, "muted"));
+      if (c.has_replay) {
+        const startT = Math.max(0, c.tick - 4 * (c.tps || 60));
+        const a = el("a", "▶ 回放", "table-link");
+        a.href = `/replay?id=${encodeURIComponent(c.sid)}&round=${c.rn}&t=${startT}`;
+        right.append(a);
+      }
+      head.append(right);
+      row.append(head);
+      ffList.append(row);
+    }
+  }
+}
+
 function renderAll() {
   const ov = data.overview;
   document.querySelector("#analytics-overview").textContent =
@@ -597,7 +703,13 @@ function renderAll() {
   if (dbStats.file_bytes !== undefined) {
     document.querySelector("#kpi-db-size").textContent = `总库体积 ${fmtBytes(dbStats.file_bytes)}`;
   }
-  if (ov.top_elo_rating) {
+  if (data.team_analytics) {
+    const topM = (data.team_analytics.models || [])[0];
+    document.querySelector("#kpi-top-elo").textContent = topM ? `${topM.team_win_rate}%` : "—";
+    document.querySelector("#kpi-top-name").textContent = topM
+      ? `${topM.model} · 阵营胜率榜首 (友伤率 ${data.team_analytics.overview.friendly_fire_pct}%)`
+      : "暂无阵营统计";
+  } else if (ov.top_elo_rating) {
     const strTag = ov.top_strength ? ` · ${Number(ov.top_strength).toFixed(2)}×` : "";
     document.querySelector("#kpi-top-elo").textContent = `${Math.round(ov.top_elo_rating)}${strTag}`;
     document.querySelector("#kpi-top-name").textContent =
@@ -611,8 +723,11 @@ function renderAll() {
     ruleset: filterRuleset.value,
     mode: filterMode.value,
   });
-  renderLeaderboard();
-  renderEloChart();
+  renderTeamAnalytics();
+  if (!data.team_analytics) {
+    renderLeaderboard();
+    renderEloChart();
+  }
 }
 
 async function reload() {

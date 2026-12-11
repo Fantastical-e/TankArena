@@ -56,19 +56,24 @@ def ready(bot, request, timeout):
 
 
 def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None,
-               on_step=None, on_decision=None):
-    game = Game(plan.arena, rules, range(len(bots)), plan.item_seed)
+               on_step=None, on_decision=None, teams=None):
+    game = Game(plan.arena, rules, range(len(bots)), plan.item_seed, teams=teams)
     failures = [0] * len(bots)
     due_at = [0] * len(bots)
     penalties = {}
     pending = {}
     held = {}
     initial_requests = []
+    team_list = list(teams) if teams is not None else None
     for seat, bot in enumerate(bots):
-        initial_requests.append(bot.send({
+        init_msg = {
             "type": "init", "protocol": PROTOCOL, "self_id": seat, "match_id": plan.identifier,
             "bot_seed": plan.bot_seeds[seat], "arena": plan.arena.public(), "rules": rules.public(),
-        }))
+        }
+        if team_list is not None:
+            init_msg["self_team"] = team_list[seat]
+            init_msg["teams"] = team_list
+        initial_requests.append(bot.send(init_msg))
     for seat, bot in enumerate(bots):
         error = ready(bot, initial_requests[seat], BOOT_TIMEOUT)
         if error is not None:

@@ -61,20 +61,30 @@ function renderTable() {
     const tr = document.createElement("tr");
     const mode = modeLabel(m.mode, m.practice);
     const verTd = document.createElement("td");
-    const tankNames = (m.tanks && m.tanks.length)
-      ? m.tanks
-      : (m.versions || []).map(v => v.name);
-    if (tankNames.length) {
+    if (m.mode === "team" && m.team_matchup) {
       const wrap = el("div", "", "ver-list");
-      for (const name of tankNames) {
-        const tag = el("span", "", "ver-tag");
-        if (MODEL_COLORS[name]) tag.append(teamDot(MODEL_COLORS[name]));
-        tag.append(name);
-        wrap.append(tag);
-      }
+      const rTag = el("span", "", "ver-tag");
+      rTag.append(teamDot("#e34849"), `红 ${m.red_count}×${m.red_model}`);
+      const bTag = el("span", "", "ver-tag");
+      bTag.append(teamDot("#387de0"), `蓝 ${m.blue_count}×${m.blue_model}`);
+      wrap.append(rTag, bTag);
       verTd.append(wrap);
     } else {
-      verTd.textContent = "—";
+      const tankNames = (m.tanks && m.tanks.length)
+        ? m.tanks
+        : (m.versions || []).map(v => v.name);
+      if (tankNames.length) {
+        const wrap = el("div", "", "ver-list");
+        for (const name of tankNames) {
+          const tag = el("span", "", "ver-tag");
+          if (MODEL_COLORS[name]) tag.append(teamDot(MODEL_COLORS[name]));
+          tag.append(name);
+          wrap.append(tag);
+        }
+        verTd.append(wrap);
+      } else {
+        verTd.textContent = "—";
+      }
     }
 
     const statusTd = document.createElement("td");

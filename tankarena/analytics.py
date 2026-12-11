@@ -49,6 +49,7 @@ POSTURE_LABELS = {
 CAUSE_LABELS = {
     "forfeit": "判负出局",
     "self_kill": "自杀/误伤",
+    "friendly_fire": "队友误伤",
     "shield_pierced": "同帧穿盾",
     "unused_shield": "捏盾暴毙",
     "guided_distracted": "操弹分心",
@@ -308,6 +309,7 @@ def classify_cause(
     weapon,
     bounces,
     is_self_kill,
+    is_friendly_fire=False,
     shield_pierced,
     victim_item,
     victim_controlling,
@@ -320,6 +322,8 @@ def classify_cause(
         return "forfeit"
     if is_self_kill:
         return "self_kill"
+    if is_friendly_fire:
+        return "friendly_fire"
     if shield_pierced:
         return "shield_pierced"
     if victim_item == "shield":

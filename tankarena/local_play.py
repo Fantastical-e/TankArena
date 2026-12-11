@@ -24,10 +24,18 @@ from .local_history import (
     POWERUP_KINDS,
     LocalHistory,
     add_deaths,
+    add_friendly_kills,
     add_kills,
     roster_sha8,
 )
-from .local_roster import discover, make_roster, strategy_path
+from .local_roster import (
+    discover,
+    discover_team_strategies,
+    make_roster,
+    make_team_roster,
+    model_name_for_path,
+    strategy_path,
+)
 from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
 from .protocol import Action, IDLE
@@ -161,6 +169,19 @@ class RoundStopped(Exception):
     """The current round was interrupted before its result was saved."""
 
 
+def _roster_colors(roster):
+    return [
+        entry.get("color") or COLORS[seat % len(COLORS)]
+        for seat, entry in enumerate(roster)
+    ]
+
+
+def _roster_teams(roster):
+    if roster and all(entry.get("team") in ("red", "blue") for entry in roster):
+        return tuple(entry["team"] for entry in roster)
+    return None
+
+
 class LocalRound:
     def __init__(self, series_id, player_seat, plan, *, rules, roster, scripts):
         self.series_id = series_id
@@ -171,6 +192,7 @@ class LocalRound:
         self.plan = plan
         self.rules = rules
         self.roster = roster
+        self.teams = _roster_teams(roster)
         self.scripts = scripts
 
     def run(self, send, save):
@@ -181,6 +203,7 @@ class LocalRound:
         n_seats = len(self.roster)
         kills = [0] * n_seats
         deaths = [0] * n_seats
+        friendly_kills = [0] * n_seats
         eliminations = []
         topo = ArenaTopology(plan.arena)
         names = [entry["name"] for entry in self.roster]
@@ -191,6 +214,7 @@ class LocalRound:
             {
                 "seat": seat, "bot_name": names[seat], "bot_sha": shas[seat],
                 "placement": 1, "survival_ticks": 0, "shots_fired": 0, "self_kills": 0,
+                "friendly_kills": 0,
                 "boxes_picked": 0, "items_used": 0, "shield_blocks": 0,
                 "zero_ammo_ticks": 0, "ammo_sum": 0, "dead_end_ticks": 0,
                 "death_order": 0, "elim_tick": None, "distance_moved": 0.0,
@@ -244,7 +268,7 @@ class LocalRound:
                 prev_box_cells = [topo.cell_of(b.x, b.y) for b in game.boxes]
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
                      frame=spectator_frame(game, self.player_seat), kills=kills, deaths=deaths,
-                     player_seat=self.player_seat)
+                     friendly_kills=friendly_kills, player_seat=self.player_seat)
                 deadline = monotonic()
                 return
 
@@ -253,7 +277,8 @@ class LocalRound:
                 if ev["kind"] in PERSISTED_EVENT_KINDS:
                     events.append(ev)
 
-            add_kills(kills, game.events)
+            add_kills(kills, game.events, teams=self.teams)
+            add_friendly_kills(friendly_kills, game.events, teams=self.teams)
             add_deaths(deaths, game.events)
 
             same_tick_elim = {
@@ -330,7 +355,9 @@ class LocalRound:
                     t_tag = classify_terrain(topo, dx, dy, tank_r)
                     nearby_e = sum(
                         1 for ot in game.tanks
-                        if ot.id != v_seat and (ot.state == "alive" or ot.id in same_tick_dead)
+                        if ot.id != v_seat
+                        and (self.teams is None or self.teams[ot.id] != self.teams[v_seat])
+                        and (ot.state == "alive" or ot.id in same_tick_dead)
                         and topo.dist[v_cell][topo.cell_of(ot.x, ot.y)] <= 3
                     )
                     near_box = any(topo.dist[v_cell][bc] <= 2 for bc in active_box_cells)
@@ -340,6 +367,7 @@ class LocalRound:
                         k_name = None
                         k_sha = None
                         is_self = False
+                        is_ff = False
                         weapon = "forfeit"
                         bounces = 0
                         sh_pierced = False
@@ -357,13 +385,19 @@ class LocalRound:
                             k_name = names[k_seat]
                             k_sha = shas[k_seat]
                             is_self = (k_seat == v_seat)
+                            is_ff = (
+                                self.teams is not None and not is_self
+                                and self.teams[k_seat] == self.teams[v_seat]
+                            )
                             if is_self:
                                 stats[v_seat]["self_kills"] += 1
+                            elif is_ff:
+                                stats[k_seat]["friendly_kills"] += 1
                             ktank = game.tanks[k_seat]
                             s_dist = round(hypot(ktank.x - dx, ktank.y - dy), 1)
                             s_cdist = topo.dist[topo.cell_of(ktank.x, ktank.y)][v_cell]
                             weapon, bounces = _select_primary_hit(hits)
-                            if not is_self:
+                            if not is_self and not is_ff:
                                 pw_k = _WEAPON_TO_POWERUP.get(weapon)
                                 if pw_k is not None:
                                     powerups[k_seat][pw_k]["k"] += 1
@@ -372,6 +406,7 @@ class LocalRound:
                             k_name = None
                             k_sha = None
                             is_self = False
+                            is_ff = False
                             s_dist = None
                             s_cdist = None
                             weapon = "multi" if len(attackers) > 1 else (hits[0].get("projectile", "bullet") if hits else "bullet")
@@ -384,6 +419,7 @@ class LocalRound:
 
                     c_tag = classify_cause(
                         weapon=weapon, bounces=bounces, is_self_kill=is_self,
+                        is_friendly_fire=is_ff,
                         shield_pierced=sh_pierced, victim_item=v_item,
                         victim_controlling=v_ctrl, dead_end_depth=dd,
                         victim_ammo=v_ammo, near_box=near_box, nearby_enemies=nearby_e,
@@ -392,7 +428,8 @@ class LocalRound:
                         "tick": event["tick"],
                         "victim_seat": v_seat, "victim_name": names[v_seat], "victim_sha": shas[v_seat],
                         "killer_seat": k_seat, "killer_name": k_name, "killer_sha": k_sha,
-                        "is_self_kill": is_self, "weapon": weapon, "bounces": bounces,
+                        "is_self_kill": is_self, "is_friendly_fire": is_ff,
+                        "weapon": weapon, "bounces": bounces,
                         "shield_pierced": sh_pierced, "shooter_dist": s_dist, "shooter_cell_dist": s_cdist,
                         "death_x": round(dx, 2), "death_y": round(dy, 2),
                         "cell_degree": c_deg, "dead_end_depth": dd, "terrain_tag": t_tag,
@@ -406,7 +443,7 @@ class LocalRound:
                 return
             if game.tick % 2 == 0:
                 send("frame", frame=spectator_frame(game, self.player_seat), events=traces,
-                     kills=kills, deaths=deaths)
+                     kills=kills, deaths=deaths, friendly_kills=friendly_kills)
                 traces.clear()
             step_time = 1 / self.rules.ticks_per_second
             deadline += step_time
@@ -431,6 +468,7 @@ class LocalRound:
             record = play_round(
                 plan, self.rules, bots,
                 observe=observe, on_step=on_step, on_decision=on_decision,
+                teams=self.teams,
             )
 
         # Compute round placement (1 = survived to end; dead ranked descending by elimination tick)
@@ -498,6 +536,9 @@ class LocalServer(ThreadingHTTPServer):
     def available_strategies(self):
         return discover(self.strategy_root) if self.trusted_local else []
 
+    def available_team_strategies(self):
+        return discover_team_strategies(self.strategy_root) if self.trusted_local else []
+
     def menu(self):
         try:
             paths = self.available_strategies()
@@ -505,14 +546,34 @@ class LocalServer(ThreadingHTTPServer):
             paths, notice = [], str(error)
         else:
             notice = ""
+        try:
+            team_paths = self.available_team_strategies()
+        except ValueError:
+            team_paths = []
+        team_models = [
+            {"name": model_name_for_path(p), "source": f"team/{p.name}"}
+            for p in team_paths
+        ]
         return {
             "names": NAMES[:5], "colors": COLORS, "ai_count": len(paths),
             "has_ai": bool(paths), "notice": notice,
+            "team_models": team_models,
+            "team_max_total": 6,
             "archive_stats": self.history.db_stats(),
         }
 
-    def create_series(self, mode, player_seat=None):
-        roster = make_roster(self.available_strategies(), NAMES, mode, player_seat)
+    def create_series(self, mode, player_seat=None, team_config=None):
+        if mode == "team":
+            cfg = team_config if isinstance(team_config, dict) else {}
+            roster = make_team_roster(
+                self.available_team_strategies(),
+                cfg.get("red_model"),
+                cfg.get("red_count"),
+                cfg.get("blue_model"),
+                cfg.get("blue_count"),
+            )
+        else:
+            roster = make_roster(self.available_strategies(), NAMES, mode, player_seat)
         seed = randbits(53) if self.seed is None else self.seed
         series_id = token_urlsafe(18)
         rules = Rules(powerups_enabled=True)
@@ -652,11 +713,14 @@ class LocalHandler(BaseHTTPRequestHandler):
             if bundle is None:
                 self.send_error(404)
                 return
+            roster = bundle["series"]["roster"]
+            teams = _roster_teams(roster)
             rebuilt = reconstruct_round(
                 bundle["round"]["arena"],
                 bundle["series"]["rules"],
                 bundle["round"]["item_seed"],
                 bundle["replay"],
+                teams=teams,
             )
             payload = {
                 "series_id": series_id,
@@ -664,8 +728,9 @@ class LocalHandler(BaseHTTPRequestHandler):
                 "ruleset": bundle["series"]["ruleset"],
                 "mode": bundle["series"]["mode"],
                 "map_seed": bundle["round"]["map_seed"],
-                "roster": bundle["series"]["roster"],
-                "colors": COLORS,
+                "roster": roster,
+                "teams": list(teams) if teams is not None else None,
+                "colors": _roster_colors(roster),
                 "items": ITEMS,
                 "eliminations": bundle["eliminations"],
                 "round_stats": bundle["round_stats"],
@@ -750,9 +815,10 @@ class LocalHandler(BaseHTTPRequestHandler):
                 "ruleset": series["ruleset"],
                 "mode": series["mode"],
                 "roster": series["roster"],
+                "teams": list(_roster_teams(series["roster"])) if _roster_teams(series["roster"]) is not None else None,
                 "replay_rounds": replay_rounds,
                 "has_replay": req_round in replay_rounds,
-                "colors": COLORS,
+                "colors": _roster_colors(series["roster"]),
                 "items": ITEMS,
                 "labels": summary["labels"],
             }
@@ -766,10 +832,12 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.send_header("Location", f"/results?id={series_id}")
                 self.end_headers()
                 return
+            teams = _roster_teams(series["roster"])
             data = {
                 "summary": self.server.history.summary(series_id),
                 "ruleset": series["ruleset"],
-                "colors": COLORS,
+                "colors": _roster_colors(series["roster"]),
+                "teams": list(teams) if teams is not None else None,
                 "items": ITEMS,
             }
             if route == "/battle":
@@ -778,7 +846,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 seats = len(series["roster"])
                 plan = plan_round(int(series["seed"]), seats, 1, set())
                 preview_rules = Rules(bullet=BulletRules(magazine_size=ammo_capacity))
-                game = Game(plan.arena, preview_rules, range(seats), plan.item_seed)
+                game = Game(plan.arena, preview_rules, range(seats), plan.item_seed, teams=teams)
                 data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=settings["tank"],
                             ammo_capacity=ammo_capacity, can_start=self.server.can_start(series))
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
@@ -864,7 +932,11 @@ class LocalHandler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/series":
             try:
-                series_id = self.server.create_series(message.get("mode"), message.get("player_seat"))
+                mode = message.get("mode")
+                series_id = self.server.create_series(
+                    mode, message.get("player_seat"),
+                    team_config=message if mode == "team" else None,
+                )
             except ValueError as error:
                 self.send_json({"error": str(error)}, 400)
                 return

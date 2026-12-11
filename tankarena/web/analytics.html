@@ -30,9 +30,10 @@
   <section class="filter-bar" aria-label="数据筛选">
     <label>规则版本 <select id="filter-ruleset"></select></label>
     <label>对战模式 <select id="filter-mode">
-      <option value="">全部模式</option>
-      <option value="ai">全 AI 对战</option>
-      <option value="human">人机对战</option>
+      <option value="">全部个人模式（不含阵营）</option>
+      <option value="ai">AI 对战</option>
+      <option value="human">玩家对战</option>
+      <option value="team">阵营对战（独立统计）</option>
     </select></label>
   </section>
 
@@ -43,7 +44,34 @@
     <div class="kpi-card"><span class="kpi-label">当前战力榜首 (OpenSkill)</span><strong class="kpi-value" id="kpi-top-elo">—</strong><span class="kpi-sub" id="kpi-top-name">Plackett-Luce 贝叶斯多玩家排位</span></div>
   </section>
 
-  <section class="result-block" aria-labelledby="lb-heading">
+  <section class="result-block" id="team-analytics-block" aria-labelledby="team-an-heading" hidden>
+    <div class="block-head">
+      <h2 id="team-an-heading">红蓝阵营对战专项统计（与个人天梯完全隔离）</h2>
+      <span class="hint" id="team-an-overview">按基础模型聚合 · 净 K/D · 友伤误杀率 · 逆风翻盘率 · 胜局残余队友</span>
+    </div>
+    <div class="table-scroll">
+      <table id="team-models-table">
+        <thead><tr>
+          <th>模型</th><th>团战局数</th><th>阵营胜场</th><th>阵营胜率</th>
+          <th>敌方击杀</th><th>阵亡</th><th>误杀队友</th><th>友伤率</th>
+          <th>净 K/D</th><th>胜局场均存活</th><th>逆风翻盘</th>
+        </tr></thead>
+        <tbody id="team-models-body"></tbody>
+      </table>
+    </div>
+    <div class="analytics-grid" id="team-sub-grid">
+      <div class="diag-card">
+        <h3>编制对阵分布（红 vs 蓝）</h3>
+        <div id="team-matchups-list" class="bar-list"></div>
+      </div>
+      <div class="diag-card">
+        <h3>近期队友误伤回放（点击直达案发前 4s）</h3>
+        <div id="team-ff-cases" class="bar-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="result-block" id="leaderboard-block" aria-labelledby="lb-heading">
     <div class="block-head">
       <h2 id="lb-heading">综合战力天梯（点击表头排序 · 点击名称进入诊断）</h2>
       <span class="hint">OpenSkill Plackett-Luce 战力分 · 相对实力倍率 (×) · 1v1 决胜率与耗时</span>
@@ -72,7 +100,7 @@
     <p class="hint" id="leaderboard-empty" hidden>当前筛选条件下暂无对战数据。</p>
   </section>
 
-  <section class="result-block" aria-labelledby="elo-heading">
+  <section class="result-block" id="elo-block" aria-labelledby="elo-heading">
     <div class="block-head">
       <div>
         <h2 id="elo-heading">战力演化走势（OpenSkill Plackett-Luce）</h2>

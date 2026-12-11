@@ -27,7 +27,7 @@ function sweepCircle(x, y, dx, dy, cx, cy, radius) {
 }
 
 export function createArena(canvas, initial) {
-  const {colors, tank} = initial;
+  const {colors, tank, teams = null} = initial;
   const ctx = canvas.getContext("2d");
   const background = document.createElement("canvas");
   const wallContext = background.getContext("2d");
@@ -714,6 +714,9 @@ export function createArena(canvas, initial) {
           if (killer === mark.seat) {
             killNote = names[mark.seat] + " 自伤出局";
             noteColor = "#ffd080";
+          } else if (teams && teams[killer] && teams[killer] === teams[mark.seat]) {
+            killNote = names[killer] + " 误伤队友 " + names[mark.seat];
+            noteColor = "#ffb84d";
           } else {
             killNote = names[killer] + " 击杀 " + names[mark.seat];
             noteColor = teamColor(killer, "#ffffff");

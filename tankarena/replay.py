@@ -228,7 +228,7 @@ _KEY_KINDS = frozenset({
 })
 
 
-def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_every=2):
+def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_every=2, teams=None):
     """Deterministically step the authoritative Game engine to rebuild full playback frames."""
     arena = arena_from_dict(arena_dict)
     rules = rules_from_dict(rules_dict)
@@ -236,7 +236,7 @@ def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_e
         replay_row["action_blob"], replay_row.get("forfeits_json", "{}")
     )
     seat_count = len(seat_bufs)
-    game = Game(arena, rules, range(seat_count), int(item_seed))
+    game = Game(arena, rules, range(seat_count), int(item_seed), teams=teams)
     kills = [0] * seat_count
     deaths = [0] * seat_count
 
@@ -266,7 +266,7 @@ def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_e
                 attackers = {h["owner_id"] for h in ev.get("hits", []) if h.get("owner_id") is not None}
                 if len(attackers) == 1:
                     attacker = next(iter(attackers))
-                    if attacker != seat:
+                    if attacker != seat and (teams is None or teams[attacker] != teams[seat]):
                         kills[attacker] += 1
             elif kind == "forfeit":
                 deaths[ev["seat"]] = 1

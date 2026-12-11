@@ -16,7 +16,8 @@ TankArena/
 │   ├── bot_claude.py         # 橘车 Claude
 │   ├── bot_deepseek.py       # 蓝车 DeepSeek
 │   ├── bot_gemini.py         # 紫车 Gemini
-│   └── bot_minimax.py        # 红车 MiniMax
+│   ├── bot_minimax.py        # 红车 MiniMax
+│   └── team/                 # 红蓝阵营对战专用策略副本（支持敌我识别与防友伤）
 ├── docs/                     # 规则与协议文档
 │   ├── RULES.md
 │   └── BOT_INTERFACE.md
@@ -34,8 +35,9 @@ python -B -m tankarena ui --trusted-local --open
 ```
 
 默认地址为 [http://127.0.0.1:8766/](http://127.0.0.1:8766/)。服务自动加载 `bots/` 目录下的 `bot_*.py` 与 `bots/roster.json`：
-- **全 AI 对战（5 车混战）**：红车 MiniMax、绿车 ChatGPT、蓝车 DeepSeek、紫车 Gemini、橘车 Claude。
+- **AI 对战（5 车混战）**：红车 MiniMax、绿车 ChatGPT、蓝车 DeepSeek、紫车 Gemini、橘车 Claude。
 - **玩家对战（6 车混战）**：在 5 辆 AI 基础上加入**黑车（Player）**。`W/S` 前进倒车，`A/D` 转向，`J` 开火 / 使用道具 / 手动引爆爆裂弹，`←/→` 控制手控弹转向；玩家阵亡后本局继续，直至唯一存活者通过 1 秒存活缓冲得分。
+- **阵营对战（红蓝团战，最多 6 车）**：红队先选模型（5 选 1）与数量（1–5 辆），蓝队选模型（可同厂内战）并在剩余名额中自由选择；仅红/蓝两色涂装，保留友伤与单箱随机刷箱，最后存活阵营撑过 1 秒缓冲积 1 分。数据与个人天梯严格隔离，并在「数据中心」提供独立的团战胜率、净 K/D、友伤误杀率、逆风翻盘与误伤回放定位。
 - **自适应游戏音频**：主菜单、对战与回放页面内置轻柔低疲劳 Web Audio 背景音乐与限频战术音效，支持独立调节音量、一键静音与「战术木琴 / 极简氛围」双风格切换。
 
 ## 战力天梯、战术诊断与 60fps 确定性回放

@@ -30,6 +30,7 @@ export const ITEM_NAMES = {
 
 export const REASONS = {
   last_survivor: "决出胜者",
+  team_victory: "阵营获胜",
   timeout: "时间到",
   mutual_elimination: "同归于尽",
   all_forfeit: "全部判负",
@@ -88,8 +89,9 @@ export function colorForKey(key, index = 0, colorMap = null) {
 
 export function modeLabel(mode, practice = false) {
   if (practice) return "道具练习";
-  if (mode === "human") return "人机对战";
-  return "全 AI 对战";
+  if (mode === "team") return "阵营对战";
+  if (mode === "human") return "玩家对战";
+  return "AI 对战";
 }
 
 export function deathOrderLabel(order, state = "eliminated") {

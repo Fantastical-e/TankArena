@@ -15,7 +15,33 @@ function entrantName(entry) {
 
 const bySeat = Object.fromEntries(summary.ranking.map(e => [e.seat, e]));
 const names = Object.fromEntries(summary.ranking.map(e => [e.seat, entrantName(e)]));
-const seatColor = seat => MODEL_COLORS[names[seat]] || colors[seat] || "#244e43";
+const isTeamMode = summary.mode === "team";
+const seatColor = seat => (isTeamMode ? colors[seat] : (MODEL_COLORS[names[seat]] || colors[seat])) || "#244e43";
+
+if (isTeamMode && summary.team_summary) {
+  const tsBlock = document.querySelector("#team-summary-block");
+  const tsGrid = document.querySelector("#team-summary-grid");
+  if (tsBlock && tsGrid) {
+    tsBlock.hidden = false;
+    tsGrid.replaceChildren();
+    for (const tm of ["red", "blue"]) {
+      const info = summary.team_summary[tm];
+      if (!info) continue;
+      const card = el("div", "", `team-res-card team-res-${tm}`);
+      card.style.setProperty("--team-color", info.color);
+      const head = el("div", "", "team-res-head");
+      head.append(el("strong", `${info.label} · ${info.count}×${info.model}`), el("span", `${info.score} 分`, "team-res-score"));
+      const sub = el(
+        "p",
+        `胜率 ${info.win_rate}% · 敌杀 ${info.kills} · 死亡 ${info.deaths} · 队友误伤 ${info.friendly_kills} · 自杀 ${info.self_kills}`
+        + (info.avg_survivors_on_win !== null ? ` · 胜局场均存活 ${info.avg_survivors_on_win} 辆` : ""),
+        "hint",
+      );
+      card.append(head, sub);
+      tsGrid.append(card);
+    }
+  }
+}
 
 const mode = modeLabel(summary.mode, summary.practice);
 document.querySelector("#summary").textContent =
@@ -147,13 +173,15 @@ function buildRoundCard(round, openByDefault) {
   if (openByDefault) detail.open = true;
 
   const winner = round.entrants.find(entry => entry.score === 1);
+  const winLabel = isTeamMode && round.winner_team
+    ? (round.winner_team === "red" ? "红队获胜" : "蓝队获胜")
+    : (winner ? `${names[winner.seat]} 获胜` : (REASONS[round.reason] || round.reason));
   const sum = document.createElement("summary");
   const left = el("div", "", "round-summary-left");
   left.append(
     el("strong", `第 ${round.number} 局`),
     el("span", fmtDuration(round.duration_ticks, tps, true), "pill pill-muted"),
-    el("span", winner ? `${names[winner.seat]} 获胜` : (REASONS[round.reason] || round.reason),
-       winner ? "pill pill-win" : "pill pill-warn"),
+    el("span", winLabel, (winner || round.winner_team) ? "pill pill-win" : "pill pill-warn"),
     el("span", `种子 ${round.map_seed}`, "muted"),
   );
   const right = el("div", "", "round-summary-right");
@@ -302,7 +330,9 @@ function buildRoundCard(round, openByDefault) {
       const tr = document.createElement("tr");
       const killer = ev.is_self_kill
         ? "自杀"
-        : (ev.killer_name || (ev.weapon === "forfeit" ? "裁判" : "多人合击"));
+        : (ev.is_friendly_fire && ev.killer_name
+          ? `队友误伤 (${ev.killer_name})`
+          : (ev.killer_name || (ev.weapon === "forfeit" ? "裁判" : "多人合击")));
       const wLabel = (labels.weapon[ev.weapon] || ev.weapon)
         + (ev.bounces > 0 ? ` (${ev.bounces}跳)` : "")
         + (ev.shooter_dist ? ` · ${Math.round(ev.shooter_dist)}u` : "");

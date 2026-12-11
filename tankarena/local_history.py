@@ -1,5 +1,6 @@
 """SQLite storage (WAL mode) for local rounds, semantic events, replays, and rich analytics."""
 
+import re
 from collections import defaultdict
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
@@ -84,6 +85,7 @@ CREATE TABLE IF NOT EXISTS eliminations (
     killer_name TEXT,
     killer_sha TEXT,
     is_self_kill INTEGER NOT NULL DEFAULT 0,
+    is_friendly_fire INTEGER NOT NULL DEFAULT 0,
     weapon TEXT NOT NULL,
     bounces INTEGER NOT NULL DEFAULT 0,
     shield_pierced INTEGER NOT NULL DEFAULT 0,
@@ -113,6 +115,7 @@ CREATE TABLE IF NOT EXISTS round_stats (
     survival_ticks INTEGER NOT NULL,
     shots_fired INTEGER NOT NULL DEFAULT 0,
     self_kills INTEGER NOT NULL DEFAULT 0,
+    friendly_kills INTEGER NOT NULL DEFAULT 0,
     boxes_picked INTEGER NOT NULL DEFAULT 0,
     items_used INTEGER NOT NULL DEFAULT 0,
     shield_blocks INTEGER NOT NULL DEFAULT 0,
@@ -171,7 +174,18 @@ _ROUND_STATS_MIGRATIONS = (
     ("latency_p95_ms", "REAL"),
     ("latency_max_ms", "REAL"),
     ("timeouts", "INTEGER NOT NULL DEFAULT 0"),
+    ("friendly_kills", "INTEGER NOT NULL DEFAULT 0"),
 )
+
+_TEAM_SUFFIX_RE = re.compile(r"-\d+号$")
+
+
+def _base_model_name(name, roster_entry=None):
+    if isinstance(roster_entry, dict) and roster_entry.get("model"):
+        return str(roster_entry["model"])
+    if not name:
+        return ""
+    return _TEAM_SUFFIX_RE.sub("", str(name))
 
 
 def now():
@@ -196,13 +210,29 @@ def roster_sha8(entry):
     return sha[:8] if isinstance(sha, str) and sha else None
 
 
-def add_kills(counts, events):
+def add_kills(counts, events, teams=None):
     for event in events:
         if event["kind"] == "eliminated":
-            attackers = {hit["owner_id"] for hit in event["hits"]}
+            attackers = {hit["owner_id"] for hit in event["hits"] if hit.get("owner_id") is not None}
             if len(attackers) == 1:
                 attacker = next(iter(attackers))
-                if attacker is not None and attacker != event["seat"]:
+                victim = event["seat"]
+                if attacker is not None and attacker != victim:
+                    if teams is not None and teams[attacker] == teams[victim]:
+                        continue
+                    counts[attacker] += 1
+
+
+def add_friendly_kills(counts, events, teams=None):
+    if teams is None:
+        return
+    for event in events:
+        if event["kind"] == "eliminated":
+            attackers = {hit["owner_id"] for hit in event["hits"] if hit.get("owner_id") is not None}
+            if len(attackers) == 1:
+                attacker = next(iter(attackers))
+                victim = event["seat"]
+                if attacker is not None and attacker != victim and teams[attacker] == teams[victim]:
                     counts[attacker] += 1
 
 
@@ -241,6 +271,9 @@ class LocalHistory:
             if "deaths" not in ent_cols:
                 init_db.execute("ALTER TABLE entrants ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0")
                 init_db.execute("UPDATE entrants SET deaths = CASE WHEN state != 'alive' THEN 1 ELSE 0 END")
+            el_cols = {row[1] for row in init_db.execute("PRAGMA table_info(eliminations)")}
+            if "is_friendly_fire" not in el_cols:
+                init_db.execute("ALTER TABLE eliminations ADD COLUMN is_friendly_fire INTEGER NOT NULL DEFAULT 0")
             rs_cols = {row[1] for row in init_db.execute("PRAGMA table_info(round_stats)")}
             for col_name, col_def in _ROUND_STATS_MIGRATIONS:
                 if col_name not in rs_cols:
@@ -427,18 +460,20 @@ class LocalHistory:
                            series_id, round_number, seq, tick,
                            victim_seat, victim_name, victim_sha,
                            killer_seat, killer_name, killer_sha,
-                           is_self_kill, weapon, bounces, shield_pierced,
+                           is_self_kill, is_friendly_fire, weapon, bounces, shield_pierced,
                            shooter_dist, shooter_cell_dist, death_x, death_y,
                            cell_degree, dead_end_depth, terrain_tag, nearby_enemies,
                            victim_ammo, victim_item, victim_controlling, victim_speed, cause_tag
                        ) VALUES (
-                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                        )""",
                     [(
                         series_id, plan.number, seq, e["tick"],
                         e["victim_seat"], e["victim_name"], e.get("victim_sha"),
                         e.get("killer_seat"), e.get("killer_name"), e.get("killer_sha"),
-                        int(bool(e.get("is_self_kill", False))), e["weapon"],
+                        int(bool(e.get("is_self_kill", False))),
+                        int(bool(e.get("is_friendly_fire", False))),
+                        e["weapon"],
                         int(e.get("bounces", 0)), int(bool(e.get("shield_pierced", False))),
                         e.get("shooter_dist"), e.get("shooter_cell_dist"),
                         float(e["death_x"]), float(e["death_y"]),
@@ -453,7 +488,7 @@ class LocalHistory:
                 db.executemany(
                     """INSERT INTO round_stats (
                            series_id, round_number, seat, bot_name, bot_sha,
-                           placement, survival_ticks, shots_fired, self_kills,
+                           placement, survival_ticks, shots_fired, self_kills, friendly_kills,
                            boxes_picked, items_used, shield_blocks,
                            zero_ammo_ticks, ammo_sum, dead_end_ticks,
                            death_order, elim_tick, distance_moved,
@@ -461,13 +496,14 @@ class LocalHistory:
                            item_hold_ticks, shield_active_ticks, powerup_json,
                            decisions, latency_avg_ms, latency_p95_ms, latency_max_ms, timeouts
                        ) VALUES (
-                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                        )""",
                     [(
                         series_id, plan.number, s["seat"], s["bot_name"], s.get("bot_sha"),
                         int(s["placement"]), int(s["survival_ticks"]),
                         int(s.get("shots_fired", 0)), int(s.get("self_kills", 0)),
+                        int(s.get("friendly_kills", 0)),
                         int(s.get("boxes_picked", 0)), int(s.get("items_used", 0)),
                         int(s.get("shield_blocks", 0)), int(s.get("zero_ammo_ticks", 0)),
                         int(s.get("ammo_sum", 0)), int(s.get("dead_end_ticks", 0)),
@@ -529,6 +565,16 @@ class LocalHistory:
             {"name": entry["name"], "sha8": roster_sha8(entry)}
             for entry in roster if entry.get("controller") == "strategy"
         ]
+        if record.get("mode") == "team":
+            red_ents = [e for e in roster if e.get("team") == "red"]
+            blue_ents = [e for e in roster if e.get("team") == "blue"]
+            red_m = _base_model_name(red_ents[0]["name"], red_ents[0]) if red_ents else "?"
+            blue_m = _base_model_name(blue_ents[0]["name"], blue_ents[0]) if blue_ents else "?"
+            record["red_model"] = red_m
+            record["red_count"] = len(red_ents)
+            record["blue_model"] = blue_m
+            record["blue_count"] = len(blue_ents)
+            record["team_matchup"] = f"红 {len(red_ents)}×{red_m} vs 蓝 {len(blue_ents)}×{blue_m}"
         return record
 
     def list_series(self):
@@ -623,14 +669,14 @@ class LocalHistory:
                 return None
             elims = [dict(r) for r in db.execute(
                 """SELECT seq, tick, victim_seat, victim_name, killer_seat, killer_name,
-                          is_self_kill, weapon, bounces, shield_pierced, shooter_dist,
+                          is_self_kill, is_friendly_fire, weapon, bounces, shield_pierced, shooter_dist,
                           terrain_tag, dead_end_depth, cause_tag, victim_ammo, victim_item
                    FROM eliminations WHERE series_id = ? AND round_number = ? ORDER BY seq""",
                 (series_id, round_number),
             )]
             rstats = [dict(r) for r in db.execute(
                 """SELECT seat, bot_name, placement, survival_ticks, death_order, elim_tick,
-                          shots_fired, self_kills, boxes_picked, items_used, shield_blocks,
+                          shots_fired, self_kills, friendly_kills, boxes_picked, items_used, shield_blocks,
                           distance_moved, latency_avg_ms, latency_p95_ms
                    FROM round_stats WHERE series_id = ? AND round_number = ? ORDER BY seat""",
                 (series_id, round_number),
@@ -700,7 +746,7 @@ class LocalHistory:
                 }
             totals = [
                 dict(
-                    entry, seat=seat, score=0, kills=0, deaths=0, self_kills=0,
+                    entry, seat=seat, score=0, kills=0, deaths=0, self_kills=0, friendly_kills=0,
                     sha8=roster_sha8(entry), _stat_n=0, _place_sum=0, _surv_sum=0.0,
                     _boxes=0, _shots=0, _lat_sum=0.0, _lat_n=0, _first_outs=0,
                 )
@@ -718,7 +764,7 @@ class LocalHistory:
 
             for row in db.execute(
                 """SELECT round_number, seat, bot_name, bot_sha, placement, survival_ticks,
-                          shots_fired, self_kills, boxes_picked, items_used, shield_blocks,
+                          shots_fired, self_kills, friendly_kills, boxes_picked, items_used, shield_blocks,
                           zero_ammo_ticks, ammo_sum, dead_end_ticks,
                           death_order, elim_tick, distance_moved,
                           move_fwd_ticks, move_rev_ticks, turn_ticks,
@@ -742,6 +788,7 @@ class LocalHistory:
                     rounds[rn]["stats"].append(item)
                 t = totals[seat]
                 t["self_kills"] += item["self_kills"]
+                t["friendly_kills"] += item.get("friendly_kills", 0)
                 t["_stat_n"] += 1
                 t["_place_sum"] += item["placement"]
                 t["_surv_sum"] += surv_s
@@ -755,7 +802,7 @@ class LocalHistory:
 
             for row in db.execute(
                 """SELECT round_number, seq, tick, victim_seat, victim_name, victim_sha,
-                          killer_seat, killer_name, killer_sha, is_self_kill, weapon,
+                          killer_seat, killer_name, killer_sha, is_self_kill, is_friendly_fire, weapon,
                           bounces, shield_pierced, shooter_dist, shooter_cell_dist,
                           death_x, death_y, cell_degree, dead_end_depth, terrain_tag,
                           nearby_enemies, victim_ammo, victim_item, victim_controlling,
@@ -822,6 +869,56 @@ class LocalHistory:
             if index == 0 or entry["score"] != ranking[index - 1]["score"]:
                 place = index + 1
             entry["rank"] = place
+
+        team_summary = None
+        if series["mode"] == "team":
+            seat_team = {seat: entry.get("team") for seat, entry in enumerate(series["roster"])}
+            ts = {}
+            for tm, label, color in (("red", "红队", "#e34849"), ("blue", "蓝队", "#387de0")):
+                members = [e for e in totals if e.get("team") == tm]
+                model = _base_model_name(members[0]["name"], members[0]) if members else ""
+                ts[tm] = {
+                    "team": tm,
+                    "label": label,
+                    "color": color,
+                    "model": model,
+                    "count": len(members),
+                    "score": 0,
+                    "kills": sum(m["kills"] for m in members),
+                    "deaths": sum(m["deaths"] for m in members),
+                    "friendly_kills": sum(m.get("friendly_kills", 0) for m in members),
+                    "self_kills": sum(m.get("self_kills", 0) for m in members),
+                    "win_rate": 0.0,
+                    "avg_survivors_on_win": None,
+                    "_win_surv_sum": 0,
+                }
+            for r in rounds.values():
+                win_tm = None
+                red_alive = 0
+                blue_alive = 0
+                for ent in r["entrants"]:
+                    tm = seat_team.get(ent["seat"])
+                    if ent["score"] == 1 and tm in ts:
+                        win_tm = tm
+                    if ent["state"] == "alive":
+                        if tm == "red":
+                            red_alive += 1
+                        elif tm == "blue":
+                            blue_alive += 1
+                r["winner_team"] = win_tm
+                r["red_survivors"] = red_alive
+                r["blue_survivors"] = blue_alive
+                if win_tm in ts:
+                    ts[win_tm]["score"] += 1
+                    ts[win_tm]["_win_surv_sum"] += (red_alive if win_tm == "red" else blue_alive)
+            for tm_info in ts.values():
+                surv_sum = tm_info.pop("_win_surv_sum")
+                tm_info["win_rate"] = round(100.0 * tm_info["score"] / total_rounds, 1) if total_rounds else 0.0
+                tm_info["avg_survivors_on_win"] = (
+                    round(surv_sum / tm_info["score"], 2) if tm_info["score"] > 0 else None
+                )
+            team_summary = ts
+
         return {
             "id": series_id, "mode": series["mode"], "seed": series["seed"],
             "ruleset": series["ruleset"],
@@ -829,6 +926,7 @@ class LocalHistory:
             "practice": is_practice(series["roster"]),
             "ticks_per_second": series["rules"]["ticks_per_second"],
             "rounds": list(rounds.values()), "ranking": ranking,
+            "team_summary": team_summary,
             "replay_count": len(replay_map),
             "labels": {
                 "weapon": WEAPON_LABELS,
@@ -857,10 +955,16 @@ class LocalHistory:
             if ruleset:
                 clauses.append("s.ruleset = ?")
                 params.append(ruleset)
-            if mode:
+            if mode == "team":
+                clauses.append("s.mode = 'team'")
+            elif mode:
                 clauses.append("s.mode = ?")
                 params.append(mode)
+            else:
+                # Keep personal FFA/human analytics strictly isolated from Red-vs-Blue team battles!
+                clauses.append("s.mode != 'team'")
             where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+            is_team_query = (mode == "team")
 
             series_rows = db.execute(
                 f"SELECT s.id, s.mode, s.ruleset, s.started_at, s.rules_json, s.roster_json "
@@ -914,7 +1018,7 @@ class LocalHistory:
             ent_rows = db.execute(
                 f"""SELECT e.series_id, e.round_number, e.seat, e.score, e.kills, e.deaths, e.state, e.forfeit,
                            rs.bot_name, rs.bot_sha, rs.placement, rs.survival_ticks,
-                           rs.shots_fired, rs.self_kills, rs.boxes_picked, rs.items_used,
+                           rs.shots_fired, rs.self_kills, rs.friendly_kills, rs.boxes_picked, rs.items_used,
                            rs.shield_blocks, rs.zero_ammo_ticks, rs.ammo_sum, rs.dead_end_ticks,
                            rs.death_order, rs.elim_tick, rs.distance_moved,
                            rs.move_fwd_ticks, rs.move_rev_ticks, rs.turn_ticks,
@@ -952,7 +1056,8 @@ class LocalHistory:
                     continue
                 seat = row["seat"]
                 roster_entry = meta["roster"][seat] if seat < len(meta["roster"]) else {}
-                name = row["bot_name"] or roster_entry.get("name") or f"席位{seat}"
+                raw_name = row["bot_name"] or roster_entry.get("name") or f"席位{seat}"
+                name = _base_model_name(raw_name, roster_entry) if is_team_query else raw_name
                 sha = row["bot_sha"] or roster_sha8(roster_entry)
                 key = make_key(name, sha)
                 acc = board.get(key)
@@ -964,7 +1069,7 @@ class LocalHistory:
                         "forfeits": 0, "stat_rounds": 0, "stat_kills": 0, "placement_sum": 0,
                         "resolved_place_sum": 0, "resolved_place_n": 0,
                         "survival_sec_sum": 0.0, "survival_pct_sum": 0.0,
-                        "shots_fired": 0, "self_kills": 0, "boxes_picked": 0,
+                        "shots_fired": 0, "self_kills": 0, "friendly_kills": 0, "boxes_picked": 0,
                         "items_used": 0, "shield_blocks": 0,
                         "alive_ticks": 0, "zero_ammo_ticks": 0, "ammo_sum": 0, "dead_end_ticks": 0,
                         "distance_moved": 0.0, "move_alive_sec": 0.0,
@@ -998,7 +1103,12 @@ class LocalHistory:
                 round_entries[r_key].append({
                     "key": key,
                     "seat": seat,
+                    "team": roster_entry.get("team"),
                     "score": row["score"],
+                    "kills": row["kills"],
+                    "deaths": row["deaths"],
+                    "friendly_kills": int(row["friendly_kills"] or 0) if row["survival_ticks"] is not None else 0,
+                    "self_kills": int(row["self_kills"] or 0) if row["survival_ticks"] is not None else 0,
                     "state": row["state"],
                     "placement": row["placement"],
                     "practice": meta["practice"],
@@ -1013,6 +1123,7 @@ class LocalHistory:
                     acc["survival_pct_sum"] += min(100.0, 100.0 * row["survival_ticks"] / dur)
                     acc["shots_fired"] += row["shots_fired"]
                     acc["self_kills"] += row["self_kills"]
+                    acc["friendly_kills"] += int(row["friendly_kills"] or 0)
                     acc["boxes_picked"] += row["boxes_picked"]
                     acc["items_used"] += row["items_used"]
                     acc["shield_blocks"] += row["shield_blocks"]
@@ -1173,12 +1284,24 @@ class LocalHistory:
 
             elims_by_round = defaultdict(list)
             for el in elim_rows:
-                v_key = make_key(el["victim_name"], el["victim_sha"])
-                k_key = make_key(el["killer_name"], el["killer_sha"]) if (not el["is_self_kill"] and el["killer_name"]) else None
+                meta = series_meta.get(el["series_id"], {"tps": 60.0, "tank_r": 14.0, "roster": []})
+                v_entry = meta["roster"][el["victim_seat"]] if el["victim_seat"] < len(meta["roster"]) else None
+                k_seat_el = el["killer_seat"]
+                k_entry = (
+                    meta["roster"][k_seat_el]
+                    if (k_seat_el is not None and 0 <= k_seat_el < len(meta["roster"])) else None
+                )
+                v_disp = _base_model_name(el["victim_name"], v_entry) if is_team_query else el["victim_name"]
+                k_disp = (
+                    (_base_model_name(el["killer_name"], k_entry) if is_team_query else el["killer_name"])
+                    if el["killer_name"] else None
+                )
+                v_key = make_key(v_disp, el["victim_sha"])
+                is_ff_el = bool(el["is_friendly_fire"]) if "is_friendly_fire" in el.keys() else False
+                k_key = make_key(k_disp, el["killer_sha"]) if (not el["is_self_kill"] and not is_ff_el and k_disp) else None
                 r_key = (el["series_id"], el["round_number"])
                 elims_by_round[r_key].append((el, v_key, k_key))
 
-                meta = series_meta.get(el["series_id"], {"tps": 60.0, "tank_r": 14.0})
                 topo = cached_terrain_topology(round_arena_json.get(r_key))
                 t_det = classify_terrain_detail(
                     topo, el["death_x"], el["death_y"],
@@ -1225,7 +1348,10 @@ class LocalHistory:
 
                 killer_label = (
                     "自杀" if el["is_self_kill"]
-                    else (el["killer_name"] or ("裁判" if el["weapon"] == "forfeit" else "多人合击"))
+                    else (
+                        f"队友误伤 ({el['killer_name']})" if is_ff_el and el["killer_name"]
+                        else (el["killer_name"] or ("裁判" if el["weapon"] == "forfeit" else "多人合击"))
+                    )
                 )
                 elim_samples.append({
                     "sid": el["series_id"],
@@ -1353,6 +1479,7 @@ class LocalHistory:
                     "deaths": acc["deaths"],
                     "kd": round(kd, 2),
                     "self_kills": acc["self_kills"] if sr_cnt else None,
+                    "friendly_kills": acc["friendly_kills"] if sr_cnt else None,
                     "forfeits": acc["forfeits"],
                     "avg_placement": avg_place,
                     "top2_rate": top2_rate,
@@ -1431,6 +1558,172 @@ class LocalHistory:
                     "no_box_win_rate": round(100.0 * roi["no_box_wins"] / nb_r, 1) if nb_r else None,
                 }
 
+            team_analytics = None
+            if is_team_query:
+                t_models = {}
+                t_matchups = {}
+                t_red_wins = 0
+                t_blue_wins = 0
+                t_draws = 0
+                t_total_ff = 0
+                t_total_ek = 0
+                t_total_comebacks = 0
+                recent_ff_cases = []
+
+                def ensure_tm(model_name):
+                    rec = t_models.get(model_name)
+                    if rec is None:
+                        rec = {
+                            "model": model_name,
+                            "color": CANONICAL_COLORS.get(model_name, "#244e43"),
+                            "team_rounds": 0,
+                            "team_wins": 0,
+                            "enemy_kills": 0,
+                            "deaths": 0,
+                            "friendly_kills": 0,
+                            "self_kills": 0,
+                            "win_surv_sum": 0,
+                            "comeback_entries": 0,
+                            "comeback_wins": 0,
+                            "ff_weapons": defaultdict(int),
+                        }
+                        t_models[model_name] = rec
+                    return rec
+
+                for rr in round_rows:
+                    r_key = (rr["series_id"], rr["number"])
+                    ents = round_entries.get(r_key, [])
+                    if not ents:
+                        continue
+                    red_ents = [e for e in ents if e.get("team") == "red"]
+                    blue_ents = [e for e in ents if e.get("team") == "blue"]
+                    if not red_ents or not blue_ents:
+                        continue
+                    win_tm = (
+                        "red" if any(e["score"] == 1 for e in red_ents)
+                        else ("blue" if any(e["score"] == 1 for e in blue_ents) else None)
+                    )
+                    if win_tm == "red":
+                        t_red_wins += 1
+                    elif win_tm == "blue":
+                        t_blue_wins += 1
+                    else:
+                        t_draws += 1
+
+                    fmt = f"{len(red_ents)}v{len(blue_ents)}"
+                    mu = t_matchups.setdefault(fmt, {
+                        "formation": fmt, "rounds": 0, "red_wins": 0, "blue_wins": 0, "draws": 0, "friendly_kills": 0,
+                    })
+                    mu["rounds"] += 1
+                    if win_tm == "red":
+                        mu["red_wins"] += 1
+                    elif win_tm == "blue":
+                        mu["blue_wins"] += 1
+                    else:
+                        mu["draws"] += 1
+
+                    # Detect numerical-disadvantage comeback opportunities from elimination timeline
+                    r_elims = elims_by_round.get(r_key, [])
+                    cur_alive = {"red": len(red_ents), "blue": len(blue_ents)}
+                    was_underdog = {"red": cur_alive["red"] < cur_alive["blue"], "blue": cur_alive["blue"] < cur_alive["red"]}
+                    meta_s = series_meta[rr["series_id"]]
+                    seat_tm_map = {s: entry.get("team") for s, entry in enumerate(meta_s["roster"])}
+                    for el_row, _, _ in r_elims:
+                        vtm = seat_tm_map.get(el_row["victim_seat"])
+                        if vtm in cur_alive:
+                            cur_alive[vtm] = max(0, cur_alive[vtm] - 1)
+                        if cur_alive["red"] > 0 and cur_alive["blue"] > 0:
+                            if cur_alive["red"] < cur_alive["blue"]:
+                                was_underdog["red"] = True
+                            elif cur_alive["blue"] < cur_alive["red"]:
+                                was_underdog["blue"] = True
+                        is_ff_row = bool(el_row["is_friendly_fire"]) if "is_friendly_fire" in el_row.keys() else False
+                        if is_ff_row and el_row["killer_name"]:
+                            ks = el_row["killer_seat"]
+                            ke = meta_s["roster"][ks] if (ks is not None and 0 <= ks < len(meta_s["roster"])) else None
+                            km = _base_model_name(el_row["killer_name"], ke)
+                            ensure_tm(km)["ff_weapons"][el_row["weapon"]] += 1
+                            recent_ff_cases.append({
+                                "sid": rr["series_id"],
+                                "rn": rr["number"],
+                                "tick": el_row["tick"],
+                                "tps": int(round(meta_s["tps"])),
+                                "has_replay": r_key in replay_keys,
+                                "killer": el_row["killer_name"],
+                                "victim": el_row["victim_name"],
+                                "model": km,
+                                "weapon": el_row["weapon"],
+                                "bounces": el_row["bounces"],
+                            })
+
+                    for tm_name, tm_ents in (("red", red_ents), ("blue", blue_ents)):
+                        first_e = meta_s["roster"][tm_ents[0]["seat"]]
+                        model_n = _base_model_name(first_e["name"], first_e)
+                        rec = ensure_tm(model_n)
+                        rec["team_rounds"] += 1
+                        won = (win_tm == tm_name)
+                        if won:
+                            rec["team_wins"] += 1
+                            rec["win_surv_sum"] += sum(1 for e in tm_ents if e["state"] == "alive")
+                        ek = sum(e["kills"] for e in tm_ents)
+                        dk = sum(e["deaths"] for e in tm_ents)
+                        fk = sum(e["friendly_kills"] for e in tm_ents)
+                        sk = sum(e["self_kills"] for e in tm_ents)
+                        rec["enemy_kills"] += ek
+                        rec["deaths"] += dk
+                        rec["friendly_kills"] += fk
+                        rec["self_kills"] += sk
+                        t_total_ek += ek
+                        t_total_ff += fk
+                        mu["friendly_kills"] += fk
+                        if was_underdog[tm_name]:
+                            rec["comeback_entries"] += 1
+                            if won:
+                                rec["comeback_wins"] += 1
+                                t_total_comebacks += 1
+
+                model_rows = []
+                for rec in t_models.values():
+                    tr = max(1, rec["team_rounds"])
+                    tot_hits = rec["enemy_kills"] + rec["friendly_kills"]
+                    net_kd = (rec["enemy_kills"] - rec["friendly_kills"]) / max(1, rec["deaths"])
+                    model_rows.append({
+                        "model": rec["model"],
+                        "color": rec["color"],
+                        "team_rounds": rec["team_rounds"],
+                        "team_wins": rec["team_wins"],
+                        "team_win_rate": round(100.0 * rec["team_wins"] / tr, 1),
+                        "enemy_kills": rec["enemy_kills"],
+                        "deaths": rec["deaths"],
+                        "friendly_kills": rec["friendly_kills"],
+                        "self_kills": rec["self_kills"],
+                        "net_kd": round(net_kd, 2),
+                        "friendly_fire_pct": round(100.0 * rec["friendly_kills"] / tot_hits, 1) if tot_hits else 0.0,
+                        "avg_survivors_on_win": round(rec["win_surv_sum"] / rec["team_wins"], 2) if rec["team_wins"] else None,
+                        "comeback_entries": rec["comeback_entries"],
+                        "comeback_wins": rec["comeback_wins"],
+                        "comeback_rate": round(100.0 * rec["comeback_wins"] / rec["comeback_entries"], 1) if rec["comeback_entries"] else None,
+                        "ff_weapons": dict(rec["ff_weapons"]),
+                    })
+                model_rows.sort(key=lambda r: (-r["team_win_rate"], -r["net_kd"], -r["enemy_kills"]))
+                tot_k_all = t_total_ek + t_total_ff
+                team_analytics = {
+                    "overview": {
+                        "series_count": len(series_meta),
+                        "round_count": total_rounds,
+                        "red_wins": t_red_wins,
+                        "blue_wins": t_blue_wins,
+                        "draws": t_draws,
+                        "enemy_kills": t_total_ek,
+                        "friendly_kills": t_total_ff,
+                        "friendly_fire_pct": round(100.0 * t_total_ff / tot_k_all, 1) if tot_k_all else 0.0,
+                        "comebacks": t_total_comebacks,
+                    },
+                    "models": model_rows,
+                    "matchups": sorted(t_matchups.values(), key=lambda m: -m["rounds"]),
+                    "recent_ff_cases": list(reversed(recent_ff_cases[-20:])),
+                }
+
             top_elo = max(leaderboard, key=lambda r: r["elo"], default=None)
             return {
                 "filters": {
@@ -1451,6 +1744,7 @@ class LocalHistory:
                     "top_tier": top_elo["tier"] if top_elo else None,
                 },
                 "leaderboard": leaderboard,
+                "team_analytics": team_analytics,
                 "colors": {acc["key"]: acc["color"] for acc in board.values() if acc["color"]},
                 "elo_history": elo_history,
                 "radar": radar,

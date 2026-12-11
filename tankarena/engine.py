@@ -75,10 +75,11 @@ class Trace:
 
 
 class Game:
-    def __init__(self, arena, rules, spawns, item_seed):
+    def __init__(self, arena, rules, spawns, item_seed, *, teams=None):
         self.arena = arena
         self.rules = rules
         self.walls = Walls(arena.walls, WALL_WIDTH)
+        self.teams = tuple(teams) if teams is not None else None
         if rules.powerups_enabled:
             passages = arena.passages()
             self.box_cells = [(cell, arena.center(cell)) for cell, exits in enumerate(passages) if len(exits) >= 2]
@@ -134,6 +135,8 @@ class Game:
                 continue
             data = {key: getattr(tank, key) for key in ("id", "x", "y", "angle", "vx", "vy")}
             data["shield_ticks"] = max(0, tank.shield_until - self.tick)
+            if self.teams is not None:
+                data["team"] = self.teams[tank.id]
             if tank.id == self_id:
                 reload_ticks = (tank.reload_at - self.tick) if tank.reload_at is not None else 0
                 regen_ticks = min(tank.regen_at - self.tick, reload_ticks) if tank.regen_at is not None else 0
@@ -174,7 +177,11 @@ class Game:
         if tanks:
             paths = self.move(tanks, actions)
             if self.rules.powerups_enabled:
-                if len(tanks) > 1:
+                can_spawn = (
+                    len({self.teams[t.id] for t in tanks}) > 1
+                    if self.teams is not None else len(tanks) > 1
+                )
+                if can_spawn:
                     self.spawn_box(tanks)
                 self.pickup(tanks, paths)
             guided_owners = {shot.owner_id for shot in self.projectiles if shot.kind == "guided"}
@@ -221,6 +228,23 @@ class Game:
                 else "all_forfeit"
             )
             self.finish(reason, [])
+        elif self.teams is not None:
+            alive_teams = {self.teams[seat] for seat in remaining}
+            if len(alive_teams) == 1:
+                win_team = next(iter(alive_teams))
+                scoring = [seat for seat, tm in enumerate(self.teams) if tm == win_team]
+                if self.buffer_until is None:
+                    if self.rules.finish_buffer_ticks <= 0 or self.tick >= self.rules.round_limit_ticks:
+                        self.finish("team_victory", scoring)
+                    else:
+                        self.buffer_until = min(
+                            self.tick + self.rules.finish_buffer_ticks,
+                            self.rules.round_limit_ticks,
+                        )
+                elif self.tick >= self.buffer_until:
+                    self.finish("team_victory", scoring)
+            elif self.tick >= self.rules.round_limit_ticks:
+                self.finish("timeout", [])
         elif len(remaining) == 1:
             if self.buffer_until is None:
                 if self.rules.finish_buffer_ticks <= 0 or self.tick >= self.rules.round_limit_ticks:

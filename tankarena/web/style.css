@@ -414,3 +414,88 @@ th.sort-desc::after{content:" ▼";font-size:10px;color:var(--accent)}
 .audio-dark .audio-popover .muted{color:#cbb9aa}
 .audio-dark .audio-popover .quiet-button,.audio-dark .audio-select{background:#191815;color:var(--cream,#f9ebd7);border-color:var(--rim,#6c6156)}
 .audio-dark .audio-slider-row input[type="range"]{accent-color:var(--flare,#ff7134)}
+
+/* Red vs Blue Team Battle Modal, Bottom Scoreboard & Results */
+.team-modal-backdrop{
+ position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;
+ background:rgba(12,11,10,.76);backdrop-filter:blur(6px);
+}
+.team-modal-backdrop[hidden]{display:none}
+.team-modal{
+ width:min(680px,100%);padding:20px 22px;border-radius:14px;
+ background:var(--surface);color:var(--ink);border:1px solid var(--line);
+ box-shadow:0 24px 64px rgba(0,0,0,.45);display:grid;gap:14px;
+}
+.team-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.team-modal-head h2{margin:0 0 4px;font-size:19px}
+.team-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.team-config-card{
+ padding:14px 16px;border-radius:10px;background:#faf9f4;border:1px solid var(--line);
+ border-top:4px solid var(--line);display:grid;gap:12px;
+}
+.team-config-red{border-top-color:#e34849}
+.team-config-blue{border-top-color:#387de0}
+.team-config-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.team-config-card header strong{font-size:16px}
+.team-cap-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eeede6;color:var(--muted)}
+.team-field{display:grid;gap:6px;font-size:12px;font-weight:650;color:var(--muted)}
+.team-field select{font:inherit;font-size:14px;font-weight:650;color:var(--ink);padding:7px 10px;border:1px solid #cbd0c6;border-radius:7px;background:#fff}
+.count-pills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.count-pill{
+ padding:7px 4px;border-radius:7px;border:1px solid #cbd0c6;background:#fff;
+ font:inherit;font-size:12px;font-weight:700;color:var(--ink);cursor:pointer;transition:all .12s;
+}
+.team-config-red .count-pill.active{background:#e34849;border-color:#c63435;color:#fff}
+.team-config-blue .count-pill.active{background:#387de0;border-color:#2666c4;color:#fff}
+.count-pill:disabled{opacity:.32;cursor:not-allowed;background:#efeee8}
+.team-preview-line{
+ margin:0;padding:9px 12px;border-radius:8px;background:#f2f3ec;border:1px solid #dfe1d7;
+ font-size:13px;font-weight:650;color:var(--ink);text-align:center;
+}
+.team-modal-error{margin:0;color:#b82a2c;text-align:center}
+.team-modal-actions{display:flex;justify-content:flex-end;gap:10px}
+@media(max-width:600px){.team-config-grid{grid-template-columns:minmax(0,1fr)}}
+
+.team-mode .battle-layout{grid-template-rows:minmax(0,1fr) auto auto}
+.team-scoreboard{
+ display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;
+ gap:10px;width:min(100%,1140px);margin-inline:auto;
+}
+.team-scoreboard[hidden]{display:none}
+.team-banner{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:7px 14px;border-radius:9px;background:var(--surface);
+ border:1px solid var(--line);border-left:5px solid var(--team-color);
+}
+.team-banner-blue{border-left:1px solid var(--line);border-right:5px solid var(--team-color)}
+.team-banner-meta{display:grid;gap:2px;min-width:0}
+.team-banner-blue .team-banner-meta{text-align:right}
+.team-banner-title{font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-banner-alive{font-size:11px;font-weight:700;color:var(--team-color)}
+.team-banner-stats{display:flex;align-items:center;gap:14px}
+.team-banner-stats span{font-size:11px;color:var(--muted);text-align:center}
+.team-banner-stats strong{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.team-banner-score{
+ min-width:56px;padding:3px 10px;border-radius:8px;text-align:center;
+ background:color-mix(in srgb,var(--team-color) 12%,#fff);
+ border:1px solid color-mix(in srgb,var(--team-color) 35%,transparent);
+}
+.team-banner-score strong{display:block;font-size:22px;line-height:1.1;color:var(--team-color);font-variant-numeric:tabular-nums}
+.team-banner-score span{font-size:10px;font-weight:700;color:var(--muted)}
+.team-vs-badge{
+ font-size:12px;font-weight:900;letter-spacing:.08em;padding:4px 9px;border-radius:99px;
+ background:#25262e;color:#f5f4ee;
+}
+.team-results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px 16px}
+.team-res-card{
+ padding:14px 16px;border-radius:10px;background:#faf9f4;border:1px solid var(--line);
+ border-left:5px solid var(--team-color);display:grid;gap:6px;
+}
+.team-res-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.team-res-head strong{font-size:16px}
+.team-res-score{font-size:22px;font-weight:850;color:var(--team-color);font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+ .team-scoreboard{grid-template-columns:minmax(0,1fr);gap:6px}
+ .team-vs-badge{display:none}
+ .team-results-grid{grid-template-columns:minmax(0,1fr)}
+}

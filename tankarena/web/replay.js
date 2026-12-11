@@ -322,6 +322,7 @@ async function loadRound(roundNumber, startTick = 0) {
         arena: replayData.arena,
         frame: replayData.frames[0].frame,
         colors: replayData.colors,
+        teams: replayData.teams || null,
         tank: replayData.tank,
         names,
       });
