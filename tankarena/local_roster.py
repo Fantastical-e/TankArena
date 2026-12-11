@@ -9,24 +9,48 @@ from .runner import Entry
 
 COLORS_ORDER = (1, 0, 2, 3, 4)
 COLOR_KEYS = ("green", "red", "blue", "purple", "orange")
+CONFIG_NAMES = ("roster.json", "local_roster.json")
+BOT_DIR_NAME = "bots"
+
+
+def resolve_strategy_dir(root):
+    """Return `root/bots` when present and populated, otherwise `root` directly."""
+    bots_dir = root / BOT_DIR_NAME
+    if bots_dir.is_dir():
+        has_local_bots = any(root.glob("bot_*.py")) or any((root / cfg).is_file() for cfg in CONFIG_NAMES)
+        has_sub_bots = any(bots_dir.glob("bot_*.py")) or any((bots_dir / cfg).is_file() for cfg in CONFIG_NAMES)
+        if has_sub_bots or not has_local_bots:
+            return bots_dir
+    return root
 
 
 def strategy_path(root, filename):
     if not isinstance(filename, str):
         raise ValueError("策略文件名必须符合 bot_<模型名>.py。")
-    path = root / filename
+    base = resolve_strategy_dir(root)
+    path = base / filename
     if path.name != filename:
-        raise ValueError("策略文件必须位于仓库根目录。")
+        raise ValueError("策略文件必须位于 bots/ 或指定策略目录内。")
     Entry(filename, path)
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"找不到策略文件 {filename}。")
     return path
 
 
+def _find_config(base, root):
+    for directory in (base, root):
+        for cfg in CONFIG_NAMES:
+            candidate = directory / cfg
+            if candidate.is_file():
+                return candidate
+    return None
+
+
 def discover(root, preferred_green=None):
-    config = root / "local_roster.json"
+    base = resolve_strategy_dir(root)
+    config = _find_config(base, root)
     filenames = [preferred_green] if preferred_green is not None else []
-    if preferred_green is None and config.is_file():
+    if preferred_green is None and config is not None:
         try:
             settings = loads(config.read_text(encoding="utf-8"))
             if not isinstance(settings, dict) or not settings or set(settings) - set(COLOR_KEYS):
@@ -34,16 +58,16 @@ def discover(root, preferred_green=None):
             # The arena with N entrants always uses the first N seats in this order.
             # A contiguous prefix keeps sorted, unconfigured bots compatible.
             order = COLOR_KEYS[:len(settings)]
-            filenames = [strategy_path(root, settings[color]).name for color in order]
+            filenames = [strategy_path(base, settings[color]).name for color in order]
             if len(set(filenames)) != len(filenames):
                 raise ValueError("duplicate strategy")
         except (OSError, ValueError, KeyError, TypeError) as error:
-            raise ValueError("local_roster.json 请按 green、red、blue、purple、orange 顺序指定各自存在且不同的策略。") from error
+            raise ValueError(f"{config.name} 请按 green、red、blue、purple、orange 顺序指定各自存在且不同的策略。") from error
     order = {filename: index for index, filename in enumerate(filenames)}
     paths = []
-    for path in sorted(root.glob("bot_*.py"), key=lambda p: (p.name.casefold(), p.name)):
+    for path in sorted(base.glob("bot_*.py"), key=lambda p: (p.name.casefold(), p.name)):
         try:
-            paths.append(strategy_path(root, path.name))
+            paths.append(strategy_path(base, path.name))
         except ValueError:
             continue
     paths.sort(key=lambda path: order.get(path.name, len(order)))
@@ -52,7 +76,12 @@ def discover(root, preferred_green=None):
 
 def entrant(path):
     name = path.stem[4:].replace("_", " ")
-    name = {"codex": "ChatGPT", "deepseek": "DeepSeek", "minimax": "MiniMax"}.get(name, name[:1].upper() + name[1:])
+    name = {
+        "chatgpt": "ChatGPT",
+        "codex": "ChatGPT",
+        "deepseek": "DeepSeek",
+        "minimax": "MiniMax",
+    }.get(name.casefold(), name[:1].upper() + name[1:])
     digest = sha256(path.read_bytes()).hexdigest()
     updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
     return {

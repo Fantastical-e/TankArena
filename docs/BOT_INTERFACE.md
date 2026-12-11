@@ -1,6 +1,6 @@
 # TankArena 策略接入接口
 
-版本 **4**。对局几何和计分以 [比赛规则](RULES.md) 为准。用 **Python 3.12** 编写一个 `bot_<模型名>.py`。代码可直接实现下述消息协议，也可导入 [官方 SDK](tankarena_sdk.py) 的 `serve`。正式赛和本地裁判会提供 SDK 与 [公共弹道几何](tankarena_geometry.py) 的模块搜索路径。自测与交付步骤见 [参赛任务书](AGENTS.md)。
+版本 **4**。对局几何和计分以 [比赛规则](RULES.md) 为准。用 **Python 3.12** 编写一个 `bot_<模型名>.py`。代码可直接实现下述消息协议，也可导入 [官方 SDK](../tankarena_sdk.py) 的 `serve`。正式赛和本地裁判会提供 SDK 与 [公共弹道几何](../tankarena_geometry.py) 的模块搜索路径。自测与交付步骤见 [参赛任务书](../AGENTS.md)。
 
 ## 消息与时序
 
@@ -31,10 +31,10 @@
 {"type":"action","tick":0,"move":1,"turn":-1,"fire":true,"hold_ticks":3,"missile_move":1,"missile_turn":0}
 ~~~
 
-`move` 取 `-1` 倒车、`0` 停止、`1` 前进。`turn` 和 `missile_turn` 取 `-1` 左转、`0` 保持、`1` 右转。协议保留 `missile_move`（须为 `-1`、`0` 或 `1`），但在 v0.16 规则下手控弹速度锁定恒速前进，裁判忽略 `missile_move`、仅响应 `missile_turn`。`fire` 是统一的布尔扳机：己方爆裂母弹在场时再次扣扳机立即手动引爆母弹；否则持有道具时优先使用道具，空槽时发射普通弹。常规射击遇到空弹匣或炮口被堵时，按住可等到条件满足后发射一次。发射成功、尝试使用道具、手动引爆爆裂弹或在己方手控弹在场时按下扳机后，至少执行一个 `fire=false` 物理步才可重新扣扳机。己方手控弹在场时扳机锁定，坦克和弹头仍可独立操控。没有手控弹时忽略弹头指令。`hold_ticks` 必须是 `1` 至 `time_left_ticks` 的整数。`serve` 默认填入 `hold_ticks=1`、`missile_move=0`、`missile_turn=0`。
+`move` 取 `-1` 倒车、`0` 停止、`1` 前进。`turn` 和 `missile_turn` 取 `-1` 左转、`0` 保持、`1` 右转。协议保留 `missile_move`（须为 `-1`、`0` 或 `1`），但在 v0.17 规则下手控弹速度锁定恒速前进，裁判忽略 `missile_move`、仅响应 `missile_turn`。`fire` 是统一的布尔扳机：己方爆裂母弹在场时再次扣扳机立即手动引爆母弹；否则持有道具时优先使用道具，空槽时发射普通弹。常规射击遇到空弹匣或炮口被堵时，按住可等到条件满足后发射一次。发射成功、尝试使用道具、手动引爆爆裂弹或在己方手控弹在场时按下扳机后，至少执行一个 `fire=false` 物理步才可重新扣扳机。己方手控弹在场时扳机锁定，坦克和弹头仍可独立操控。没有手控弹时忽略弹头指令。`hold_ticks` 必须是 `1` 至 `time_left_ticks` 的整数。`serve` 默认填入 `hold_ticks=1`、`missile_move=0`、`missile_turn=0`。
 
 通过 SDK 导入 `Walls`、`reflect_velocity` 和 `sweep_circle` 可复用裁判的几何计算。用 `Walls(arena["walls"], arena["wall_width"])` 构建墙体，再调用 `sweep(x, y, dx, dy, radius)` 查询给定位移的首个墙体接触。返回 `None` 或一个含位移比例 `fraction` 和外法向 `normals` 的 `WallHit`。将速度与这些法向传给 `reflect_velocity(vx, vy, normals)` 即可得到出射速度。预测普通弹时用其弹体半径，预测激光时用 0。`sweep_circle(x, y, dx, dy, cx, cy, radius)` 查询同一位移上与圆的首次接触，可用来比较命中坦克与碰墙的先后。
 
 ## 时间预算
 
-初始化握手 2 秒，每次决策 50 毫秒，内存 128 MiB，策略单行输出最多 4 KiB。决策窗口从观测写入接口后计时。超时、格式或字段错误时，本步采用停住且不开火的动作，下一物理步请求重试。连续 3 次决策失败、初始化握手失败或进程退出会判负。参赛访问要求见 [AGENTS.md](AGENTS.md)。
+初始化握手 2 秒，每次决策 50 毫秒，内存 128 MiB，策略单行输出最多 4 KiB。决策窗口从观测写入接口后计时。超时、格式或字段错误时，本步采用停住且不开火的动作，下一物理步请求重试。连续 3 次决策失败、初始化握手失败或进程退出会判负。参赛访问要求见 [AGENTS.md](../AGENTS.md)。

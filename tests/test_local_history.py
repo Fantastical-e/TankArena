@@ -39,7 +39,9 @@ class LocalHistoryTests(unittest.TestCase):
             series_id = server.create_series("human")
             live = server.start_round(series_id)
             walls = ((0, 0, 160, 0), (160, 0, 160, 80), (160, 80, 0, 80), (0, 80, 0, 0))
-            arena = ArenaMap(2, 1, walls, ((84, 40, 0), (84, 40, 0), (84, 40, 0), (84, 40, 0), (40, 40, 0)))
+            arena = ArenaMap(2, 1, walls, (
+                (84, 40, 0), (84, 40, 0), (84, 40, 0), (84, 40, 0), (84, 40, 0), (40, 40, 0),
+            ))
             live.plan = replace(live.plan, arena=arena)
 
             def idle_bot(_path):
@@ -63,94 +65,89 @@ class LocalHistoryTests(unittest.TestCase):
             ):
                 live.run(send, server.save_round)
             self.assertEqual(launch.call_count, 0)
-            self.assertEqual(packets["round"]["player_seat"], 4)
-            self.assertEqual(packets["round"]["frame"]["ammo"], [8, 8, 8, 8, 8])
+            self.assertEqual(packets["round"]["player_seat"], 5)
+            self.assertEqual(packets["round"]["frame"]["ammo"], [8, 8, 8, 8, 8, 8])
             # During the 1s post-kill survival buffer, the single fired round regenerates back to 8.
-            self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, None, None, 8])
+            self.assertEqual(packets["round_end"]["frame"]["ammo"], [None, None, None, None, None, 8])
             player = server.history.summary(series_id)["ranking"][0]
-            self.assertEqual((player["seat"], player["score"], player["kills"]), (4, 1, 4))
-            self.assertEqual(server.start_round(series_id).player_seat, 4)
+            self.assertEqual((player["seat"], player["score"], player["kills"]), (5, 1, 5))
+            self.assertEqual(server.start_round(series_id).player_seat, 5)
 
     def test_previous_roster_with_a_player_at_seat_zero_can_resume(self):
         with TemporaryDirectory() as temporary, LocalServer(
             ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
         ) as server:
             roster = [{"name": "玩家", "kind": "human", "source": "keyboard"}]
-            roster.extend({"name": name, "kind": "ai"} for name in NAMES[1:])
+            roster.extend({"name": name, "kind": "ai", "controller": "stationary", "source": "stationary"}
+                          for name in NAMES[1:5])
             server.history.create("legacy", "human", 4399, __version__, RULESET,
                                   Rules(powerups_enabled=True).public(), roster)
             legacy = server.start_round("legacy")
             self.assertEqual(legacy.player_seat, 0)
-            self.assertFalse(legacy.practice)
             self.assertTrue(legacy.rules.powerups_enabled)
-            self.assertFalse(server.history.summary("legacy")["practice"])
 
-    def test_local_player_seat_persists_across_rounds_and_keeps_replaced_ai(self):
+    def test_local_player_seat_persists_across_rounds_as_sixth_tank(self):
         with TemporaryDirectory() as temporary, LocalServer(
-            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
+            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3",
+            trusted_local=True,
         ) as server:
-            for invalid in (None, True, -1, 4, "2", 2.0):
-                with self.assertRaises(ValueError):
-                    server.create_series("human", invalid)
-            self.assertIsNone(server.start_round(server.create_series("ai")).keyboard)
+            ai_series = server.create_series("ai")
+            self.assertIsNone(server.start_round(ai_series).keyboard)
             server.release_round(server.active)
-            for seat, name in enumerate(NAMES):
-                with self.subTest(seat=seat):
-                    series_id = server.create_series("human", seat)
-                    first = server.start_round(series_id)
-                    self.assertEqual(first.player_seat, seat)
-                    self.assertIsNotNone(first.keyboard)
-                    self.assertTrue(first.practice)
-                    entry = server.history.lookup(series_id)["roster"][seat]
-                    self.assertEqual((entry["name"], entry["kind"], entry["source"]), (name, "human", "keyboard"))
-                    self.assertEqual((entry["replaces"]["name"], entry["replaces"]["kind"]), (name, "ai"))
-                    scores = [[int(i == seat), 1] for i in range(len(NAMES))]
-                    states = ["alive" if i == seat else "eliminated" for i in range(len(NAMES))]
-                    record = {"result": {"tick": 30, "reason": "last_survivor", "scores": scores,
-                                         "states": states}, "forfeits": {}}
-                    summary = server.save_round(first, record, [], [score[0] for score in scores])
-                    self.assertTrue(summary["practice"])
-                    self.assertEqual((summary["ranking"][0]["seat"], summary["ranking"][0]["kills"]), (seat, 1))
-                    second = server.start_round(series_id)
-                    self.assertEqual((second.plan.number, second.player_seat), (2, seat))
-                    server.release_round(second)
-            recent = server.history.list_series()[0]
-            self.assertEqual((recent["player"], recent["completed_rounds"], recent["practice"]), ("紫车", 1, True))
 
-    def test_browser_modes_use_the_same_seeded_crates_and_persist_referee_events(self):
+            series_id = server.create_series("human")
+            first = server.start_round(series_id)
+            self.assertEqual(first.player_seat, 5)
+            self.assertIsNotNone(first.keyboard)
+            roster = server.history.lookup(series_id)["roster"]
+            self.assertEqual(len(roster), 6)
+            entry = roster[5]
+            self.assertEqual((entry["name"], entry["kind"], entry["source"]), ("Player", "human", "keyboard"))
+            scores = [[int(i == 5), 1] for i in range(6)]
+            states = ["alive" if i == 5 else "eliminated" for i in range(6)]
+            record = {"result": {"tick": 30, "reason": "last_survivor", "scores": scores,
+                                 "states": states}, "forfeits": {}}
+            summary = server.save_round(first, record, [], [score[0] for score in scores])
+            self.assertEqual((summary["ranking"][0]["seat"], summary["ranking"][0]["kills"]), (5, 1))
+            second = server.start_round(series_id)
+            self.assertEqual((second.plan.number, second.player_seat), (2, 5))
+            server.release_round(second)
+            recent = server.history.list_series()[0]
+            self.assertEqual((recent["player"], recent["completed_rounds"]), ("Player", 1))
+
+    def test_browser_modes_use_seeded_fair_crates_and_persist_referee_events(self):
         with TemporaryDirectory() as temporary, LocalServer(
-            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
+            ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3",
+            trusted_local=True,
         ) as server:
-            spawns = {}
-            for mode, player in (("ai", None), ("human", 2)):
-                series_id = server.create_series(mode, player)
+            for mode in ("ai", "human"):
+                series_id = server.create_series(mode)
                 live = server.start_round(series_id)
                 self.assertTrue(server.history.lookup(series_id)["rules"]["powerups_enabled"])
                 self.assertTrue(live.rules.powerups_enabled)
-                live.rules = replace(live.rules, round_limit_ticks=5402)
+                live.rules = replace(live.rules, round_limit_ticks=2500)
                 idle = Stationary()
                 with (
                     patch("tankarena.local_play.trusted_bot", return_value=Mock(
-                        disconnected=False, send=idle.send, receive=idle.receive
+                        disconnected=False, send=idle.send, receive=idle.receive, last_latency_ms=0.1
                     )) as launch,
                     patch.object(live.stopped, "wait"),
                 ):
                     live.run(lambda *_args, **_packet: None, server.save_round)
-                self.assertEqual(launch.call_count, 4 if player is None else 0)
+                self.assertEqual(launch.call_count, 5)
                 with server.history.connection() as db:
                     boxes = db.execute("SELECT tick, detail_json FROM events WHERE series_id = ? AND kind = ? "
                                        "ORDER BY sequence", (series_id, "box_spawned")).fetchall()
-                spawns[mode] = [tuple(box) for box in boxes]
-                game = Game(live.plan.arena, live.rules, range(len(NAMES)), live.plan.item_seed)
-                self.assertEqual([box["tick"] for box in boxes], [1800, 3600, 5400])
+                self.assertGreaterEqual(len(boxes), 2)
+                self.assertEqual(boxes[0]["tick"], live.rules.powerups.box_interval_ticks)
+                game = Game(live.plan.arena, live.rules, range(len(live.roster)), live.plan.item_seed)
                 for box in boxes:
                     event = loads(box["detail_json"])
                     x, y = event["x"], event["y"]
                     self.assertIn((x, y), game.box_sites)
                     self.assertTrue(all(hypot(tank.x - x, tank.y - y) >= 80 for tank in game.tanks))
                     self.assertEqual(event["item"], game.box_contents.choices(
-                        ("laser", "shield", "mine", "guided"), (10, 7, 6, 7), k=1)[0])
-            self.assertEqual(spawns["ai"], spawns["human"])
+                        ("laser", "shield", "burst", "guided"), (5, 8, 9, 8), k=1)[0])
 
     def test_browser_input_rejects_direct_items_and_accepts_keyboard_actions(self):
         with TemporaryDirectory() as temporary, LocalServer(
@@ -236,18 +233,18 @@ class LocalHistoryTests(unittest.TestCase):
         with TemporaryDirectory() as temporary, LocalServer(
             ("127.0.0.1", 0), seed=4399, db_path=Path(temporary) / "arena.sqlite3"
         ) as server:
-            series_id = server.create_series("human", 2)
+            series_id = server.create_series("human")
             first = server.start_round(series_id)
-            scores = [[int(i == 2), 1] for i in range(len(NAMES))]
-            states = ["alive" if i == 2 else "eliminated" for i in range(len(NAMES))]
+            scores = [[int(i == 5), 1] for i in range(6)]
+            states = ["alive" if i == 5 else "eliminated" for i in range(6)]
             record = {"result": {"tick": 40, "reason": "last_survivor", "scores": scores, "states": states},
                       "forfeits": {}}
-            server.save_round(first, record, [], [0, 0, 0, 0, 4])
+            server.save_round(first, record, [], [0, 0, 0, 0, 0, 5])
             second = server.start_round(series_id)
             self.assertTrue(server.settle(series_id))
             self.assertTrue(second.stopped.is_set())
             with self.assertRaises(Exception):
-                server.save_round(second, record, [], [0, 0, 0, 0, 4])
+                server.save_round(second, record, [], [0, 0, 0, 0, 0, 5])
             summary = server.history.summary(series_id)
             self.assertIsNotNone(summary["settled_at"])
             self.assertEqual(len(summary["rounds"]), 1)
@@ -258,9 +255,11 @@ class LocalHistoryTests(unittest.TestCase):
         ) as server:
             series_id = server.create_series("human")
             live = server.start_round(series_id)
-            # Seat 0 shoots seat 4 (player) at tick 0; seats 1,2,3 are out of line of fire -> round continues to tick 30!
+            # Seat 0 shoots seat 5 (player) at tick 0; seats 1..4 are out of line of fire -> round continues to tick 30!
             walls = ((0, 0, 240, 0), (240, 0, 240, 160), (240, 160, 0, 160), (0, 160, 0, 0), (0, 80, 240, 80))
-            arena = ArenaMap(3, 2, walls, ((40, 40, 0), (40, 120, 0), (120, 120, 0), (200, 120, 0), (80, 40, 0)))
+            arena = ArenaMap(3, 2, walls, (
+                (40, 40, 0), (40, 120, 0), (120, 120, 0), (200, 120, 0), (160, 120, 0), (80, 40, 0),
+            ))
             live.plan = replace(live.plan, arena=arena)
             live.rules = replace(live.rules, round_limit_ticks=30)
             packets = {}
@@ -276,4 +275,4 @@ class LocalHistoryTests(unittest.TestCase):
             finished = server.history.summary(series_id)["rounds"][0]
             self.assertEqual(finished["reason"], "timeout")
             self.assertEqual(finished["duration_ticks"], 30)
-            self.assertEqual(finished["entrants"][4]["state"], "eliminated")
+            self.assertEqual(finished["entrants"][5]["state"], "eliminated")

@@ -19,7 +19,7 @@ from tankarena_sdk import Walls, reflect_velocity, serve
 def build_strategy(init, rng):
     assert init["protocol"] == 4
     assert init["rules"]["bullet"]["regen_ticks"] == 60
-    assert init["rules"]["powerups"]["box_interval_ticks"] == 1800
+    assert init["rules"]["powerups"]["box_interval_ticks"] == 600
     root = Path(__file__).parent
     assert {p.name for p in root.iterdir()} == {"bot.py", "own.txt"}
     assert (root / "own.txt").read_text() == EXPECTED

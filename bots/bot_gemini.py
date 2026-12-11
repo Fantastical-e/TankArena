@@ -1,18 +1,17 @@
-"""TankArena autonomous tank strategy: Gemini v8 (Clean-Slate Predator, Ruleset v0.16).
+"""TankArena autonomous tank strategy: Gemini v10 (Forward-Assault Predator, Ruleset v0.17).
 
-Built from first principles for Ruleset v0.16 (14u tank, 205 u/s symmetric speed, 6.2 rad/s turn,
-360 u/s 8-round bullets, 12-bounce hitscan laser, 6.5s shield, 240 u/s 9.9 rad/s cruise missile,
-290 u/s Burst Bomb -> 16x 460 u/s 0.75s 3-bounce friendly-fire frags + instant gun recovery):
+Built from first principles for Ruleset v0.17 (14u tank, 205 u/s symmetric speed, 6.2 rad/s turn,
+360 u/s 8-round bullets with 3s full-reload window, 12-bounce hitscan laser, 6.5s shield,
+240 u/s 9.9 rad/s cruise missile, 290 u/s Burst Bomb -> 16x 460 u/s 0.75s 3-bounce frags):
 
 1. FastWalls & MazeGraph: referee-exact spatial-grid geometry + APSP / LOS / dead-end topology.
-2. WorldModel: exact projectile prediction, Enemy Escape-Set modeling (S_live filtered by walls,
-   enemy/own bullets, frags & missiles -> "借敌弹死角收割" & multi-shot checkmate nets), and
-   Angular Crossfire Field ("主动进攻、绝不陷入多面受敌").
-3. WeaponBrain: unified aiming/firing source of truth across Laser, Dual-Track Burst Bomb
-   (short-range Assassin + Escape-Zoning -> Normal-Bullet Harvest with 5-maneuver x 16-frag
-   self-escape verification), Cruise Guided Autopilot, and Escape-Set Bullet Checkmate + Crate Denial.
-4. UnifiedMotionPlanner: 4 clean orthogonal macro states (SURVIVE / CONTEST_BOX / ISOLATE_ATTACK /
-   RECOVER) + 40-primitive x 36-tick exact-physics rollout with zero conflicting legacy modes.
+2. WorldModel: exact projectile prediction, persistent Laser memory (cleared on fire/kill only),
+   Enemy Escape-Set modeling ("借敌弹死角收割" & multi-shot checkmate nets), and Angular Crossfire Field.
+3. WeaponBrain: unified aiming/firing with 3s full-reload window protection, sharp long-range poke
+   discipline, Laser, Dual-Track Burst Bomb (with point-blank auto-detonation self-safety), Cruise
+   Guided Autopilot, and Escape-Set Bullet Checkmate + Crate Denial.
+4. UnifiedMotionPlanner: 4 orthogonal macro states (SURVIVE / CONTEST_BOX / ISOLATE_ATTACK / RECOVER),
+   Forward Assault vs True Reverse-Kite separation, golden 1v1 standoff, and exact-physics rollout.
 5. GeminiBot: 1-tick safe instant release for Laser / Burst / Checkmate + exact post-move trigger.
 """
 
@@ -756,7 +755,7 @@ class WorldModel:
                     self.enemies[best_tid].inferred_item_since = tick
         self.prev_boxes = cur_boxes
 
-        # 1b. Clear inferred laser if a tank was just eliminated without nearby projectiles (or stale > 300 ticks)
+        # 1b. Clear inferred laser ONLY when a laser kill is observed (lasers never expire on a timer!)
         dead_ids = set(self.prev_tanks.keys()) - alive_ids
         if dead_ids:
             for tr in self.enemies.values():
@@ -772,9 +771,6 @@ class WorldModel:
                             if not near_p:
                                 tr.inferred_item = None
                                 break
-        for tr in self.enemies.values():
-            if tr.inferred_item == "laser" and tick - tr.inferred_item_since > 360:
-                tr.inferred_item = None
 
         # 2. Update enemy tracks
         cur_proj_ids = {p["id"] for p in obs["projectiles"]}
@@ -1716,9 +1712,10 @@ class WeaponBrain:
         if not enemies:
             return -1e9, -1, 0, 99.0, False
 
-        # Sharpshooter Ammo Economy: keep 5-8 rounds ready; NEVER drain to 0/8 on low-EV pokes!
+        # Sharpshooter Ammo Economy: protect final 1.33s of 3s full-reload window without throttling kills!
         low_ammo = (ammo <= 2)
         mid_ammo = (ammo <= 4)
+        near_full_reload = (ammo <= 4 and 0 < reload_ticks <= 80)
         in_salvo = (world.tick - world.own_last_bullet_tick <= 18)
         max_t = 0.48 if low_ammo else (0.78 if mid_ammo else 1.05)
         max_b = 1 if (low_ammo or mid_ammo or world.own_close_bullets >= 2) else 2
@@ -1843,10 +1840,11 @@ class WeaponBrain:
             # True Checkmate OR Counter-Reverse / Escape-Pinch Follow-up (kills rollout dodgers!)
             cov_ratio = (live_covered / live_n) if live_n > 0 else 0.0
             esc_trapped = (esc.trapped_ratio if esc is not None else 0.0)
-            is_cm = (live_n > 0) and (
+            cm_tti_lim = 0.55 if ammo <= 2 else 0.85
+            is_cm = (live_n > 0 and esc_tti <= cm_tti_lim and esc_bnc <= 1) and (
                 (live_n <= 3 and cov_ratio >= 0.50)
                 or cov_ratio >= 0.65
-                or (esc_trapped >= 0.25 and live_covered >= 2 and cov_ratio >= 0.42 and esc_tti <= 0.60 and esc_bnc <= 1)
+                or (esc_trapped >= 0.25 and live_covered >= 2 and cov_ratio >= 0.42 and esc_tti <= 0.60)
             )
             dist_e = hypot(e.x - x, e.y - y)
 
@@ -1897,6 +1895,17 @@ class WeaponBrain:
             box_hot = bool(boxes and any(self.maze.dist[ec][self.maze.cell_of(float(b["x"]), float(b["y"]))] <= 3 for b in boxes))
 
             if not allow_self_risk:
+                # 3s Full-Reload Window Protection: when <=1.58s from jumping straight to 8/8 ammo,
+                # hold fire on casual pokes and only break reload for checkmates / crisp close kills!
+                if near_full_reload and not is_cm and not is_pincer_fan:
+                    crisp_close = direct_hit and bnc_used == 0 and tti <= 0.48 and miss_d <= 10.0
+                    crisp_high_ev = direct_hit and (box_hot or vulnerable) and bnc_used <= 1 and tti <= 0.65 and miss_d <= 10.5
+                    if not (crisp_close or crisp_high_ev):
+                        continue
+                # Long-range moving-target bank poke ban (avoid resetting reload timer on low-EV 310u+ bank sprays)
+                if not is_cm and not is_pincer_fan and not vulnerable and not box_hot:
+                    if dist_e > 310.0 and e_spd > 85.0 and (bnc_used > 0 or miss_d > 9.5):
+                        continue
                 if ammo <= 1:
                     if not (is_cm and tti <= 0.38) and not (direct_hit and bnc_used == 0 and tti <= 0.34 and miss_d <= 8.5):
                         continue
@@ -1905,15 +1914,15 @@ class WeaponBrain:
                         continue
                 elif mid_ammo:
                     if not is_cm and not is_pincer_fan:
-                        # At 3-4 ammo, allow crisp direct shots <= 290u (or vulnerable/box-hot), skip low-EV bank pokes!
-                        if dist_e > 290.0 and not vulnerable and not box_hot:
+                        # At 3-4 ammo, allow crisp direct shots <= 280u (or vulnerable/box-hot), skip low-EV bank pokes!
+                        if dist_e > 280.0 and not vulnerable and not box_hot:
                             continue
                         if dist_e > 220.0 and bnc_used > 0 and not vulnerable and not box_hot:
                             continue
-                        if not (direct_hit and bnc_used <= 1 and tti <= 0.78 and miss_d <= 11.5):
+                        if not (direct_hit and bnc_used <= 1 and tti <= 0.72 and miss_d <= 10.5):
                             continue
                 else:
-                    if not is_cm and not is_pincer_fan and bnc_used >= 2 and (tti > 0.80 or dist_e > 270.0 or miss_d > 10.0):
+                    if not is_cm and not is_pincer_fan and bnc_used >= 2 and (tti > 0.78 or dist_e > 265.0 or miss_d > 9.5):
                         continue
 
             # Compute unified sharp kill score with DEAD-CENTER PRECISION & PINCER FAN BONUS!
@@ -1964,8 +1973,8 @@ class WeaponBrain:
             if sc > best_sc:
                 best_sc, best_eid, best_bnc, best_tti, best_cm = sc, e.id, bnc_used, tti, is_cm
 
-        # 2. Crate-Denial Suppression Fire (only when we have healthy ammo >= 4!)
-        if best_eid == -1 and boxes and ammo >= 4:
+        # 2. Crate-Denial Suppression Fire (only when we have healthy ammo >= 4 and not about to full-reload!)
+        if best_eid == -1 and boxes and ammo >= 4 and (not near_full_reload or ammo >= 6):
             for b in boxes:
                 bx, by = float(b["x"]), float(b["y"])
                 if hypot(bx - x, by - y) > 460.0:
@@ -2135,7 +2144,7 @@ class WeaponBrain:
         f_r = self.frag_r
         f_life = self.frag_life * self.dt
         f_max_b = self.frag_max_bounces
-        self_r = self.tank_r + f_r + 5.6
+        self_r = self.tank_r + f_r + 7.0
         for idx in range(n):
             ang = (base + idx * tau / n) % tau
             px, py = bx, by
@@ -2267,13 +2276,17 @@ class WeaponBrain:
                     ey_p = e.y + (ey_p - e.y) * we2[0]
 
                 d_e = hypot(cx - ex_p, cy - ey_p)
+                # Guard against point-blank enemy-impact auto-detonation killing us with 0-bounce frags!
+                if (self_shield_ticks <= int(tti * self.tps) + 20
+                        and hypot(cx - sx, cy - sy) < 108.0 and walls.clear(sx, sy, cx, cy)):
+                    continue
                 tti_lim = 1.05 if allow_desperate else (0.56 if (bnc == 0 and not trapped) else 0.72)
                 if tti > tti_lim:
                     continue
 
                 esc = world.escape_sets.get(e.id)
                 live_n = len(esc.live_hyps) if esc is not None else 0
-                raw_assassin = (d_e <= (82.0 if (allow_desperate or trapped) else 68.0)) and walls.clear(cx, cy, ex_p, ey_p)
+                raw_assassin = (d_e <= (85.0 if (allow_desperate or trapped) else 72.0)) and walls.clear(cx, cy, ex_p, ey_p)
                 is_assassin = False
                 if raw_assassin:
                     if allow_desperate or trapped or tti <= 0.36 or e.has_guided_active or live_n == 0:
@@ -2385,7 +2398,7 @@ class WeaponBrain:
             if len(filtered) >= 24:
                 break
 
-        min_accept = 65.0 if allow_desperate else 120.0
+        min_accept = 65.0 if allow_desperate else 112.0
         best: WeaponPlan | None = None
         for ang in filtered:
             if perf_counter() > deadline:
@@ -2632,10 +2645,11 @@ def _build_primitives() -> tuple[tuple[int, int, int, int, int], ...]:
         prims.append((1, 1, k1, 1, -1))
         prims.append((-1, -1, k1, -1, 1))
         prims.append((-1, 1, k1, -1, -1))
-    # Pivot-then-dash
+    # Pivot-then-dash (short 5t + nose-first 14t turn for Forward Assault)
     for t in (-1, 1):
         for m2 in (1, -1):
             prims.append((0, t, 5, m2, 0))
+        prims.append((0, t, 14, 1, 0))
     # Curved reversals
     prims.append((1, -1, 6, -1, 1))
     prims.append((1, 1, 6, -1, -1))
@@ -2848,7 +2862,8 @@ class UnifiedMotionPlanner:
                 ob = self.world.own_burst
                 obx, oby = float(ob["x"]), float(ob["y"])
                 obd = hypot(obx - sx, oby - sy)
-                if (obd < 225.0 and self.walls.clear(sx, sy, obx, oby)) or obd < 115.0:
+                ob_urgent = int(ob["life_ticks"]) <= 28 or int(ob.get("bounces", 0)) >= 6
+                if (obd < 225.0 and self.walls.clear(sx, sy, obx, oby)) or obd < (165.0 if ob_urgent else 120.0):
                     cx, cy = self.maze.centers[self._find_corner_escape_cell(my_cell, self.maze.cell_of(obx, oby), 1)]
                     return cx, cy, "SURVIVE_OWN_BURST", 0.0
 
@@ -2946,9 +2961,11 @@ class UnifiedMotionPlanner:
             desired_d, standoff = 1, 56.0
         else:
             stale = tick - self.world.last_kill_tick
-            high_tempo = (time_left < 2400) or (num_enemies == 1 and stale > 240) or (prey.recent_shots >= 4 and self_tank["ammo"] >= 3)
+            prey_trapped = self.maze.dead_depth[self.maze.cell_of(prey.x, prey.y)] > 0
+            rush_close = (prey.recent_shots >= 4 and self_tank["ammo"] >= 3) or prey_trapped
+            high_tempo = (time_left < 2400) or (num_enemies == 1 and stale > 240) or rush_close
             desired_d = 1 if (num_enemies == 1 or high_tempo) else 2
-            standoff = 50.0 if high_tempo else (62.0 if num_enemies == 1 else 92.0)
+            standoff = 58.0 if rush_close else (86.0 if num_enemies == 1 else 98.0)
 
         # Anti-stall watchdog
         if hypot(sx - self.anchor_x, sy - self.anchor_y) > 22.0 or tick - self.world.own_last_bullet_tick <= 12:
@@ -3020,8 +3037,10 @@ class UnifiedMotionPlanner:
                 near_enemies.append((e, self.walls.clear(sx, sy, e.x, e.y), cos(e.angle), sin(e.angle)))
 
         kite_ang = None
+        kite_has_los = False
         if near_enemies:
             los_e = [e for e, hl, _, _ in near_enemies if hl]
+            kite_has_los = bool(los_e)
             kt = min(los_e if los_e else [e for e, _, _, _ in near_enemies], key=lambda e: hypot(e.x - sx, e.y - sy))
             if hypot(kt.x - sx, kt.y - sy) < 330.0:
                 kite_ang = atan2(kt.y - sy, kt.x - sx)
@@ -3070,6 +3089,27 @@ class UnifiedMotionPlanner:
         cf = self.world.crossfire_cost
         is_duel = (len(enemies) == 1)
 
+        # Forward Assault vs True Reverse-Kite:
+        # Approach enemies NOSE-FIRST in ISOLATE_ATTACK / CONTEST_BOX_DENY so we enter every corner
+        # cannon-first! Keep GRAB_BOX / CONTEST_BOX omnidirectional for max box pickup speed, and
+        # reserve reverse-kiting for genuine LOS retreats (backing up to standoff) & bullet dodges.
+        retreating_from_enemy = (
+            kite_has_los
+            and kite_ang is not None
+            and min_e_euclid <= standoff + 55.0
+            and start_wp_d > 16.0
+            and (cos(wp_ang) * cos(kite_ang) + sin(wp_ang) * sin(kite_ang) < -0.15)
+        )
+        prefer_forward = (
+            not in_buffer
+            and not immediate_danger
+            and not retreating_from_enemy
+            and (
+                mode in ("ISOLATE_ATTACK", "CONTEST_BOX_DENY")
+                or (mode == "GRAB_BOX" and start_path_d > 175.0)
+            )
+        )
+
         best_score = -1e18
         best_action = (0, 0)
         best_hit_tick = -1
@@ -3079,8 +3119,9 @@ class UnifiedMotionPlanner:
         for idx, (m1, t1, k1, m2, t2) in enumerate(ROLLOUT_PRIMITIVES):
             if idx >= 14 and perf_counter() > deadline:
                 break
-            if not under_fire and not in_buffer and m1 != 0 and m2 == -m1:
-                continue
+            if not under_fire and not in_buffer:
+                if m1 != 0 and (m2 == -m1 or (t1 != 0 and t2 == -t1) or k1 == 16):
+                    continue
             x, y, a = sx, sy, sa
             first_hit = 999
             min_clr = 99.0
@@ -3307,23 +3348,31 @@ class UnifiedMotionPlanner:
             if any(e.inferred_item == "laser" for e in enemies) and m1 == 0:
                 score -= 210.0
 
-            # 3. Objective Progress + Reverse-Kite orientation
+            # 3. Objective Progress + Forward Assault vs True Reverse-Kite orientation
             prog = 0.55 * (eff_start - early_pd) + 0.75 * (eff_start - min_pd)
             nav_w = (5.2 if mode in ("GRAB_BOX", "CONTEST_BOX")
                      else (4.1 if mode in ("SURVIVE_EVADE", "SURVIVE_OWN_BURST")
                            else (3.1 if mode in ("RECOVER", "RECOVER_LASER") else 2.4)))
             if commit_aim:
                 nav_w *= 0.45
+            fwd_assault_active = prefer_forward and first_hit == 999 and min_clr >= warn_r and not commit_aim
+            if fwd_assault_active and m1 == -1:
+                prog *= 0.28
+                score -= 150.0
             score += prog * nav_w
 
             if start_wp_d > 20.0 and not reached and not commit_aim:
-                a_nav = (sa + t1 * self.turn_speed * dt * min(5, k1)) % tau
+                nav_ticks = min(10 if fwd_assault_active else 5, k1)
+                a_nav = (sa + t1 * self.turn_speed * dt * nav_ticks) % tau
                 ef = abs(angle_diff(wp_ang, a_nav))
-                er = abs(angle_diff((wp_ang + pi) % tau, a_nav))
-                if kite_ang is not None and not is_box and held_item is None and ammo_cur >= 2:
-                    if abs(angle_diff(kite_ang, (wp_ang + pi) % tau)) + 0.35 < abs(angle_diff(kite_ang, wp_ang)):
-                        er -= 0.25
-                score -= (ef if ef < er else er) * (15.5 if is_box else 11.0)
+                if fwd_assault_active:
+                    score -= ef * 19.0
+                else:
+                    er = abs(angle_diff((wp_ang + pi) % tau, a_nav))
+                    if kite_ang is not None and not is_box and held_item is None and ammo_cur >= 2:
+                        if abs(angle_diff(kite_ang, (wp_ang + pi) % tau)) + 0.35 < abs(angle_diff(kite_ang, wp_ang)):
+                            er -= 0.25
+                    score -= (ef if ef < er else er) * (15.5 if is_box else 11.0)
 
             if mode == "ISOLATE_ATTACK" and standoff > 0.0 and not shielded:
                 for e, has_los, _, _ in near_enemies:
@@ -3380,8 +3429,9 @@ class UnifiedMotionPlanner:
                 a_early = (sa + t1 * self.turn_speed * dt * min(6, k1)) % tau
                 score += (abs(angle_diff(guided_ang, sa)) - abs(angle_diff(guided_ang, a_early))) * 210.0
 
-            # 5. Clean Movement
-            score -= snags * 19.0 + max(0.0, tank_r + 3.5 - min_wd) * 7.5
+            # 5. Clean Movement (centerline wall clearance to prevent wall-pinned deaths)
+            wall_pen_w = 5.0 if is_box else 9.5
+            score -= snags * 19.0 + max(0.0, tank_r + 6.5 - min_wd) * wall_pen_w
             if m1 == self.last_move and t1 == self.last_turn:
                 score += 2.2
 
@@ -3393,11 +3443,11 @@ class UnifiedMotionPlanner:
 
 
 # =============================================================================
-# 6. Master Gemini v8 Controller: 1-Tick Safe Instant Release & Post-Move Trigger
+# 6. Master Gemini v10 Controller: 1-Tick Safe Instant Release & Post-Move Trigger
 # =============================================================================
 
 class GeminiBot:
-    """Clean single-brain championship controller for Ruleset v0.16."""
+    """Clean single-brain championship controller for Ruleset v0.17."""
 
     def __init__(self, init_msg: dict, rng):
         self.rng = rng
@@ -3599,7 +3649,10 @@ class GeminiBot:
                             if not self.world.is_shot_spaced(tick, a1, td1, cm1, ammo, eid1):
                                 continue
                             if self_sh > 2 or self._is_immediately_safe(sx_c, sy_c, sa_c, kmv, ktn):
-                                val1 = sc1 + (10.0 if kmv == -1 else 0.0)
+                                if td1 < 115.0:
+                                    val1 = sc1 + (8.0 if kmv == -1 else 0.0)
+                                else:
+                                    val1 = sc1 + (6.0 if kmv == 1 else (4.0 if kmv == 0 else 0.0))
                                 if val1 > best_kv:
                                     best_kv, best_k = val1, (kmv, ktn, a1, eid1)
                         if best_k is not None:

@@ -554,8 +554,9 @@ class ArenaTests(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         guided_sources = {}
         evader_sources = {}
-        for name in ("bot_codex.py", "bot_deepseek.py", "bot_minimax.py"):
-            text = (root / name).read_text(encoding="utf-8")
+        bots_dir = root / "bots"
+        for name in ("bot_chatgpt.py", "bot_deepseek.py", "bot_minimax.py"):
+            text = (bots_dir / name).read_text(encoding="utf-8")
             tree = ast.parse(text)
             g_cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "_SharedGuidedAutopilot")
             e_cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "_SharedBufferEvader")
@@ -566,7 +567,7 @@ class ArenaTests(unittest.TestCase):
 
         # Verify shared 1s-buffer evader actively dodges incoming bullet and pops shield when 0 enemies remain
         ev_ns = {}
-        exec(evader_sources["bot_codex.py"], ev_ns)
+        exec(evader_sources["bot_chatgpt.py"], ev_ns)
         Evader = ev_ns["_SharedBufferEvader"]
         arena = open_arena(4, 2, ((120, 40, 0), (260, 120, pi)))
         rules = DefaultRules(powerups_enabled=True)
@@ -584,8 +585,12 @@ class ArenaTests(unittest.TestCase):
         self.assertTrue(act["fire"])  # Pops held shield for 1s buffer survival!
         self.assertEqual(act["hold_ticks"], 1)
 
-        # Verify Gemini v3 guided autopilot safely launches & steers around a corner to hit target
-        import bot_gemini
+        # Verify Gemini guided autopilot safely launches & steers around a corner to hit target
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("bot_gemini", bots_dir / "bot_gemini.py")
+        bot_gemini = importlib.util.module_from_spec(spec)
+        sys.modules["bot_gemini"] = bot_gemini
+        spec.loader.exec_module(bot_gemini)
         arena_g = open_arena(3, 2, ((40, 40, 0), (200, 120, pi)), ((80, 80, 160, 80),))
         walls_g = bot_gemini.FastWalls(arena_g.walls, WALL_WIDTH, arena_g.width, arena_g.height, 80.0)
         maze_g = bot_gemini.MazeGraph(walls_g)

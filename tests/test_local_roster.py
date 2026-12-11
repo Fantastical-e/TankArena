@@ -63,6 +63,29 @@ class LocalRosterTests(unittest.TestCase):
             ("Player", "human", "keyboard"),
         ])
 
+    def test_bots_subdirectory_with_roster_json_and_chatgpt_filename(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            bots = base / "bots"
+            bots.mkdir()
+            for name in ("chatgpt", "minimax", "deepseek", "gemini", "claude"):
+                (bots / f"bot_{name}.py").write_text("raise RuntimeError('metadata only')", encoding="utf-8")
+            (bots / "roster.json").write_text(json.dumps({
+                "green": "bot_chatgpt.py",
+                "red": "bot_minimax.py",
+                "blue": "bot_deepseek.py",
+                "purple": "bot_gemini.py",
+                "orange": "bot_claude.py",
+            }), encoding="utf-8")
+            roster = make_roster(discover(base), NAMES, "ai", None)
+            self.assertEqual([(e["name"], e["source"]) for e in roster], [
+                ("MiniMax", "bot_minimax.py"),
+                ("ChatGPT", "bot_chatgpt.py"),
+                ("DeepSeek", "bot_deepseek.py"),
+                ("Gemini", "bot_gemini.py"),
+                ("Claude", "bot_claude.py"),
+            ])
+
     def test_invalid_pins_rejected(self):
         for seats in (
             dict(green="bot_codex.py", blue="bot_deepseek.py"),

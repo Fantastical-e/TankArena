@@ -480,7 +480,7 @@ class LocalRound:
 
 
 class LocalServer(ThreadingHTTPServer):
-    def __init__(self, address, *, seed, db_path, trusted_local=False, strategy_root=PROJECT_ROOT):
+    def __init__(self, address, *, seed, db_path, trusted_local=False, strategy_root=PROJECT_ROOT / "bots"):
         self.seed = seed
         self.history = LocalHistory(db_path, keep_open=True)
         self.active = None

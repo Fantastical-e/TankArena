@@ -245,12 +245,12 @@ class LocalHistory:
             for col_name, col_def in _ROUND_STATS_MIGRATIONS:
                 if col_name not in rs_cols:
                     init_db.execute(f"ALTER TABLE round_stats ADD COLUMN {col_name} {col_def}")
-            # Idempotent historical display-name migration: Codex -> ChatGPT
+            # Idempotent historical display-name & filename migration: Codex / bot_codex.py -> ChatGPT / bot_chatgpt.py
             init_db.execute("UPDATE round_stats SET bot_name = 'ChatGPT' WHERE bot_name = 'Codex'")
             init_db.execute("UPDATE eliminations SET victim_name = 'ChatGPT' WHERE victim_name = 'Codex'")
             init_db.execute("UPDATE eliminations SET killer_name = 'ChatGPT' WHERE killer_name = 'Codex'")
             legacy_series = init_db.execute(
-                "SELECT id, roster_json FROM series WHERE roster_json LIKE '%\"Codex\"%'"
+                "SELECT id, roster_json FROM series WHERE roster_json LIKE '%\"Codex\"%' OR roster_json LIKE '%\"bot_codex.py\"%'"
             ).fetchall()
             for sid, rjson in legacy_series:
                 try:
@@ -259,9 +259,13 @@ class LocalHistory:
                     continue
                 changed = False
                 for entry in roster:
-                    if isinstance(entry, dict) and entry.get("name") == "Codex":
-                        entry["name"] = "ChatGPT"
-                        changed = True
+                    if isinstance(entry, dict):
+                        if entry.get("name") == "Codex":
+                            entry["name"] = "ChatGPT"
+                            changed = True
+                        if entry.get("source") == "bot_codex.py":
+                            entry["source"] = "bot_chatgpt.py"
+                            changed = True
                 if changed:
                     init_db.execute("UPDATE series SET roster_json = ? WHERE id = ?", (pack(roster), sid))
             init_db.commit()
