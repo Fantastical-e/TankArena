@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/standings.css">
 <title>战术诊断 · TankArena 战后复盘</title>
 </head>
-<body>
+<body class="diagnostics">
 <header class="site-header"><div class="wrap">
   <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
   <nav class="site-nav" aria-label="复盘导航">
@@ -20,25 +21,26 @@
 
 <main class="wrap">
   <div class="page-heading">
-    <div><h1>战术诊断与行为画像实验室</h1><p class="hint" id="diag-overview">按坦克深度拆解死因、8 类地形、微观姿态、热力图下钻与响应延迟</p></div>
+    <div><h1>战术诊断</h1><p class="hint" id="diag-overview">按坦克深度拆解死因、8 类地形、微观姿态、热力图下钻与响应延迟</p></div>
     <div class="actions"><a class="button" href="/analytics" data-keep-filters>← 返回总览排行</a></div>
   </div>
 
   <section class="filter-bar" aria-label="诊断筛选">
     <label>规则版本 <select id="filter-ruleset"></select></label>
     <label>对战模式 <select id="filter-mode">
-      <option value="">全部个人模式（不含阵营）</option>
+      <option value="all">全部个人赛</option>
       <option value="ai">AI 对战</option>
       <option value="human">玩家对战</option>
       <option value="team">阵营对战</option>
     </select></label>
+    <label>样本 <select id="filter-scope"></select></label>
     <label>主诊断对象 <select id="diag-target"></select></label>
     <label>雷达对比 <select id="diag-compare"></select></label>
   </section>
 
   <section class="result-block" aria-labelledby="cause-heading">
     <div class="block-head">
-      <h2 id="cause-heading">死亡归因与 8 类地形风险（点击任意项可联动热力图与直达回放）</h2>
+      <h2 id="cause-heading">阵亡原因与地形 · 点击筛选回放</h2>
       <span class="hint" id="cause-target-hint">全部坦克</span>
     </div>
     <div class="drill-bar" id="drill-bar" hidden>
@@ -104,16 +106,22 @@
         <h3>打法风格 6 维雷达</h3>
         <div id="radar-wrap"></div>
         <div class="chart-legend" id="radar-legend" style="justify-content:center"></div>
-        <div id="style-metrics" style="margin-top:10px"></div>
+        <div id="style-metrics" class="table-scroll" style="margin-top:10px"></div>
+        <details class="radar-help"><summary>雷达图怎么算？</summary>
+          <p class="hint">这张图描述打法。每项最高 100 分，六项不能相加当成实力。</p>
+          <p class="hint">机动看平均速度相对 205 的百分比，拉扯取移动中倒车的百分数乘 2.2，弹药看平均余弹占 8 发的百分比。</p>
+          <p class="hint">地形从 100 分扣除死胡同时间百分数的 3 倍，拾箱按场均次数乘 65，进攻按场均击杀乘 55 再加首杀百分数乘 0.6。缺少行为记录的旧局可能影响评分。</p>
+        </details>
       </div>
     </div>
   </section>
 
   <section class="result-block" aria-labelledby="roi-heading">
     <div class="block-head">
-      <h2 id="roi-heading">道具 ROI 与拾箱胜率加成</h2>
+      <h2 id="roi-heading">道具使用与拾箱胜率</h2>
       <span class="hint" id="box-win-compare"></span>
     </div>
+    <p class="hint">只比较本局是否拾过箱。存活更久也更容易捡到箱子，胜率差不能直接归因于道具。使用效果按每次使用产生的击杀或挡伤次数计算。</p>
     <div class="table-scroll">
       <table id="roi-table">
         <thead><tr>

@@ -1,7 +1,7 @@
 """SQLite storage (WAL mode) for local rounds, semantic events, replays, and rich analytics."""
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from json import dumps, loads
@@ -29,6 +29,7 @@ from .analytics import (
 )
 from .rating import compute_openskill_ratings
 from .rules import CELL_SIZE, COLORS
+from .standings import challenge_summary, personal_summary, score_history, select_rounds, solo_challenges, team_series
 
 PERSISTED_EVENT_KINDS = frozenset({
     "box_spawned", "box_expired", "pickup", "used", "shield_blocked",
@@ -208,6 +209,17 @@ def roster_sha8(entry):
         return sha8
     sha = entry.get("sha256")
     return sha[:8] if isinstance(sha, str) and sha else None
+
+
+def _lineup_key(row, roster):
+    """Seat order can change without changing the set of competing versions."""
+    members = []
+    for entry in roster:
+        digest = roster_sha8(entry)
+        if not digest and entry.get("kind") != "human":
+            return None
+        members.append((entry.get("team") or "", entry["name"], digest or "human"))
+    return row["mode"], row["ruleset"], tuple(sorted(members))
 
 
 def add_kills(counts, events, teams=None):
@@ -939,10 +951,12 @@ class LocalHistory:
             },
         }
 
-    def analytics(self, *, ruleset=None, mode=None, group_by="model"):
+    def analytics(self, *, ruleset=None, mode=None, group_by="model", scope="all"):
         """Aggregate cross-series Elo, clutch, playstyle, powerup ROI, latency, deaths, and heatmap."""
-        if group_by not in ("model", "version"):
+        if group_by not in ("model", "version") or mode == "team":
             group_by = "model"
+        if scope not in ("all", "lineup", "20", "50"):
+            scope = "all"
         with self.connection() as db:
             rulesets = [row["ruleset"] for row in db.execute(
                 "SELECT DISTINCT ruleset FROM series ORDER BY ruleset DESC"
@@ -967,7 +981,7 @@ class LocalHistory:
             is_team_query = (mode == "team")
 
             series_rows = db.execute(
-                f"SELECT s.id, s.mode, s.ruleset, s.started_at, s.rules_json, s.roster_json "
+                f"SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.rules_json, s.roster_json "
                 f"FROM series s {where} ORDER BY s.started_at ASC, s.rowid ASC",
                 params,
             ).fetchall()
@@ -980,6 +994,10 @@ class LocalHistory:
                 rules_pub = loads(row["rules_json"])
                 series_meta[row["id"]] = {
                     "roster": roster,
+                    "ruleset": row["ruleset"],
+                    "mode": row["mode"],
+                    "settled": bool(row["settled_at"]),
+                    "lineup": _lineup_key(row, roster),
                     "tps": float(rules_pub.get("ticks_per_second", 60)),
                     "tank_r": float(rules_pub.get("tank", {}).get("radius", 14.0)),
                     "practice": False,
@@ -995,9 +1013,13 @@ class LocalHistory:
                 ).fetchall()
                 if r["series_id"] in series_meta
             ]
+            round_rows = select_rounds(round_rows, series_meta, scope)
+            selected_ids = Counter(r["series_id"] for r in round_rows)
+            series_meta = {sid: meta for sid, meta in series_meta.items() if sid in selected_ids}
             total_rounds = len(round_rows)
             round_dur = {(r["series_id"], r["number"]): max(1, r["duration_ticks"]) for r in round_rows}
             round_arena_json = {(r["series_id"], r["number"]): r["arena_json"] for r in round_rows}
+            round_dates = {(r["series_id"], r["number"]): r["completed_at"] for r in round_rows}
 
             replay_keys = {
                 (r["series_id"], r["round_number"])
@@ -1005,7 +1027,7 @@ class LocalHistory:
                     f"SELECT rp.series_id, rp.round_number FROM replays rp JOIN series s ON s.id = rp.series_id {where}",
                     params,
                 )
-                if r["series_id"] in series_meta
+                if (r["series_id"], r["round_number"]) in round_dur
             }
             replay_count = len(replay_keys)
 
@@ -1052,7 +1074,7 @@ class LocalHistory:
             for row in ent_rows:
                 sid = row["series_id"]
                 meta = series_meta.get(sid)
-                if meta is None:
+                if meta is None or (sid, row["round_number"]) not in round_dur:
                     continue
                 seat = row["seat"]
                 roster_entry = meta["roster"][seat] if seat < len(meta["roster"]) else {}
@@ -1098,6 +1120,7 @@ class LocalHistory:
                     acc["forfeits"] += 1
 
                 r_key = (sid, row["round_number"])
+                acc["last_played"] = max(acc.get("last_played", ""), round_dates[r_key])
                 dur = round_dur.get(r_key, 1)
                 tps = max(1.0, meta["tps"])
                 round_entries[r_key].append({
@@ -1192,7 +1215,17 @@ class LocalHistory:
                     if seat is not None:
                         legacy_elim_ticks[(ev_row["series_id"], ev_row["round_number"])][int(seat)] = int(ev_row["tick"])
 
+            def round_info(rr):
+                sid, number = rr["series_id"], rr["number"]
+                return {
+                    "sid": sid, "number": number, "completed_at": rr["completed_at"],
+                    "ruleset": series_meta[sid]["ruleset"],
+                    "duration": round(rr["duration_ticks"] / max(1, series_meta[sid]["tps"]), 1),
+                    "reason": rr["reason"], "has_replay": (sid, number) in replay_keys,
+                }
+
             rating_rounds = []
+            games = []
             for rr in round_rows:
                 r_key = (rr["series_id"], rr["number"])
                 ents = round_entries.get(r_key)
@@ -1233,6 +1266,7 @@ class LocalHistory:
                     for i, e in enumerate(ents):
                         board[e["key"]]["resolved_place_sum"] += resolved_ranks[i]
                         board[e["key"]]["resolved_place_n"] += 1
+                is_final = False
                 if n >= 3 and has_full_order:
                     top2_indices = [i for i in range(n) if resolved_ranks[i] <= 2]
                     for i, e in enumerate(ents):
@@ -1241,17 +1275,31 @@ class LocalHistory:
                             board[e["key"]]["top2_rounds"] += 1
                     # Only count true decisive or mutual-elim final 1v1 showdowns; timeout draws aren't clutch losses
                     if len(top2_indices) == 2 and rr["reason"] != "timeout":
+                        is_final = True
                         for i in top2_indices:
                             e = ents[i]
                             board[e["key"]]["clutch_entries"] += 1
                             board[e["key"]]["clutch_wins"] += e["score"]
 
+                if not is_team_query:
+                    games.append({
+                        **round_info(rr),
+                        "final": is_final,
+                        "tracked": all(e["placement"] is not None for e in ents),
+                        "entries": [
+                            {"key": e["key"], "rank": resolved_ranks[i] if has_full_order else None,
+                             "score": e["score"], "kills": e["kills"]}
+                            for i, e in enumerate(ents)
+                        ],
+                    })
                 rating_rounds.append({
                     "series_id": rr["series_id"],
                     "entries": [(ents[i]["key"], resolved_ranks[i]) for i in range(n)],
                 })
 
             os_ratings, elo_history = compute_openskill_ratings(rating_rounds, board.keys())
+            if not is_team_query:
+                elo_history.update(score_history(games, elo_history["labels"]))
 
             # 3. Death attribution, First Blood/Out, Multi-Kills, Weapons, Matrix & Spatial Heatmap
             elim_rows = [
@@ -1263,7 +1311,7 @@ class LocalHistory:
                         ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
                     params,
                 ).fetchall()
-                if el["series_id"] in series_meta
+                if (el["series_id"], el["round_number"]) in round_dur
             ]
 
             causes_by = defaultdict(lambda: defaultdict(int))
@@ -1296,9 +1344,11 @@ class LocalHistory:
                     (_base_model_name(el["killer_name"], k_entry) if is_team_query else el["killer_name"])
                     if el["killer_name"] else None
                 )
-                v_key = make_key(v_disp, el["victim_sha"])
+                v_key = make_key(v_disp, el["victim_sha"] or roster_sha8(v_entry))
                 is_ff_el = bool(el["is_friendly_fire"]) if "is_friendly_fire" in el.keys() else False
-                k_key = make_key(k_disp, el["killer_sha"]) if (not el["is_self_kill"] and not is_ff_el and k_disp) else None
+                k_key = None
+                if not el["is_self_kill"] and not is_ff_el and k_disp:
+                    k_key = make_key(k_disp, el["killer_sha"] or roster_sha8(k_entry))
                 r_key = (el["series_id"], el["round_number"])
                 elims_by_round[r_key].append((el, v_key, k_key))
 
@@ -1463,6 +1513,8 @@ class LocalHistory:
                     "sha8": acc["sha8"],
                     "color": acc["color"],
                     "version_count": len(acc["shas"]),
+                    "versions": sorted(acc["shas"]),
+                    "last_played": acc["last_played"],
                     "rounds": acc["rounds"],
                     "wins": acc["wins"],
                     "win_rate": round(100.0 * acc["wins"] / r_cnt, 1),
@@ -1483,9 +1535,13 @@ class LocalHistory:
                     "forfeits": acc["forfeits"],
                     "avg_placement": avg_place,
                     "top2_rate": top2_rate,
+                    "top2_rounds": acc["top2_rounds"],
+                    "top2_eligible": acc["top2_eligible"],
+                    "clutch_wins": acc["clutch_wins"],
                     "clutch_1v1_rate": clutch_rate,
                     "clutch_1v1_n": acc["clutch_entries"],
                     "first_blood_rate": fb_rate,
+                    "first_eligible": acc["first_blood_eligible"],
                     "first_out_rate": fo_rate,
                     "multi_kill_rounds": acc["multi_kill_rounds"],
                     "avg_survival_s": round(acc["survival_sec_sum"] / sr_cnt, 1) if sr_cnt else None,
@@ -1552,6 +1608,8 @@ class LocalHistory:
                 wb_r, nb_r = roi["with_box_rounds"], roi["no_box_rounds"]
                 roi_out[k] = {
                     "items": items_fmt,
+                    "with_box_wins": roi["with_box_wins"],
+                    "no_box_wins": roi["no_box_wins"],
                     "with_box_rounds": wb_r,
                     "with_box_win_rate": round(100.0 * roi["with_box_wins"] / wb_r, 1) if wb_r else None,
                     "no_box_rounds": nb_r,
@@ -1569,6 +1627,8 @@ class LocalHistory:
                 t_total_ek = 0
                 t_total_comebacks = 0
                 recent_ff_cases = []
+                challenges = []
+                team_games = []
 
                 def ensure_tm(model_name):
                     rec = t_models.get(model_name)
@@ -1603,6 +1663,14 @@ class LocalHistory:
                         "red" if any(e["score"] == 1 for e in red_ents)
                         else ("blue" if any(e["score"] == 1 for e in blue_ents) else None)
                     )
+                    info = round_info(rr)
+                    challenges.extend(solo_challenges(red_ents, blue_ents, win_tm, info))
+                    team_games.append({
+                        **info,
+                        "winner": win_tm,
+                        "red": red_ents[0]["key"], "red_count": len(red_ents),
+                        "blue": blue_ents[0]["key"], "blue_count": len(blue_ents),
+                    })
                     if win_tm == "red":
                         t_red_wins += 1
                     elif win_tm == "blue":
@@ -1720,6 +1788,9 @@ class LocalHistory:
                         "comebacks": t_total_comebacks,
                     },
                     "models": model_rows,
+                    "challenges": challenge_summary(challenges),
+                    "recent": team_games[-20:],
+                    "lineups": team_series(team_games),
                     "matchups": sorted(t_matchups.values(), key=lambda m: -m["rounds"]),
                     "recent_ff_cases": list(reversed(recent_ff_cases[-20:])),
                 }
@@ -1730,12 +1801,19 @@ class LocalHistory:
                     "ruleset": ruleset or "",
                     "mode": mode or "",
                     "group_by": group_by,
+                    "scope": scope,
                     "rulesets": rulesets,
                     "modes": modes,
                 },
                 "overview": {
                     "series_count": len(series_meta),
                     "round_count": total_rounds,
+                    "rulesets": sorted({m["ruleset"] for m in series_meta.values()}),
+                    "stat_rounds": len(stat_round_keys),
+                    "unverified_lineup": scope == "lineup" and any(
+                        m["lineup"] is None for m in series_meta.values()
+                    ),
+                    "last_played": round_rows[-1]["completed_at"] if round_rows else None,
                     "elimination_count": len(elim_rows),
                     "replay_count": replay_count,
                     "top_elo_name": top_elo["key"] if top_elo else None,
@@ -1744,6 +1822,13 @@ class LocalHistory:
                     "top_tier": top_elo["tier"] if top_elo else None,
                 },
                 "leaderboard": leaderboard,
+                "recent_series": [
+                    {"id": sid, "mode": meta["mode"], "ruleset": meta["ruleset"],
+                     "started_at": meta["started_at"], "settled": meta["settled"],
+                     "included": selected_ids[sid]}
+                    for sid, meta in list(series_meta.items())[-5:][::-1]
+                ],
+                "standings": personal_summary(games) if not is_team_query else None,
                 "team_analytics": team_analytics,
                 "colors": {acc["key"]: acc["color"] for acc in board.values() if acc["color"]},
                 "elo_history": elo_history,

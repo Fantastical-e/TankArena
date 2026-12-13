@@ -35,6 +35,7 @@ from .local_roster import (
     make_team_roster,
     model_name_for_path,
     strategy_path,
+    strategy_stats,
 )
 from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
@@ -68,6 +69,9 @@ ASSETS = {
     "/results.js": UI / "results.js",
     "/arena.js": UI / "arena.js",
     "/analytics.js": UI / "analytics.js",
+    "/standings.css": UI / "standings.css",
+    "/rating_chart.js": UI / "rating_chart.js",
+    "/rank_metrics.js": UI / "rank_metrics.js",
     "/diagnostics.js": UI / "diagnostics.js",
     "/archive.js": UI / "archive.js",
     "/replay.js": UI / "replay.js",
@@ -691,10 +695,18 @@ class LocalHandler(BaseHTTPRequestHandler):
             else:
                 self.send_json(summary)
         elif url.path == "/api/analytics":
-            ruleset = query.get("ruleset", [""])[0] or None
-            mode = query.get("mode", [""])[0] or None
-            group_by = query.get("group_by", ["model"])[0]
-            self.send_json(self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by))
+            self.send_json(self.analytics_data(query), compress=True)
+        elif url.path == "/api/strategy-stats":
+            if not self.server.trusted_local:
+                self.send_error(404)
+                return
+            try:
+                paths = (self.server.available_team_strategies() if query.get("mode") == ["team"]
+                         else self.server.available_strategies())
+            except (OSError, ValueError):
+                self.send_error(503)
+                return
+            self.send_json(strategy_stats(paths))
         elif url.path == "/api/archive":
             page = _parse_int(query.get("page", ["1"])[0], 1)
             page_size = _parse_int(query.get("page_size", ["15"])[0], 15)
@@ -752,43 +764,40 @@ class LocalHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    def analytics_data(self, query, *, page=False):
+        mode = query.get("mode", ["ai" if page else "all"])[0]
+        if mode not in ("team", "ai", "human"):
+            mode = None
+        default_scope = "lineup" if page and mode in ("ai", "human") and "group_by" not in query else "all"
+        args = {
+            "ruleset": query.get("ruleset", [""])[0] or None,
+            "group_by": query.get("group_by", ["model"])[0],
+            "scope": query.get("scope", [default_scope])[0],
+        }
+        result = self.server.history.analytics(mode=mode, **args)
+        if page and "mode" not in query and "ai" not in result["filters"]["modes"]:
+            modes = result["filters"]["modes"]
+            if modes == ["team"]:
+                return self.server.history.analytics(mode="team", scope="all", ruleset=args["ruleset"])
+            if "human" in modes:
+                return self.server.history.analytics(mode="human", **args)
+        return result
+
     def show_page(self, route, series_id, query=None):
         query = query or {}
         page = (UI / PAGES[route]).read_text(encoding="utf-8")
         if route == "/":
             data = self.server.menu()
-        elif route == "/analytics":
-            ruleset = query.get("ruleset", [""])[0] or None
-            if "mode" in query:
-                mode = query.get("mode", [""])[0] or None
+        elif route in ("/analytics", "/diagnostics"):
+            an = self.analytics_data(query, page=True)
+            if route == "/analytics":
+                # Keep large spatial and elimination datasets on the diagnostic page.
+                fields = ("overview", "filters", "leaderboard", "team_analytics", "standings",
+                          "colors", "matrix", "powerup_roi", "elo_history", "labels", "causes", "recent_series")
+                data = {"analytics": {k: an[k] for k in fields}, "db_stats": self.server.history.db_stats(),
+                        "local_sources": self.server.trusted_local}
             else:
-                mode = "ai"
-            group_by = query.get("group_by", ["model"])[0]
-            an = self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by)
-            if "mode" not in query and an["overview"]["round_count"] == 0 and "ai" not in an["filters"]["modes"]:
-                an = self.server.history.analytics(ruleset=ruleset, mode=None, group_by=group_by)
-            data = {
-                "analytics": an,
-                "recent_series": self.server.history.list_series_page(page=1, page_size=5)["items"],
-                "db_stats": self.server.history.db_stats(),
-                "colors": COLORS,
-            }
-        elif route == "/diagnostics":
-            ruleset = query.get("ruleset", [""])[0] or None
-            if "mode" in query:
-                mode = query.get("mode", [""])[0] or None
-            else:
-                mode = "ai"
-            group_by = query.get("group_by", ["model"])[0]
-            target = query.get("target", ["__ALL__"])[0] or "__ALL__"
-            an = self.server.history.analytics(ruleset=ruleset, mode=mode, group_by=group_by)
-            if "mode" not in query and an["overview"]["round_count"] == 0 and "ai" not in an["filters"]["modes"]:
-                an = self.server.history.analytics(ruleset=ruleset, mode=None, group_by=group_by)
-            data = {
-                "analytics": an,
-                "target": target,
-                "colors": COLORS,
-            }
+                data = {"analytics": an, "target": query.get("target", ["__ALL__"])[0]}
         elif route == "/archive":
             page_no = _parse_int(query.get("page", ["1"])[0], 1)
             ruleset = query.get("ruleset", [""])[0] or None

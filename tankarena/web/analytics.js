@@ -1,769 +1,660 @@
 import {
-  colorForKey, el, fmtBytes, fmtDate, fmtDuration, fmtOpt, modeLabel, syncFilterNavLinks, teamDot,
+  REASONS, analyticsQuery, colorForKey, distinguishVersions, el, fmtBytes, fmtDate, fmtDuration,
+  modeLabel, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
+import {format, fraction, metric, personalViews, teamViews} from "/rank_metrics.js";
+import {setupRatingChart} from "/rating_chart.js";
 
-const initial = JSON.parse(document.querySelector("#initial").textContent);
-let data = initial.analytics;
-const recentSeries = initial.recent_series || [];
-const dbStats = initial.db_stats || {};
+const $ = selector => document.querySelector(selector);
+const initial = JSON.parse($("#initial").textContent);
+const data = initial.analytics;
+distinguishVersions(data);
+const {filters, overview, standings, team_analytics: team} = data;
+const views = team ? teamViews : personalViews;
+const games = (team || standings).recent;
+const rows = team ? team.models.map(r => ({
+  ...r, name: r.model, key: r.model, rounds: r.team_rounds, wins: r.team_wins,
+  win_rate: 100 * r.team_wins / r.team_rounds,
+  friendly_fire_pct: r.enemy_kills + r.friendly_kills ? r.friendly_fire_pct : null,
+})) : data.leaderboard.map(r => ({
+  ...r, ...data.powerup_roi[r.key],
+  win_rate: 100 * r.wins / r.rounds,
+  kills_avg: r.kills / r.rounds,
+  streak: standings.best_streak[r.key] ?? 0,
+  boxes_avg: r.stat_rounds ? r.boxes_picked / r.stat_rounds : null,
+  multi_kill_rounds: r.first_eligible ? r.multi_kill_rounds : null,
+  timeouts: r.decisions || r.timeouts ? r.timeouts : null,
+}));
+rows.sort((a, b) => b.win_rate - a.win_rate || b.wins - a.wins || a.key.localeCompare(b.key));
+const byKey = new Map(rows.map(r => [r.key, r]));
+const versionFilter = $("#version-filter");
+const displayedRows = () => versionFilter.value ? rows.filter(r => r.name === versionFilter.value) : rows;
+let view = "战绩";
+let sortKey = "win_rate";
+let direction = -1;
 
-const filterRuleset = document.querySelector("#filter-ruleset");
-const filterMode = document.querySelector("#filter-mode");
-const lbBody = document.querySelector("#leaderboard-body");
-const eloCanvas = document.querySelector("#elo-canvas");
-const eloLegend = document.querySelector("#elo-legend");
-const chartTooltip = document.querySelector("#chart-tooltip");
-const bandToggle = document.querySelector("#chart-band-toggle");
-const bandToggleWrap = document.querySelector("#band-toggle-wrap");
-const methodNote = document.querySelector("#chart-method-note");
+function link(text, href, cls = "table-link") {
+  const a = el("a", text, cls);
+  a.href = href;
+  return a;
+}
 
-let sortKey = "elo";
-let sortDir = -1; // -1 desc, 1 asc
-let chartMode = "rating"; // 'rating' | 'strength' | 'win_share'
-let focusKey = null;
-let hoverIdx = null;
-let chartGeom = null;
+function button(label, action, cls = "") {
+  const btn = el("button", label, cls);
+  btn.type = "button";
+  btn.onclick = action;
+  return btn;
+}
 
-const TIER_CLS = {
-  "S+": "tier-splus",
-  "S": "tier-s",
-  "A": "tier-a",
-  "B": "tier-b",
-  "C": "tier-c",
-  "D": "tier-d",
+function diagnosticUrl(target, compare) {
+  const qs = analyticsQuery(filters);
+  qs.set("target", target);
+  if (compare) qs.set("compare", compare);
+  return "/diagnostics?" + qs;
+}
+
+function showDetail(title, ...children) {
+  const dialog = $("#inspector");
+  $("#dialog-title").textContent = title;
+  $("#dialog-content").replaceChildren(...children);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+$("#inspector").onclick = event => {
+  const dialog = event.currentTarget;
+  if (event.target !== dialog) return;
+  const rect = dialog.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+    dialog.close();
+  }
 };
 
-function populateRulesets(rulesets, selected) {
-  filterRuleset.replaceChildren(el("option", "全部规则"));
-  filterRuleset.options[0].value = "";
-  for (const rs of rulesets) {
-    const opt = el("option", "v" + rs);
-    opt.value = rs;
-    filterRuleset.append(opt);
-  }
-  filterRuleset.value = selected || "";
+function fact(label, value) {
+  const line = el("div", "", "fact");
+  line.append(el("span", label), el("strong", value));
+  return line;
 }
 
-function renderRecent() {
-  const grid = document.querySelector("#recent-grid");
-  grid.replaceChildren();
-  document.querySelector("#recent-empty").hidden = recentSeries.length > 0;
-  grid.hidden = recentSeries.length === 0;
-  for (const m of recentSeries) {
-    const a = el("a", "", "recent-card");
-    a.href = (m.settled_at ? "/results?id=" : "/battle?id=") + encodeURIComponent(m.id);
-    const suffix = m.mode === "team" && m.team_matchup
-      ? " · " + m.team_matchup
-      : (m.player ? " · " + m.player : "");
-    const title = el("strong", `${modeLabel(m.mode, m.practice)}${suffix}`);
-    const meta = el("span", `${fmtDate(m.started_at)} · v${m.ruleset || "—"}`);
-    const badges = el("div", "", "ver-list");
-    badges.append(el("span", `${m.completed_rounds} 局`, "pill pill-accent"));
-    if (m.replay_rounds > 0) badges.append(el("span", `${m.replay_rounds} 回放`, "pill pill-win"));
-    badges.append(el("span", m.settled_at ? "已结算" : "进行中", m.settled_at ? "pill pill-muted" : "pill pill-warn"));
-    a.append(title, meta, badges);
-    grid.append(a);
-  }
+function gameLink(game) {
+  const id = encodeURIComponent(game.sid);
+  return game.has_replay
+    ? link("查看回放 ↗", `/replay?id=${id}&round=${game.number}`)
+    : link("查看整场 ↗", "/results?id=" + id);
 }
 
-function sortValue(row, key) {
-  const v = row[key];
-  if (v === null || v === undefined) return sortDir === -1 ? -Infinity : Infinity;
-  return v;
+function winner(game) {
+  if (team) return game[game.winner] || null;
+  return game.entries.find(e => e.score)?.key || null;
 }
 
-function renderLeaderboard() {
-  const lb = [...(data.leaderboard || [])];
-  lb.sort((a, b) => {
-    const va = sortValue(a, sortKey);
-    const vb = sortValue(b, sortKey);
-    if (typeof va === "string" || typeof vb === "string") {
-      return String(va).localeCompare(String(vb), "zh-CN") * sortDir;
+function showRound(game) {
+  const body = el("div");
+  body.append(el("p", `${fmtDate(game.completed_at)} · v${game.ruleset} · ${game.duration} 秒 · ${REASONS[game.reason] || game.reason}`, "muted"));
+  if (team) {
+    for (const side of ["red", "blue"]) {
+      const label = side === "red" ? "红方" : "蓝方";
+      body.append(fact(`${label}  ${game[side]} × ${game[side + "_count"]}`,
+        !game.winner ? "平局" : game.winner === side ? "获胜" : "落败"));
     }
-    if (va !== vb) return (va - vb) * sortDir;
-    return (b.elo - a.elo) || (b.win_rate - a.win_rate) || (b.kills - a.kills);
-  });
-
-  for (const th of document.querySelectorAll("#leaderboard-table th.sortable")) {
-    th.classList.remove("sort-asc", "sort-desc");
-    if (th.dataset.key === sortKey) th.classList.add(sortDir === 1 ? "sort-asc" : "sort-desc");
-  }
-
-  lbBody.replaceChildren();
-  document.querySelector("#leaderboard-table").hidden = lb.length === 0;
-  document.querySelector("#leaderboard-empty").hidden = lb.length !== 0;
-
-  const qs = new URLSearchParams();
-  if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
-  if (filterMode.value) qs.set("mode", filterMode.value);
-
-  lb.forEach((r, idx) => {
-    const tr = document.createElement("tr");
-    const nameTd = document.createElement("td");
-    const targetQs = new URLSearchParams(qs);
-    targetQs.set("target", r.key);
-    const link = el("a", r.name, "table-link");
-    link.href = "/diagnostics?" + targetQs.toString();
-    nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), link);
-
-    const eloTd = document.createElement("td");
-    eloTd.append(el("strong", String(Math.round(r.elo))));
-    if (r.tier) {
-      eloTd.append(" ", el("span", r.tier, "tier-badge " + (TIER_CLS[r.tier] || "tier-b")));
-    }
-    const sigText = r.rating_sigma ? `±${Math.round(r.rating_sigma)}` : "";
-    eloTd.title = `OpenSkill μ=${fmtOpt(r.mu)} σ=${fmtOpt(r.sigma)} · 等效分 ${Math.round(r.elo)} (${sigText}) · 基准 1500`;
-
-    const strTd = document.createElement("td");
-    if (r.strength !== null && r.strength !== undefined) {
-      const strong = el("strong", `${r.strength.toFixed(2)}×`);
-      strTd.append(strong);
-      if (r.pred_win_pct !== null && r.pred_win_pct !== undefined) {
-        strTd.append(" ", el("span", `${r.pred_win_pct}%`, "muted"));
-      }
-      strTd.title = `Plackett-Luce 相对强度 ${r.strength.toFixed(2)}×（对榜末 ${fmtOpt(r.strength_vs_min, " 倍")} · 预计同场吃鸡 ${fmtOpt(r.pred_win_pct, "%")}）`;
-    } else {
-      strTd.textContent = "—";
-    }
-
-    const fbFo = (r.first_blood_rate !== null || r.first_out_rate !== null)
-      ? `${fmtOpt(r.first_blood_rate, "%")} / ${fmtOpt(r.first_out_rate, "%")}`
-      : "—";
-
-    const survText = r.avg_survival_s !== null
-      ? `${r.avg_survival_s}s` + (r.avg_survival_pct !== null ? ` (${r.avg_survival_pct}%)` : "")
-      : "—";
-
-    const clutchText = r.clutch_1v1_rate !== null
-      ? `${r.clutch_1v1_rate}% (${r.clutch_1v1_n})`
-      : "—";
-
-    const latTd = document.createElement("td");
-    if (r.latency_avg_ms !== null) {
-      const cls = r.latency_avg_ms >= 25 ? "pill pill-danger" : r.latency_avg_ms >= 15 ? "pill pill-warn" : "pill pill-win";
-      latTd.append(el("span", `${r.latency_avg_ms} ms`, cls));
-      latTd.title = `P95: ${fmtOpt(r.latency_p95_ms, " ms")} · 峰值: ${fmtOpt(r.latency_max_ms, " ms")} · 超时: ${r.timeouts}`;
-    } else {
-      latTd.textContent = "—";
-    }
-
-    tr.append(
-      nameTd,
-      eloTd,
-      strTd,
-      el("td", String(r.rounds)),
-      el("td", r.win_rate.toFixed(1) + "%"),
-      el("td", r.avg_placement !== null ? `#${r.avg_placement}` : "—"),
-      el("td", fmtOpt(r.top2_rate, "%")),
-      el("td", clutchText),
-      el("td", `${r.kd.toFixed(2)} (${r.kills}/${r.deaths})`),
-      el("td", fbFo),
-      el("td", fmtOpt(r.self_kills)),
-      el("td", survText),
-      el("td", fmtOpt(r.shots_per_kill)),
-      latTd,
-    );
-    lbBody.append(tr);
-  });
-}
-
-function getActiveSeriesMap(hist) {
-  if (chartMode === "strength") return hist.strength || {};
-  if (chartMode === "win_share") return hist.win_share || {};
-  return hist.rating || hist.series || {};
-}
-
-function fmtChartVal(val, mode) {
-  if (val === null || val === undefined) return "—";
-  if (mode === "strength") return `${Number(val).toFixed(2)}×`;
-  if (mode === "win_share") return `${Number(val).toFixed(1)}%`;
-  return String(Math.round(val));
-}
-
-function hexToRgba(hex, alpha) {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-  if (!m) return `rgba(36,78,67,${alpha})`;
-  return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${alpha})`;
-}
-
-function renderMethodNote() {
-  if (chartMode === "strength") {
-    methodNote.textContent =
-      "实力倍率 (×)：Plackett-Luce 原生乘法强度参数（全员几何均值为 1.00×），直观呈现真实倍数级实力鸿沟；点击图例可聚焦单模型，悬停曲线查看任意局数明细。";
-  } else if (chartMode === "win_share") {
-    methodNote.textContent =
-      "预计吃鸡率 (%)：由 OpenSkill Plackett-Luce 概率公式 P(i) = γᵢ / Σγⱼ 逐局推演当前参战池的理论夺冠占比（总和 100%）。";
   } else {
-    methodNote.textContent =
-      "战力评分：采用业界多人大逃杀标准 OpenSkill (Weng-Lin 2011) Plackett-Luce 贝叶斯模型，按 1v1 胜率等价映射至 Elo 标尺（Δ400 分 ≈ 10 倍胜算，Δ800 分 ≈ 100 倍胜算）；中途加入的模型从真实首秀局起绘。";
+    const entries = [...game.entries].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+    for (const e of entries) {
+      body.append(fact(`${e.rank ? "#" + e.rank : "—"}   ${e.key}`, `${e.kills} 击杀  ·  ${e.score} 分`));
+    }
+  }
+  const actions = el("div", "", "dialog-actions");
+  if (game.has_replay) actions.append(gameLink(game));
+  actions.append(link("整场战报 →", "/results?id=" + encodeURIComponent(game.sid), "button primary"));
+  showDetail(`单局战报 · 本场第 ${game.number} 局`, body, actions);
+}
+
+function renderBanner() {
+  $("#banner").hidden = false;
+  const top = rows[0];
+  const leaders = rows.filter(r => r.win_rate === top.win_rate);
+  const tied = leaders.length > 1;
+  $("#leader-title").textContent = (team ? "阵营" : top.sha8 ? "全榜" : "个人") + (tied ? "胜率并列第一" : "胜率第一");
+  $("#leader-name").textContent = !top.wins ? "暂无胜者" : leaders.length > 2
+    ? `${leaders.length} 位选手` : leaders.map(r => r.name).join(" · ");
+  if (top.sha8 && !tied) $("#leader-name").append(el("small", "@" + top.sha8));
+  $("#leader-rate").textContent = format(top, "win_rate");
+  $("#leader-score").textContent = tied ? "最高胜率" : `${top.rounds} 局  /  ${top.wins} 胜`;
+  $("#run-label").textContent = `近 ${games.length} 局胜者`;
+  const counts = new Map();
+  for (const [i, game] of games.entries()) {
+    const key = winner(game);
+    const title = `第 ${overview.round_count - games.length + i + 1} 局 · ${key || "无人得分"} · ${game.duration} 秒`;
+    const tile = button("", () => showRound(game), "game-tile");
+    tile.title = title;
+    tile.setAttribute("aria-label", title);
+    tile.style.setProperty("--model", byKey.get(key)?.color || "#8b9793");
+    tile.textContent = key ? key.slice(0, 2).toUpperCase() : "–";
+    $("#recent-strip").append(tile);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  for (const [key, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+    const badge = el("span");
+    badge.append(teamDot(byKey.get(key)?.color || "#8b9793"), `${key || "平局"} ${count}`);
+    $("#run-legend").append(badge);
   }
 }
 
-function relaxLabels(items, minY, maxY, minGap = 18) {
-  if (items.length <= 1) return;
-  items.sort((a, b) => a.y - b.y);
-  for (let pass = 0; pass < 8; pass++) {
-    for (let i = 1; i < items.length; i++) {
-      const gap = items[i].y - items[i - 1].y;
-      if (gap < minGap) {
-        const push = (minGap - gap) / 2;
-        items[i - 1].y -= push;
-        items[i].y += push;
-      }
-    }
-    if (items[0].y < minY) items[0].y = minY;
-    for (let i = 1; i < items.length; i++) {
-      if (items[i].y < items[i - 1].y + minGap) items[i].y = items[i - 1].y + minGap;
-    }
-    if (items.at(-1).y > maxY) {
-      items.at(-1).y = maxY;
-      for (let i = items.length - 2; i >= 0; i--) {
-        if (items[i].y > items[i + 1].y - minGap) items[i].y = items[i + 1].y - minGap;
-      }
-    }
+function renderGuide() {
+  const body = el("div", "", "guide");
+  for (const key of views[view]) {
+    const {label, explanation} = metric(key);
+    body.append(el("h3", label), el("p", explanation));
   }
+  body.append(el("p", "相同数值并列。缺少记录或没有符合条件的对局时显示「—」，排序时排在末尾。", "muted"));
+  showDetail(`${view} · 指标说明`, body);
 }
 
-function renderEloChart() {
-  const hist = data.elo_history || {labels: [], series: {}};
-  const labels = hist.labels || [];
-  const activeMap = getActiveSeriesMap(hist);
-  const sigmaMap = hist.sigma || {};
-  const strengthMap = hist.strength || {};
-  const lbOrdered = [...(data.leaderboard || [])].sort((a, b) => b.elo - a.elo);
-  const keys = lbOrdered.map(r => r.key).filter(k => (activeMap[k] || []).some(v => v !== null && v !== undefined));
-  const hasData = labels.length >= 2 && keys.length > 0;
-
-  document.querySelector("#elo-wrap").hidden = !hasData;
-  document.querySelector("#elo-empty").hidden = hasData;
-  bandToggleWrap.hidden = chartMode !== "rating";
-  renderMethodNote();
-  if (!hasData) {
-    chartGeom = null;
-    chartTooltip.hidden = true;
-    return;
+function modelDetails(row) {
+  const body = el("div");
+  if (!team) {
+    const [low, high] = interval(row);
+    body.append(el("p", `${row.rounds} 局 · ${row.wins} 胜 · 胜率 ${format(row, "win_rate")} · 95% 区间 ${low.toFixed(1)}%–${high.toFixed(1)}%`, "summary-line"));
+    body.append(el("p", `最近出场 ${fmtDate(row.last_played)} · ${row.stat_rounds} 局有详细记录`, "muted"));
+    if (!row.sha8 && row.versions.length) body.append(el("p", "策略指纹 " + row.versions.join(" / "), "muted"));
   }
-  if (focusKey && !keys.includes(focusKey)) focusKey = null;
-
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const rect = eloCanvas.getBoundingClientRect();
-  const w = Math.max(360, Math.round(rect.width || 960));
-  const h = 320;
-  eloCanvas.width = w * dpr;
-  eloCanvas.height = h * dpr;
-  const ctx = eloCanvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  const showBand = chartMode === "rating" && bandToggle.checked;
-
-  // Compute clean Y bounds
-  let minV = Infinity, maxV = -Infinity;
-  for (const k of keys) {
-    const arr = activeMap[k] || [];
-    const sArr = sigmaMap[k] || [];
-    for (let i = 0; i < arr.length; i++) {
-      const v = arr[i];
-      if (v === null || v === undefined) continue;
-      const pad = (showBand && sArr[i] != null && (!focusKey || focusKey === k)) ? sArr[i] * 0.65 : 0;
-      if (v - pad < minV) minV = v - pad;
-      if (v + pad > maxV) maxV = v + pad;
+  for (const [name, keys] of Object.entries(views)) {
+    const section = el("details", "", "metric-section");
+    section.open = name === view;
+    section.append(el("summary", name));
+    for (const key of keys) {
+      const parts = fraction(row, key);
+      const suffix = parts && row[key] != null ? `  (${parts.join(" / ")})` : "";
+      section.append(fact(metric(key).label, format(row, key) + suffix));
     }
+    if (!team && name === "进攻") section.append(fact("死亡", row.deaths), fact("发射总数", row.shots_fired ?? "—"));
+    body.append(section);
   }
-  if (chartMode === "rating") {
-    minV = Math.min(minV, 1450);
-    maxV = Math.max(maxV, 1550);
-    const pad = Math.max(40, (maxV - minV) * 0.1);
-    minV = Math.floor((minV - pad) / 50) * 50;
-    maxV = Math.ceil((maxV + pad) / 50) * 50;
-  } else if (chartMode === "strength") {
-    minV = 0;
-    maxV = Math.max(2.0, Math.ceil((maxV * 1.12) * 2) / 2);
-  } else {
-    minV = 0;
-    maxV = Math.min(100, Math.max(40, Math.ceil((maxV + 6) / 10) * 10));
+  const causes = Object.entries(data.causes[row.key] || {}).sort((a, b) => b[1] - a[1]);
+  if (causes.length) {
+    const cause = el("details", "", "metric-section");
+    cause.append(el("summary", "阵亡原因"));
+    for (const [key, count] of causes) cause.append(fact(data.labels.cause[key] || key, `${count} 次`));
+    body.append(cause);
   }
+  body.append(link("查看战术诊断与回放 →", diagnosticUrl(row.key), "button primary"));
+  showDetail(row.key + " · 战绩详情", body);
+}
 
-  const rightMargin = w >= 620 ? 156 : 18;
-  const padL = 56, padR = rightMargin, padT = 18, padB = 30;
-  const plotW = Math.max(120, w - padL - padR);
-  const plotH = h - padT - padB;
-  const xOf = i => padL + (i / Math.max(1, labels.length - 1)) * plotW;
-  const yOf = v => padT + (1 - (v - minV) / Math.max(1e-6, maxV - minV)) * plotH;
-
-  chartGeom = {w, h, padL, padR, padT, padB, plotW, plotH, labels, keys, hist, activeMap, xOf, yOf};
-
-  // Horizontal grid lines
-  ctx.strokeStyle = "#e8e7de";
-  ctx.lineWidth = 1;
-  ctx.fillStyle = "#66706c";
-  ctx.font = "11px system-ui";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  const gridSteps = 4;
-  for (let i = 0; i <= gridSteps; i++) {
-    const val = minV + ((maxV - minV) * i) / gridSteps;
-    const y = yOf(val);
-    ctx.beginPath();
-    ctx.moveTo(padL, y);
-    ctx.lineTo(padL + plotW, y);
-    ctx.stroke();
-    const labelStr = chartMode === "strength"
-      ? `${val.toFixed(1)}×`
-      : chartMode === "win_share"
-        ? `${Math.round(val)}%`
-        : String(Math.round(val));
-    ctx.fillText(labelStr, padL - 8, y);
-  }
-
-  // Reference baseline (1500 / 1.0x / fair 20%)
-  const refVal = chartMode === "rating" ? 1500 : (chartMode === "strength" ? 1.0 : (100 / Math.max(2, keys.length)));
-  if (refVal >= minV && refVal <= maxV) {
-    const ry = yOf(refVal);
-    ctx.save();
-    ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = "#96a09a";
-    ctx.beginPath();
-    ctx.moveTo(padL, ry);
-    ctx.lineTo(padL + plotW, ry);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Series break vertical dividers
-  for (const brk of hist.series_breaks || []) {
-    if (brk > 0 && brk < labels.length) {
-      const bx = xOf(brk);
-      ctx.save();
-      ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = "#d4d3c9";
-      ctx.beginPath();
-      ctx.moveTo(bx, padT);
-      ctx.lineTo(bx, padT + plotH);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  // X-axis labels (up to 5 ticks)
-  ctx.fillStyle = "#66706c";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  const xCount = Math.min(5, labels.length);
-  for (let t = 0; t < xCount; t++) {
-    const idx = Math.round((t * (labels.length - 1)) / Math.max(1, xCount - 1));
-    ctx.fillText(labels[idx], xOf(idx), h - padB + 9);
-  }
-
-  // 1. Confidence bands (±1σ) drawn underneath lines
-  if (showBand) {
-    keys.forEach((k, idx) => {
-      const color = colorForKey(k, idx, data.colors);
-      const dimmed = focusKey && focusKey !== k;
-      const arr = activeMap[k] || [];
-      const sArr = sigmaMap[k] || [];
-      const seg = [];
-      for (let i = 0; i < arr.length; i++) {
-        if (arr[i] !== null && arr[i] !== undefined && sArr[i] !== null && sArr[i] !== undefined) {
-          seg.push({i, v: arr[i], s: sArr[i]});
-        }
-      }
-      if (seg.length < 2) return;
-      ctx.fillStyle = hexToRgba(color, dimmed ? 0.03 : (focusKey === k ? 0.18 : 0.09));
-      ctx.beginPath();
-      seg.forEach((pt, j) => {
-        const x = xOf(pt.i), y = yOf(Math.min(maxV, pt.v + pt.s));
-        if (j === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      for (let j = seg.length - 1; j >= 0; j--) {
-        const pt = seg[j];
-        ctx.lineTo(xOf(pt.i), yOf(Math.max(minV, pt.v - pt.s)));
-      }
-      ctx.closePath();
-      ctx.fill();
+function renderBoard() {
+  $("#leaderboard-block").hidden = false;
+  $("#lb-heading").textContent = team ? "阵营排行" : "个人排行";
+  const tabs = $("#rank-views");
+  tabs.replaceChildren();
+  for (const name of Object.keys(views)) {
+    const btn = button(name, () => {
+      view = name;
+      sortKey = views[view][0];
+      direction = metric(sortKey).low ? 1 : -1;
+      renderBoard();
+      tabs.querySelector('[aria-pressed="true"]').focus({preventScroll: true});
     });
+    btn.setAttribute("aria-pressed", String(view === name));
+    tabs.append(btn);
   }
-
-  // 2. Curves + debut ring + end dot
-  const endLabels = [];
-  keys.forEach((k, idx) => {
-    const color = colorForKey(k, idx, data.colors);
-    const dimmed = focusKey && focusKey !== k;
-    const arr = activeMap[k] || [];
-    const pts = [];
-    for (let i = 0; i < arr.length; i++) {
-      if (arr[i] !== null && arr[i] !== undefined) pts.push({i, v: arr[i]});
-    }
-    if (!pts.length) return;
-
-    ctx.save();
-    ctx.strokeStyle = dimmed ? hexToRgba(color, 0.24) : color;
-    ctx.lineWidth = focusKey === k ? 3.0 : (dimmed ? 1.5 : 2.3);
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    pts.forEach((pt, j) => {
-      const x = xOf(pt.i), y = yOf(pt.v);
-      if (j === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+  const columns = views[view];
+  const head = el("tr");
+  head.append(el("th", "排名"), el("th", "模型"));
+  for (const key of columns) {
+    const th = el("th");
+    const selected = key === sortKey;
+    const spec = metric(key);
+    const btn = button(spec.label, () => {
+      direction = sortKey === key ? -direction : spec.low ? 1 : -1;
+      sortKey = key;
+      renderBoard();
+      $("#leaderboard-head [aria-sort] button").focus({preventScroll: true});
     });
-    ctx.stroke();
+    btn.title = spec.explanation;
+    if (selected) th.setAttribute("aria-sort", direction > 0 ? "ascending" : "descending");
+    th.append(btn);
+    head.append(th);
+  }
+  head.append(el("th", "详情"));
+  $("#leaderboard-head").replaceChildren(head);
 
-    // Mark mid-series debut with an open ring
-    const first = pts[0];
-    if (first.i > 0) {
-      ctx.fillStyle = "#fbfaf6";
-      ctx.strokeStyle = dimmed ? hexToRgba(color, 0.35) : color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(xOf(first.i), yOf(first.v), 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    const last = pts.at(-1);
-    const lx = xOf(last.i), ly = yOf(last.v);
-    ctx.fillStyle = dimmed ? hexToRgba(color, 0.3) : color;
-    ctx.beginPath();
-    ctx.arc(lx, ly, focusKey === k ? 4.5 : 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    const lastStr = (strengthMap[k] || [])[last.i];
-    const shortText = chartMode === "rating" && lastStr != null
-      ? `${k} ${Math.round(last.v)} (${Number(lastStr).toFixed(1)}×)`
-      : `${k} ${fmtChartVal(last.v, chartMode)}`;
-    endLabels.push({key: k, color, dimmed, rawY: ly, y: ly, text: shortText});
+  const sorted = [...displayedRows()].sort((a, b) => {
+    if (a[sortKey] == null || b[sortKey] == null) return (a[sortKey] == null) - (b[sortKey] == null);
+    return (a[sortKey] - b[sortKey]) * direction;
   });
-
-  // 3. Direct end-of-line labels on right margin (collision-free)
-  if (w >= 620 && endLabels.length) {
-    relaxLabels(endLabels, padT + 8, padT + plotH - 8, 18);
-    ctx.font = "600 11.5px system-ui";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    for (const item of endLabels) {
-      // Subtle connector tick when relaxed away from line end
-      if (Math.abs(item.y - item.rawY) > 3) {
-        ctx.strokeStyle = hexToRgba(item.color, item.dimmed ? 0.15 : 0.45);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padL + plotW + 3, item.rawY);
-        ctx.lineTo(padL + plotW + 10, item.y);
-        ctx.stroke();
-      }
-      ctx.fillStyle = item.dimmed ? hexToRgba(item.color, 0.35) : item.color;
-      ctx.fillText(item.text, padL + plotW + 12, item.y);
-    }
-  }
-
-  // 4. Interactive hover crosshair & highlight dots
-  if (hoverIdx !== null && hoverIdx >= 0 && hoverIdx < labels.length) {
-    const hx = xOf(hoverIdx);
-    ctx.save();
-    ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = "#6c7671";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(hx, padT);
-    ctx.lineTo(hx, padT + plotH);
-    ctx.stroke();
-    ctx.restore();
-
-    keys.forEach((k, idx) => {
-      const v = (activeMap[k] || [])[hoverIdx];
-      if (v === null || v === undefined) return;
-      const color = colorForKey(k, idx, data.colors);
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(hx, yOf(v), 4.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    });
-  }
-
-  // 5. Interactive clickable legend
-  eloLegend.replaceChildren();
-  keys.forEach((k, idx) => {
-    const color = colorForKey(k, idx, data.colors);
-    const arr = activeMap[k] || [];
-    const lastVal = [...arr].reverse().find(v => v !== null && v !== undefined);
-    const btn = el("button", "", "legend-btn" + (focusKey === k ? " active" : (focusKey ? " dimmed" : "")));
-    btn.type = "button";
-    btn.title = focusKey === k ? "点击恢复显示全部模型" : `点击单独聚焦 ${k}`;
-    btn.append(teamDot(color), el("span", `${k} · ${fmtChartVal(lastVal, chartMode)}`));
-    btn.onclick = () => {
-      focusKey = focusKey === k ? null : k;
-      renderEloChart();
-    };
-    eloLegend.append(btn);
-  });
-}
-
-function updateTooltip(clientX, clientY) {
-  if (!chartGeom) {
-    chartTooltip.hidden = true;
-    return;
-  }
-  const rect = eloCanvas.getBoundingClientRect();
-  const relX = clientX - rect.left;
-  const {padL, plotW, labels, keys, hist, activeMap} = chartGeom;
-  if (relX < padL - 10 || relX > padL + plotW + 10) {
-    if (hoverIdx !== null) {
-      hoverIdx = null;
-      renderEloChart();
-    }
-    chartTooltip.hidden = true;
-    return;
-  }
-  const frac = Math.max(0, Math.min(1, (relX - padL) / Math.max(1, plotW)));
-  const idx = Math.round(frac * (labels.length - 1));
-  if (idx !== hoverIdx) {
-    hoverIdx = idx;
-    renderEloChart();
-  }
-
-  const rows = [];
-  keys.forEach((k, i) => {
-    const val = (activeMap[k] || [])[idx];
-    if (val === null || val === undefined) return;
-    rows.push({
-      key: k,
-      color: colorForKey(k, i, data.colors),
-      val,
-      rating: (hist.rating || hist.series || {})[k]?.[idx],
-      sigma: (hist.sigma || {})[k]?.[idx],
-      strength: (hist.strength || {})[k]?.[idx],
-      win: (hist.win_share || {})[k]?.[idx],
-    });
-  });
-  rows.sort((a, b) => b.val - a.val);
-
-  chartTooltip.replaceChildren();
-  chartTooltip.append(el("div", `局数进度 ${labels[idx]}`, "tt-head"));
-  for (const r of rows) {
-    const line = el("div", "", "tt-row");
-    const left = el("span", "", "tt-name");
-    left.append(teamDot(r.color), r.key);
-    const sigTxt = r.sigma != null ? `±${Math.round(r.sigma)}` : "";
-    const rightTxt = chartMode === "strength"
-      ? `${r.strength.toFixed(2)}× · ${Math.round(r.rating)}分`
-      : chartMode === "win_share"
-        ? `${r.win.toFixed(1)}% · ${r.strength.toFixed(2)}×`
-        : `${Math.round(r.rating)} (${sigTxt}) · ${r.strength != null ? r.strength.toFixed(2) + "×" : ""}`;
-    line.append(left, el("span", rightTxt, "tt-val"));
-    chartTooltip.append(line);
-  }
-  chartTooltip.hidden = false;
-
-  const wrapRect = eloCanvas.parentElement.getBoundingClientRect();
-  const ttW = chartTooltip.offsetWidth || 210;
-  let leftPx = (clientX - wrapRect.left) + 14;
-  if (leftPx + ttW > wrapRect.width - 8) leftPx = (clientX - wrapRect.left) - ttW - 14;
-  leftPx = Math.max(8, leftPx);
-  const topPx = Math.max(8, Math.min(wrapRect.height - (chartTooltip.offsetHeight || 120) - 8, (clientY - wrapRect.top) - 24));
-  chartTooltip.style.left = `${leftPx}px`;
-  chartTooltip.style.top = `${topPx}px`;
-}
-
-eloCanvas.addEventListener("mousemove", e => updateTooltip(e.clientX, e.clientY));
-eloCanvas.addEventListener("mouseleave", () => {
-  if (hoverIdx !== null) {
-    hoverIdx = null;
-    renderEloChart();
-  }
-  chartTooltip.hidden = true;
-});
-
-for (const btn of document.querySelectorAll("#chart-mode-group .seg-btn")) {
-  btn.onclick = () => {
-    chartMode = btn.dataset.mode || "rating";
-    for (const b of document.querySelectorAll("#chart-mode-group .seg-btn")) {
-      b.classList.toggle("active", b === btn);
-    }
-    renderEloChart();
-  };
-}
-bandToggle.onchange = renderEloChart;
-
-function renderTeamAnalytics() {
-  const block = document.querySelector("#team-analytics-block");
-  const lbBlock = document.querySelector("#leaderboard-block");
-  const eloBlock = document.querySelector("#elo-block");
-  const ta = data.team_analytics;
-  if (!block) return;
-  if (!ta) {
-    block.hidden = true;
-    if (lbBlock) lbBlock.hidden = false;
-    if (eloBlock) eloBlock.hidden = false;
-    return;
-  }
-  block.hidden = false;
-  if (lbBlock) lbBlock.hidden = true;
-  if (eloBlock) eloBlock.hidden = true;
-
-  const ov = ta.overview || {};
-  document.querySelector("#team-an-overview").textContent =
-    `红胜 ${ov.red_wins || 0} / 蓝胜 ${ov.blue_wins || 0} / 平局 ${ov.draws || 0} · 敌杀 ${ov.enemy_kills || 0} · 友伤 ${ov.friendly_kills || 0} (${ov.friendly_fire_pct || 0}%) · 逆风翻盘 ${ov.comebacks || 0} 次`;
-
-  const tbody = document.querySelector("#team-models-body");
+  const tbody = $("#leaderboard-body");
+  $("#rank-scroll").scrollTop = 0;
   tbody.replaceChildren();
-  const models = ta.models || [];
-  if (!models.length) {
-    const tr = document.createElement("tr");
-    const td = el("td", "当前筛选条件下暂无阵营对战数据。");
-    td.colSpan = 11;
-    td.className = "hint";
-    tr.append(td);
-    tbody.append(tr);
-  } else {
-    for (const r of models) {
-      const tr = document.createElement("tr");
-      const nameTd = document.createElement("td");
-      nameTd.append(teamDot(r.color || colorForKey(r.model)), el("strong", r.model));
-      const cbText = r.comeback_entries > 0
-        ? `${r.comeback_wins}/${r.comeback_entries} (${r.comeback_rate}%)`
-        : "—";
-      const ffTd = el("td", `${r.friendly_fire_pct}%`);
-      if (r.friendly_fire_pct >= 15) ffTd.className = "pill-danger";
-      tr.append(
-        nameTd,
-        el("td", String(r.team_rounds)),
-        el("td", String(r.team_wins)),
-        el("td", `${r.team_win_rate}%`),
-        el("td", String(r.enemy_kills)),
-        el("td", String(r.deaths)),
-        el("td", String(r.friendly_kills)),
-        ffTd,
-        el("td", r.net_kd.toFixed(2)),
-        el("td", r.avg_survivors_on_win !== null ? `${r.avg_survivors_on_win} 辆` : "—"),
-        el("td", cbText),
-      );
-      tbody.append(tr);
+  let rank = 1;
+  const max = Math.max(1, ...rows.map(r => r[columns[0]] || 0));
+  sorted.forEach((r, i) => {
+    if (i && sorted[i - 1][sortKey] !== r[sortKey]) rank = i + 1;
+    const tr = el("tr");
+    const pos = el("td");
+    const ranked = r[sortKey] != null;
+    pos.append(el("span", ranked ? rank : "—", "position" + (rank === 1 && ranked ? " first" : "")));
+    const name = el("td");
+    const open = () => modelDetails(r);
+    const model = button("", open, "model-button");
+    model.append(teamDot(r.color), r.name);
+    if (r.sha8) {
+      model.append(el("small", r.sha8));
+      model.title = "最近出场 " + fmtDate(r.last_played);
     }
-  }
-
-  const mList = document.querySelector("#team-matchups-list");
-  mList.replaceChildren();
-  const matchups = ta.matchups || [];
-  if (!matchups.length) {
-    mList.append(el("p", "暂无编制记录", "hint"));
-  } else {
-    for (const m of matchups) {
-      const row = el("div", "", "bar-row");
-      const head = el("div", "", "bar-head");
-      head.append(
-        el("strong", m.formation),
-        el("span", `${m.rounds} 局 · 红胜 ${m.red_wins} / 蓝胜 ${m.blue_wins} / 平 ${m.draws} · 友伤 ${m.friendly_kills}`, "muted"),
-      );
-      row.append(head);
-      mList.append(row);
-    }
-  }
-
-  const ffList = document.querySelector("#team-ff-cases");
-  ffList.replaceChildren();
-  const cases = ta.recent_ff_cases || [];
-  const wLabels = (data.labels && data.labels.weapon) || {};
-  if (!cases.length) {
-    ffList.append(el("p", "暂无队友误伤记录（配合默契！）", "hint"));
-  } else {
-    for (const c of cases.slice(0, 10)) {
-      const row = el("div", "", "bar-row");
-      const head = el("div", "", "bar-head");
-      const wText = wLabels[c.weapon] || c.weapon;
-      const bounceTxt = c.bounces > 0 ? ` (${c.bounces}跳)` : "";
-      head.append(el("span", `${c.killer} → 误伤 ${c.victim} · ${wText}${bounceTxt}`));
-      const right = el("span", "", "bar-val");
-      right.append(el("span", `R${c.rn} @ ${fmtDuration(c.tick, c.tps)}`, "muted"));
-      if (c.has_replay) {
-        const startT = Math.max(0, c.tick - 4 * (c.tps || 60));
-        const a = el("a", "▶ 回放", "table-link");
-        a.href = `/replay?id=${encodeURIComponent(c.sid)}&round=${c.rn}&t=${startT}`;
-        right.append(a);
+    name.append(model);
+    tr.append(pos, name);
+    for (const key of columns) {
+      const cell = el("td");
+      const label = el("span", format(r, key));
+      if (key === columns[0] && r[key] != null) {
+        const meter = el("span", "", "meter");
+        const fill = el("i");
+        fill.style.width = (100 * r[key] / (metric(key).unit === "%" ? 100 : max)) + "%";
+        fill.style.background = r.color;
+        meter.append(fill);
+        const wrap = el("div", "", "score-cell");
+        wrap.append(meter, label);
+        cell.append(wrap);
+      } else {
+        cell.append(label);
       }
-      head.append(right);
-      row.append(head);
-      ffList.append(row);
+      const parts = fraction(r, key);
+      if (parts && r[key] != null && key !== "kd") cell.append(el("small", parts.join("/")));
+      if (key === "wins") cell.append(el("small", "/ " + r.rounds + " 局", "compact-rounds"));
+      if (key === "elo") label.prepend(el("span", r.tier, "tier-badge tier-" + r.tier.toLowerCase().replace("+", "plus")));
+      tr.append(cell);
     }
-  }
-}
-
-function renderAll() {
-  const ov = data.overview;
-  document.querySelector("#analytics-overview").textContent =
-    `${ov.series_count} 场比赛 · ${ov.round_count} 局已完成 · ${ov.elimination_count} 条结构化阵亡归因`;
-  document.querySelector("#kpi-rounds").textContent = String(ov.round_count);
-  document.querySelector("#kpi-series").textContent = `${ov.series_count} 场比赛`;
-  document.querySelector("#kpi-elims").textContent = String(ov.elimination_count);
-  document.querySelector("#kpi-replays").textContent = String(ov.replay_count || 0);
-  if (dbStats.file_bytes !== undefined) {
-    document.querySelector("#kpi-db-size").textContent = `总库体积 ${fmtBytes(dbStats.file_bytes)}`;
-  }
-  if (data.team_analytics) {
-    const topM = (data.team_analytics.models || [])[0];
-    document.querySelector("#kpi-top-elo").textContent = topM ? `${topM.team_win_rate}%` : "—";
-    document.querySelector("#kpi-top-name").textContent = topM
-      ? `${topM.model} · 阵营胜率榜首 (友伤率 ${data.team_analytics.overview.friendly_fire_pct}%)`
-      : "暂无阵营统计";
-  } else if (ov.top_elo_rating) {
-    const strTag = ov.top_strength ? ` · ${Number(ov.top_strength).toFixed(2)}×` : "";
-    document.querySelector("#kpi-top-elo").textContent = `${Math.round(ov.top_elo_rating)}${strTag}`;
-    document.querySelector("#kpi-top-name").textContent =
-      `${ov.top_elo_name}${ov.top_tier ? " (" + ov.top_tier + ")" : ""} · OpenSkill 榜首`;
-  } else {
-    document.querySelector("#kpi-top-elo").textContent = "—";
-    document.querySelector("#kpi-top-name").textContent = "暂无排名";
-  }
-
-  syncFilterNavLinks({
-    ruleset: filterRuleset.value,
-    mode: filterMode.value,
+    const more = el("td");
+    const btn = button("›", open, "row-action");
+    btn.setAttribute("aria-label", `查看 ${r.key} 详情`);
+    more.append(btn);
+    tr.append(more);
+    tr.onclick = event => { if (!event.target.closest("button")) open(); };
+    tbody.append(tr);
   });
-  renderTeamAnalytics();
-  if (!data.team_analytics) {
-    renderLeaderboard();
-    renderEloChart();
-  }
+  const notes = {
+    "战绩": team ? "按阵营计胜，每支队伍每局计一次。点击选手查看配合表现。" : "每胜一局得 1 分。点击表头排序，点击选手查看明细。",
+    "进攻": "场均击杀按全部出场计算，首杀与多杀只统计有明细的比赛。",
+    "生存": "小字为达成次数 / 有效局数。残局仅统计前二明确且未超时的多人局。",
+    "道具": "小字为胜场 / 该组局数。未拾箱表示该选手本局没有拿到道具。",
+    "性能": "耗时越低，决策越快。设备负载会影响耗时。",
+    "评分": "OpenSkill 按名次更新。预计夺冠率与实际胜率分开统计。",
+    "配合": "误杀占比为误杀队友次数占敌我击杀总数的比例，越低越好。",
+  };
+  $("#rank-note").textContent = versionFilter.value ? "仅展示所选模型的版本，统计样本不变。" : notes[view];
+  $("#show-guide").onclick = renderGuide;
 }
 
-async function reload() {
-  focusKey = null;
-  hoverIdx = null;
-  const qs = new URLSearchParams();
-  if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
-  if (filterMode.value) qs.set("mode", filterMode.value);
-  history.replaceState(null, "", "/analytics" + (qs.toString() ? "?" + qs.toString() : ""));
-  try {
-    const res = await fetch("/api/analytics?" + qs.toString());
-    if (!res.ok) return;
-    data = await res.json();
-    renderAll();
-  } catch {
-    // Keep current view on transient network failure.
+function setupComparison() {
+  const a = $("#compare-a"), b = $("#compare-b");
+  const range = $("#compare-view");
+  if (rows.length < 2) {
+    a.closest("section").hidden = true;
+    return;
   }
-}
-
-for (const th of document.querySelectorAll("#leaderboard-table th.sortable")) {
-  th.onclick = () => {
-    const k = th.dataset.key;
-    if (sortKey === k) sortDir *= -1;
-    else {
-      sortKey = k;
-      sortDir = (k === "avg_placement" || k === "latency_avg_ms" || k === "self_kills" || k === "shots_per_kill") ? 1 : -1;
+  for (const row of rows) {
+    for (const select of [a, b]) select.add(new Option(row.key, row.key));
+  }
+  b.value = rows.slice(1).find(r => standings.pairs[a.value]?.[r.key])?.key || rows[1].key;
+  function draw() {
+    const left = byKey.get(a.value), right = byKey.get(b.value);
+    a.style.setProperty("--model", left.color);
+    b.style.setProperty("--model", right.color);
+    const wrap = $("#comparison");
+    wrap.replaceChildren();
+    const pair = standings.pairs[a.value]?.[b.value];
+    const reverse = standings.pairs[b.value]?.[a.value];
+    $("#diag-compare-link").href = diagnosticUrl(a.value, b.value);
+    $("#comparison-note").textContent = "";
+    function bar(name, leftCount, rightCount, note, key) {
+      const line = el("div", "", "pair-metric");
+      const labels = el("div", "", "pair-labels");
+      labels.append(el("strong", key ? format(left, key) : leftCount ?? "—"), el("span", name),
+        el("strong", key ? format(right, key) : rightCount ?? "—"));
+      const track = el("div", "", "pair-track");
+      const total = leftCount == null || rightCount == null ? 0 : leftCount + rightCount;
+      for (const [count, row] of [[leftCount, left], [rightCount, right]]) {
+        const fill = el("i");
+        fill.style.background = row.color;
+        fill.style.width = (total ? 100 * count / total : 0) + "%";
+        track.append(fill);
+      }
+      if (note) labels.querySelector("span").append(el("small", note));
+      line.append(labels, track);
+      wrap.append(line);
     }
-    renderLeaderboard();
+    if (range.value === "total") {
+      for (const key of ["win_rate", "top2_rate", "kills_avg", "latency_avg_ms"]) {
+        bar(metric(key).label, left[key], right[key], "", key);
+      }
+      $("#comparison-note").textContent = `左 ${left.rounds} 局 · 右 ${right.rounds} 局。规则和对手可能不同。`;
+      return;
+    }
+    if (!pair) {
+      wrap.append(el("p", "这两位选手没有同场记录。可切换到各自战绩查看表现。", "muted"));
+      return;
+    }
+    bar("同场夺冠", pair.wins, reverse.wins, `共 ${pair.rounds} 局`);
+    bar("名次领先", pair.ranked ? pair.ahead : null, pair.ranked ? reverse.ahead : null,
+      pair.ranked ? `${pair.ranked} 局 · 并列 ${pair.ties}` : "无名次");
+    bar("同进前二后获胜", pair.finals ? pair.final_wins : null, pair.finals ? reverse.final_wins : null,
+      `${pair.finals} 局`);
+    const ab = data.matrix[a.value]?.[b.value]?.total || 0;
+    const ba = data.matrix[b.value]?.[a.value]?.total || 0;
+    const recorded = pair.tracked || ab || ba;
+    bar("直接淘汰对方", recorded ? ab : null, recorded ? ba : null, "");
+    $("#comparison-note").textContent = `条长只比较两人的次数。${pair.tracked} 局有详细记录。`;
+  }
+  let previous = [a.value, b.value];
+  function update() {
+    if (a.value === b.value) [a.value, b.value] = [previous[1], previous[0]];
+    previous = [a.value, b.value];
+    draw();
+  }
+  a.onchange = b.onchange = range.onchange = update;
+  $("#swap").onclick = () => {
+    [a.value, b.value] = [b.value, a.value];
+    update();
+  };
+  versionFilter.onchange = () => {
+    const visible = [...displayedRows()].sort((x, y) => y.last_played.localeCompare(x.last_played));
+    a.value = visible[0].key;
+    b.value = visible[1]?.key || rows.find(r => r.key !== a.value).key;
+    range.value = standings.pairs[a.value]?.[b.value] ? "common" : "total";
+    update();
+  };
+  update();
+}
+
+// Wilson score interval for the observed share of rounds won.
+function interval(row) {
+  const n = row.rounds, p = row.wins / n, z = 1.96;
+  const center = p + z * z / (2 * n);
+  const radius = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [center - radius, center + radius].map(v => Math.max(0, Math.min(100, v * 100 / (1 + z * z / n))));
+}
+
+function renderDistribution() {
+  const view = $("#split-view").value;
+  $("#distribution-title").textContent = {place: "名次分布", box: "拾箱与胜率", interval: "胜率稳定性"}[view];
+  const legend = $("#distribution-legend");
+  const chart = $("#distribution");
+  legend.replaceChildren();
+  chart.replaceChildren();
+  const palette = ["#176451", "#55a68a", "#a9cfb8", "#eed6a3", "#df986a", "#ae6453"];
+  const ranks = Object.values(standings.placements).flatMap(p => Object.keys(p).map(Number));
+  const maxRank = Math.max(0, ...ranks);
+  function key(color, text) {
+    const item = el("span");
+    item.append(teamDot(color), text);
+    legend.append(item);
+  }
+  if (view === "place") {
+    for (let i = 0; i < maxRank; i++) key(palette[i], `第 ${i + 1} 名`);
+  } else if (view === "box") {
+    key("#176451", "拾箱胜率");
+    key("#c77b3e", "未拾箱胜率");
+  } else {
+    legend.append("0%", "50%", "100%");
+  }
+  legend.classList.toggle("axis", view === "interval");
+  for (const row of displayedRows()) {
+    const line = el("div", "", "distribution-row");
+    const name = button(row.name, () => modelDetails(row), "dist-name");
+    if (row.sha8) name.append(el("small", row.sha8));
+    const track = el("div", "", "dist-track " + view);
+    const caption = el("span", "", "dist-caption");
+    if (view === "place") {
+      const counts = standings.placements[row.key] || {};
+      const total = Object.values(counts).reduce((a, b) => a + b, 0);
+      const desc = [];
+      for (let rank = 1; rank <= maxRank; rank++) {
+        const n = counts[rank];
+        if (!n) continue;
+        const part = el("span", n / total >= 0.095 ? n : "");
+        part.style.width = 100 * n / total + "%";
+        part.style.backgroundColor = palette[rank - 1];
+        if (rank <= 2 || rank === 6) part.style.color = "#fff";
+        track.append(part);
+        desc.push(`第 ${rank} 名 · ${n} 局`);
+      }
+      if (total) {
+        track.title = desc.join(" / ");
+        track.setAttribute("aria-label", track.title);
+        caption.textContent = `${total} 局`;
+      } else caption.textContent = "—";
+    } else if (view === "box") {
+      for (const field of ["with_box", "no_box"]) {
+        const pct = row[field + "_win_rate"];
+        const band = el("div");
+        const fill = el("span");
+        fill.style.width = (pct || 0) + "%";
+        band.append(fill);
+        track.append(band);
+        const total = row[field + "_rounds"];
+        caption.append(el("span", total ? `${pct}% · ${total} 局` : "—"));
+      }
+    } else {
+      const [low, high] = interval(row);
+      const band = el("span");
+      band.style.left = low + "%";
+      band.style.width = high - low + "%";
+      const dot = el("i");
+      dot.style.left = row.win_rate + "%";
+      track.append(band, dot);
+      caption.textContent = `${low.toFixed(1)}–${high.toFixed(1)}%`;
+    }
+    line.append(name, track, caption);
+    chart.append(line);
+  }
+  $("#distribution-note").textContent = {
+    place: "色块宽度为名次占比，数字为局数。并列第一也可能无人得分。",
+    box: "同一选手分两组统计。存活更久也更容易拾箱，不能据此推断因果。",
+    interval: "圆点为实测胜率，横线为 95% Wilson 区间。假设各局独立且条件相近，样本少时区间通常更宽。",
+  }[view];
+}
+
+function showChallenge(r) {
+  const total = r.win + r.loss + r.draw;
+  const body = el("div");
+  body.append(el("p", `${total} 局 · ${r.win} 胜 ${r.draw} 平 ${r.loss} 负 · 对方误杀队友 ${r.opponent_friendly_kills} 次`, "summary-line"));
+  body.append(el("p", "以下列出最近 10 局，结果从单车一方看。", "muted"));
+  for (const game of [...r.recent].reverse()) {
+    const line = el("div", "", "fact");
+    const result = {win: "胜", draw: "平", loss: "负"}[game.result];
+    line.append(el("span", `${result} · ${fmtDate(game.completed_at)} · 第 ${game.number} 局`), gameLink(game));
+    body.append(line);
+  }
+  showDetail(`${r.model} × 1  对  ${r.opponent} × ${r.count}`, body);
+}
+
+function lineupRow(r) {
+  const red = `${r.red} × ${r.red_count}`;
+  const blue = `${r.blue} × ${r.blue_count}`;
+  const record = `红胜 ${r.red_wins} · 平 ${r.draws} · 蓝胜 ${r.blue_wins}`;
+  const row = button("", () => {
+    const body = el("div");
+    body.append(el("p", record, "summary-line"), el("p", "最近 10 局", "muted"));
+    for (const game of [...r.recent].reverse()) {
+      const line = el("div", "", "fact");
+      const result = {red: "红胜", blue: "蓝胜"}[game.winner] || "平局";
+      line.append(el("span", `${result} · ${fmtDate(game.completed_at)} · 第 ${game.number} 局`), gameLink(game));
+      body.append(line);
+    }
+    showDetail(`${red}  对  ${blue}`, body);
+  }, "lineup-row");
+  const middle = el("div");
+  const track = el("div", "", "pair-track");
+  for (const [value, color] of [[r.red_wins, "#dd524c"], [r.draws, "#abb4ae"], [r.blue_wins, "#387de0"]]) {
+    const part = el("i");
+    part.style.width = 100 * value / r.rounds + "%";
+    part.style.background = color;
+    track.append(part);
+  }
+  middle.append(el("span", record), track);
+  row.append(el("strong", red), middle, el("strong", blue));
+  return row;
+}
+
+function renderTeam() {
+  $("#team-analytics-block").hidden = false;
+  const group = new Map();
+  for (const r of team.challenges) {
+    const key = JSON.stringify([r.model, r.opponent]);
+    if (!group.has(key)) group.set(key, new Map());
+    group.get(key).set(r.count, r);
+  }
+  for (const matchup of group.values()) {
+    const {model, opponent} = matchup.values().next().value;
+    const tr = el("tr");
+    for (const name of [model, opponent]) {
+      const td = el("td");
+      td.append(teamDot(colorForKey(name)), name);
+      tr.append(td);
+    }
+    for (let n = 1; n <= 5; n++) {
+      const cell = el("td");
+      const r = matchup.get(n);
+      if (r) {
+        cell.dataset.formation = "1 对 " + n;
+        const total = r.win + r.loss + r.draw;
+        const cls = r.win > r.loss ? "positive" : r.win < r.loss ? "negative" : "";
+        const btn = button(`${Number((100 * r.win / total).toFixed(1))}%`, () => showChallenge(r), cls);
+        btn.append(el("small", `${r.win} 胜 / ${total} 局`));
+        btn.setAttribute("aria-label", `${model} 单车对 ${n} 辆 ${opponent}，${r.win} 胜 / ${total} 局`);
+        cell.append(btn);
+      } else cell.append("—");
+      tr.append(cell);
+    }
+    $("#challenges").append(tr);
+  }
+  for (let n = 1; n <= 5; n++) {
+    if (!team.challenges.some(r => r.count === n)) {
+      for (const tr of $("#challenge-table").rows) tr.cells[n + 1].hidden = true;
+    }
+  }
+  const selector = $("#team-view");
+  if (!group.size) selector.value = "lineups";
+  $("#team-lineups").replaceChildren(...team.lineups.map(lineupRow));
+  function selectTeamView() {
+    const solo = selector.value === "solo";
+    $("#challenge-table").hidden = !solo || !group.size;
+    $("#team-lineups").hidden = solo;
+    $("#challenge-note").textContent = !solo
+      ? "红方在左，蓝方在右。条长表示各自胜场和平局的占比，点击阵容查看比赛。"
+      : group.size
+        ? "点击战绩查看比赛。单车挑战合并红蓝方，平局计入分母。「—」表示没有样本，同模型单挑不纳入。"
+        : "暂无单车挑战记录。可在阵营对战中选择 1 辆对阵 1 至 5 辆。";
+  }
+  selector.onchange = selectTeamView;
+  selectTeamView();
+  for (const r of team.matchups) {
+    $("#team-matchups-list").append(fact(r.formation, `红胜 ${r.red_wins} · 蓝胜 ${r.blue_wins} · 平 ${r.draws} · 误杀 ${r.friendly_kills}`));
+  }
+  if (!team.recent_ff_cases.length) $("#team-ff-cases").append("暂无队友误伤记录");
+  for (const c of team.recent_ff_cases.slice(0, 10)) {
+    const row = el("div", "", "fact");
+    const time = Math.max(0, c.tick - 4 * c.tps);
+    row.append(el("span", `${c.killer} → ${c.victim} · ${data.labels.weapon[c.weapon] || c.weapon} · 第 ${c.rn} 局 ${fmtDuration(c.tick, c.tps)}`));
+    if (c.has_replay) row.append(link("回放 ↗", `/replay?id=${encodeURIComponent(c.sid)}&round=${c.rn}&t=${time}`));
+    $("#team-ff-cases").append(row);
+  }
+}
+
+function renderSample() {
+  const ov = overview;
+  const rules = ov.rulesets.map(r => "v" + r).join(" / ");
+  const info = $("#sample-body");
+  const selected = $("#filter-scope").selectedOptions[0]?.textContent;
+  const scopeText = {
+    lineup: ov.unverified_lineup
+      ? "最近一场未完整记录策略指纹，只纳入这一场。"
+      : "以最近有完赛记录的一场为准，只纳入相同模式、规则版本、名单和策略指纹的比赛。未参赛的新代码不会改变此榜。",
+    all: filters.group_by === "version"
+      ? "按模型名和策略指纹区分不同版本。不同版本可能从未同场，预计夺冠率按所有已出场版本一起估计。"
+      : "按模型合并历史版本。参赛名单、规则和代码可能不同，比较时请留意参赛局数。",
+  };
+  const summary = [`${ov.series_count} 场 · ${ov.round_count} 局`, ov.rulesets.length > 1 ? `${ov.rulesets.length} 个规则版本` : rules];
+  if (ov.stat_rounds < ov.round_count) summary.push(`${ov.stat_rounds} 局有明细`);
+  $("#analytics-overview").textContent = summary.filter(Boolean).join("  ·  ");
+  info.append(el("p", scopeText[filters.scope] || `从筛选结果取最近 ${filters.scope} 局，可能跨阵容和规则。`));
+  info.append(el("p", "所有统计和评分都在选定范围内重新计算。每场按开赛时间排列，场内按局号排列，排除练习和未完成的局。"));
+  info.append(fact(selected || "所选样本", rules || "—"),
+    fact("详细记录", `${ov.stat_rounds} / ${ov.round_count} 局`),
+    fact("阵亡记录 / 可用回放", `${ov.elimination_count} 条 / ${ov.replay_count} 局`),
+    fact("最后一局", fmtDate(ov.last_played)));
+  for (const r of data.leaderboard) {
+    info.append(fact(r.key, `${r.versions.join(" · ") || "无指纹"}  /  ${r.stat_rounds} 条明细`));
+  }
+  if (data.recent_series.length) info.append(el("h3", "样本内最近比赛"));
+  for (const series of data.recent_series) {
+    const line = el("div", "", "fact");
+    const url = (series.settled ? "/results?id=" : "/battle?id=") + encodeURIComponent(series.id);
+    line.append(el("span", `${fmtDate(series.started_at)} · ${modeLabel(series.mode)} · v${series.ruleset}`),
+      link(`纳入 ${series.included} 局 ↗`, url));
+    info.append(line);
+  }
+  $("#db-status").textContent = `数据库 ${fmtBytes(initial.db_stats.file_bytes)} · ${ov.replay_count} 局可回放`;
+}
+
+function setupSourceInfo() {
+  if (!initial.local_sources) return;
+  const panel = $("#source-info");
+  const body = $("#source-body");
+  panel.hidden = false;
+  panel.ontoggle = async () => {
+    if (!panel.open || body.childElementCount) return;
+    body.textContent = "正在读取本地文件…";
+    try {
+      const res = await fetch("/api/strategy-stats" + (team ? "?mode=team" : ""));
+      if (!res.ok) throw new Error();
+      const stats = await res.json();
+      body.replaceChildren();
+      const table = el("table");
+      const head = el("tr");
+      for (const label of ["模型", "当前指纹", "行数", "函数", "类", "if 判断"]) head.append(el("th", label));
+      table.append(head);
+      for (const item of stats) {
+        const tr = el("tr");
+        for (const key of ["name", "sha8", "lines", "functions", "classes", "branches"]) {
+          tr.append(el("td", item[key] ?? "—"));
+        }
+        table.append(tr);
+      }
+      if (stats.length) body.append(table);
+      body.append(el("p", stats.length
+        ? "只统计当前本地策略文件，含注释、空行、方法和嵌套函数。指纹可与上方样本核对。代码规模不计入战绩。"
+        : "没有可用的本地策略文件。", "muted"));
+    } catch {
+      body.textContent = "暂时无法读取策略统计，请收起后重试。";
+    }
   };
 }
 
-populateRulesets(data.filters.rulesets || [], data.filters.ruleset);
-filterMode.value = data.filters.mode || "";
-renderRecent();
-renderAll();
-window.addEventListener("resize", renderEloChart);
-
-filterRuleset.onchange = reload;
-filterMode.onchange = reload;
+setupAnalyticsFilters(filters);
+renderSample();
+setupSourceInfo();
+if (!rows.length) {
+  $("#empty").hidden = false;
+} else {
+  renderBanner();
+  renderBoard();
+  if (team) {
+    renderTeam();
+  } else {
+    $("#personal").hidden = false;
+    setupComparison();
+    renderDistribution();
+    $("#split-view").onchange = renderDistribution;
+    const redraw = setupRatingChart(data, displayedRows);
+    if (filters.group_by === "version") {
+      versionFilter.hidden = false;
+      versionFilter.add(new Option("全部模型", ""));
+      for (const name of new Set(rows.map(r => r.name))) versionFilter.add(new Option(name, name));
+      versionFilter.addEventListener("change", () => {
+        renderBoard();
+        renderDistribution();
+        redraw();
+      });
+    }
+  }
+}

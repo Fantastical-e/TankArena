@@ -99,16 +99,70 @@ export function deathOrderLabel(order, state = "eliminated") {
   return `第 ${order} 阵亡`;
 }
 
-export function syncFilterNavLinks(params) {
-  const qs = new URLSearchParams();
-  if (params.ruleset) qs.set("ruleset", params.ruleset);
-  if (params.mode) qs.set("mode", params.mode);
-  if (params.group_by && params.group_by !== "model") qs.set("group_by", params.group_by);
-  const suffix = qs.toString() ? "?" + qs.toString() : "";
-  for (const a of document.querySelectorAll("a[data-keep-filters]")) {
-    const base = a.dataset.baseHref || a.getAttribute("href").split("?")[0];
-    a.dataset.baseHref = base;
-    a.href = base + suffix;
+export function analyticsQuery(filters) {
+  const qs = new URLSearchParams({mode: filters.mode || "all", scope: filters.scope});
+  if (filters.ruleset) qs.set("ruleset", filters.ruleset);
+  if (filters.group_by === "version") qs.set("group_by", "version");
+  return qs;
+}
+
+// Keep the latest entry in its usual color and distinguish older revisions
+// in the standings, curves, head-to-head bars and diagnostic radar.
+export function distinguishVersions(data) {
+  if (data.filters.group_by !== "version") return;
+  const seen = new Map();
+  const alt = ["#4869aa", "#b25639", "#90539b", "#308488", "#b67822", "#aa4c72", "#596a31",
+    "#455263", "#82432e", "#457bcb", "#90305a", "#6762bf", "#b05d19", "#54775a"];
+  for (const r of [...data.leaderboard].sort((a, b) => b.last_played.localeCompare(a.last_played))) {
+    const i = seen.get(r.name) || 0;
+    if (i) r.color = data.colors[r.key] = alt[(i - 1) % alt.length];
+    seen.set(r.name, i + 1);
+  }
+}
+
+// Both pages use the same server-side cohort, including after refresh or Back.
+export function setupAnalyticsFilters(filters) {
+  const mode = document.querySelector("#filter-mode");
+  const ruleset = document.querySelector("#filter-ruleset");
+  const scope = document.querySelector("#filter-scope");
+  ruleset.add(new Option("全部规则", ""));
+  for (const rs of filters.rulesets) ruleset.add(new Option("v" + rs, rs));
+  if (filters.ruleset && !filters.rulesets.includes(filters.ruleset)) {
+    ruleset.add(new Option("v" + filters.ruleset, filters.ruleset));
+  }
+  if (filters.mode || filters.scope === "lineup") scope.add(new Option("最近同阵容", "lineup"));
+  scope.add(new Option("近 20 局", "20"));
+  scope.add(new Option("近 50 局", "50"));
+  scope.add(new Option("全部历史", "all"));
+  if (filters.mode !== "team") scope.add(new Option("历史按版本拆分", "version"));
+  function restoreFilters() {
+    mode.value = filters.mode || "all";
+    ruleset.value = filters.ruleset;
+    scope.value = filters.group_by === "version" ? "version" : filters.scope;
+  }
+  restoreFilters();
+  window.addEventListener("pageshow", restoreFilters);
+
+  function navigate(event) {
+    const newMode = mode.value;
+    let sample = scope.value;
+    if (event.target === mode) sample = ["ai", "human"].includes(newMode) ? "lineup" : "all";
+    const qs = analyticsQuery({
+      mode: newMode, ruleset: ruleset.value,
+      group_by: sample === "version" ? "version" : "model",
+      scope: sample === "version" ? "all" : sample,
+    });
+    for (const field of ["target", "compare"]) {
+      const value = document.querySelector("#diag-" + field)?.value;
+      if (value && value !== "__ALL__") qs.set(field, value);
+    }
+    // The history entry must retain the filters of the page being left.
+    restoreFilters();
+    location.assign(location.pathname + "?" + qs);
+  }
+  for (const select of [mode, scope, ruleset]) select.onchange = navigate;
+  for (const link of document.querySelectorAll("a[data-keep-filters]")) {
+    link.search = analyticsQuery(filters);
   }
 }
 

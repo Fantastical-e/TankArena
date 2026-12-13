@@ -1,12 +1,11 @@
 import {
-  ITEM_NAMES, colorForKey, el, fmtDuration, fmtOpt, syncFilterNavLinks, teamDot,
+  ITEM_NAMES, colorForKey, distinguishVersions, el, fmtDuration, fmtOpt, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
-let data = initial.analytics;
+const data = initial.analytics;
+distinguishVersions(data);
 
-const filterRuleset = document.querySelector("#filter-ruleset");
-const filterMode = document.querySelector("#filter-mode");
 const diagTarget = document.querySelector("#diag-target");
 const diagCompare = document.querySelector("#diag-compare");
 const hmToggle = document.querySelector("#hm-points-toggle");
@@ -33,28 +32,17 @@ const DIM_TITLES = {
   phase: "阵亡时段",
 };
 
-function populateRulesets(rulesets, selected) {
-  filterRuleset.replaceChildren(el("option", "全部规则"));
-  filterRuleset.options[0].value = "";
-  for (const rs of rulesets) {
-    const opt = el("option", "v" + rs);
-    opt.value = rs;
-    filterRuleset.append(opt);
-  }
-  filterRuleset.value = selected || "";
-}
-
 function populateTargets(preferred) {
   const lb = data.leaderboard || [];
   const prevMain = preferred ?? diagTarget.value;
-  const prevCmp = diagCompare.value;
+  const prevCmp = new URLSearchParams(location.search).get("compare") || "";
 
   diagTarget.replaceChildren();
   const allOpt = el("option", "全部坦克");
   allOpt.value = "__ALL__";
   diagTarget.append(allOpt);
   for (const r of lb) {
-    const opt = el("option", r.name);
+    const opt = el("option", r.key);
     opt.value = r.key;
     diagTarget.append(opt);
   }
@@ -65,7 +53,7 @@ function populateTargets(preferred) {
   noneOpt.value = "";
   diagCompare.append(noneOpt);
   for (const r of lb) {
-    const opt = el("option", r.name);
+    const opt = el("option", r.key);
     opt.value = r.key;
     diagCompare.append(opt);
   }
@@ -112,8 +100,8 @@ function renderInteractiveBars(container, {
         const cls = neutralDelta
           ? "delta-tag delta-neutral"
           : (diff > 0 ? "delta-tag delta-up" : "delta-tag delta-down");
-        const pill = el("span", `${sign}${diff.toFixed(1)}%`, cls);
-        pill.title = `相对全场均值 (${allPct.toFixed(1)}%) 的偏差`;
+        const pill = el("span", `${sign}${diff.toFixed(1)} 个百分点`, cls);
+        pill.title = `与全场占比 (${allPct.toFixed(1)}%) 的差值`;
         right.append(pill);
       }
     }
@@ -608,7 +596,7 @@ function renderLatency() {
   rows.forEach((r, idx) => {
     const tr = document.createElement("tr");
     const nameTd = document.createElement("td");
-    nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), el("strong", r.name));
+    nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), el("strong", r.key));
 
     const avgTd = document.createElement("td");
     if (r.avg_ms !== null) {
@@ -647,44 +635,25 @@ function renderTargetSections() {
   renderPowerupROI(target);
 }
 
-function renderAll(preferredTarget) {
-  const ov = data.overview;
-  document.querySelector("#diag-overview").textContent =
-    `${ov.series_count} 场 · ${ov.round_count} 局 · ${ov.elimination_count} 条阵亡归因`;
-  syncFilterNavLinks({
-    ruleset: filterRuleset.value,
-    mode: filterMode.value,
-  });
-  populateTargets(preferredTarget);
-  renderTargetSections();
-  renderMatrixAndWeapons();
-  renderLatency();
-}
+const ov = data.overview;
+document.querySelector("#diag-overview").textContent =
+  `${ov.series_count} 场 · ${ov.round_count} 局 · ${ov.stat_rounds} 局有详细记录 · ${ov.elimination_count} 条阵亡归因`;
+setupAnalyticsFilters(data.filters);
+populateTargets(initial.target || "__ALL__");
+renderTargetSections();
+renderMatrixAndWeapons();
+renderLatency();
 
-async function reload() {
+function changeTarget() {
   drill = null;
-  const qs = new URLSearchParams();
-  if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
-  if (filterMode.value) qs.set("mode", filterMode.value);
-  if (diagTarget.value && diagTarget.value !== "__ALL__") qs.set("target", diagTarget.value);
-  history.replaceState(null, "", "/diagnostics" + (qs.toString() ? "?" + qs.toString() : ""));
-  try {
-    const res = await fetch("/api/analytics?" + qs.toString());
-    if (!res.ok) return;
-    data = await res.json();
-    renderAll();
-  } catch {
-    // Keep current view if request fails.
-  }
+  const url = new URL(location.href);
+  url.searchParams.set("target", diagTarget.value);
+  if (diagCompare.value) url.searchParams.set("compare", diagCompare.value);
+  else url.searchParams.delete("compare");
+  history.replaceState(null, "", url);
+  renderTargetSections();
 }
-
-populateRulesets(data.filters.rulesets || [], data.filters.ruleset);
-filterMode.value = data.filters.mode || "";
-renderAll(initial.target || "__ALL__");
-
-filterRuleset.onchange = reload;
-filterMode.onchange = reload;
-diagTarget.onchange = () => { drill = null; renderTargetSections(); };
-diagCompare.onchange = renderTargetSections;
+diagTarget.onchange = changeTarget;
+diagCompare.onchange = changeTarget;
 hmToggle.onchange = () => renderHeatmap(diagTarget.value || "__ALL__");
 drillClearBtn.onclick = () => { drill = null; renderTargetSections(); };

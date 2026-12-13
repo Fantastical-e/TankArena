@@ -1,5 +1,6 @@
 """Discover single-file strategies for local browser matches."""
 
+import ast
 from datetime import datetime, timezone
 from hashlib import sha256
 from json import loads
@@ -119,6 +120,28 @@ def entrant(path, *, source=None):
         "name": name, "kind": "ai", "controller": "strategy", "source": source or path.name,
         "sha256": digest, "sha8": digest[:8], "updated_at": updated_at,
     }
+
+
+def strategy_stats(paths):
+    """Return structural counts only. Never import or run local strategies."""
+    rows = []
+    for path in paths:
+        row = {"name": model_name_for_path(path)}
+        try:
+            source = path.read_bytes()
+            row.update(sha8=sha256(source).hexdigest()[:8], lines=len(source.splitlines()))
+            tree = ast.parse(source)
+        except (OSError, SyntaxError, ValueError, RecursionError):
+            rows.append(row)
+            continue
+        nodes = list(ast.walk(tree))
+        row.update(
+            functions=sum(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in nodes),
+            classes=sum(isinstance(n, ast.ClassDef) for n in nodes),
+            branches=sum(isinstance(n, ast.If) for n in nodes),
+        )
+        rows.append(row)
+    return sorted(rows, key=lambda r: -r.get("lines", 0))
 
 
 def make_team_roster(team_paths, red_model, red_count, blue_model, blue_count):
