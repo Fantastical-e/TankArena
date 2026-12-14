@@ -1,156 +1,367 @@
-"""DeepSeek TankArena strategy.
+'''DeepSeek TankArena strategy for ruleset v0.17.
 
-A single-file, standard-library-only autonomous tank for TankArena v0.13.
-The bot combines grid navigation, exact wall/ballistic geometry, proactive
-duelling, power-up economy, persistent mine memory and an always-valid action
-fallback.  It can be launched by the official protocol via ``serve`` and also
-exposes ``build(init, rng)`` for the private offline test harness.
-"""
-
+Self-contained standard-library strategy: exact continuous ricochet tracing,
+short-horizon bullet/fragment avoidance, grid navigation, fair power-up racing,
+range-aware dueling, item-specific weapon control and an evasive opening until
+the first crate.  Team membership is read from the init message when present.
+'''
 from __future__ import annotations
 
-import heapq
-import json
-import math
-import sys
 import time
 from collections import deque
-from math import atan2, cos, hypot, pi, sin, tau
+from math import atan2, cos, hypot, pi, sin, sqrt, tau
 
 try:
-    from tankarena_geometry import Walls, reflect_velocity, sweep_circle
+    from tankarena_geometry import reflect_velocity, sweep_circle
+except Exception:
+    reflect_velocity = None
+    sweep_circle = None
+try:
     from tankarena_sdk import serve
-except Exception:  # pragma: no cover - the official runner always provides them
-    Walls = reflect_velocity = sweep_circle = None
+except Exception:
     serve = None
 
 EPS = 1e-8
-INF = float("inf")
-HALF_PI = pi / 2
+INF = float('inf')
+TAU = 2.0 * pi
+H_SAFE = 26
+PRED_CAP = 36
+SHOT_HORIZON = 90
+SELF_HORIZON = 28
 
 
 def clamp(value, low, high):
     return low if value < low else high if value > high else value
 
 
-def norm_angle(angle):
-    """Normalise an angle to (-pi, pi]."""
-    angle = (angle + pi) % tau - pi
+def wrap_angle(angle):
+    angle = (angle + pi) % TAU - pi
     return pi if angle == -pi else angle
 
 
-def angle_diff(a, b):
-    return norm_angle(a - b)
-
-
-def dist(ax, ay, bx, by):
-    return hypot(ax - bx, ay - by)
-
-
-def dist2(ax, ay, bx, by):
-    return (ax - bx) ** 2 + (ay - by) ** 2
-
-
-def segment_point_distance(ax, ay, bx, by, px, py):
-    dx, dy = bx - ax, by - ay
+def seg_point_dist(ax, ay, bx, by, px, py):
+    dx = bx - ax
+    dy = by - ay
     length2 = dx * dx + dy * dy
     if length2 <= EPS:
         return hypot(px - ax, py - ay)
-    t = clamp(((px - ax) * dx + (py - ay) * dy) / length2, 0.0, 1.0)
+    t = ((px - ax) * dx + (py - ay) * dy) / length2
+    if t < 0.0:
+        t = 0.0
+    elif t > 1.0:
+        t = 1.0
     return hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
-class _SharedGuidedAutopilot:
-    """Identical v0.14 constant-forward cruise guided-missile autopilot."""
+class FastWalls:
+    '''Axis-aligned wall rectangles with a uniform-grid candidate index.'''
 
-    _PRIMS = (
-        (0, 18, 0),
-        (-1, 18, -1), (1, 18, 1),
-        (-1, 2, 0), (1, 2, 0),
-        (-1, 4, 0), (1, 4, 0),
-        (-1, 6, 0), (1, 6, 0),
-        (-1, 9, 0), (1, 9, 0),
-        (-1, 12, 0), (1, 12, 0),
-        (-1, 4, 1), (1, 4, -1),
-        (-1, 8, 1), (1, 8, -1),
-    )
+    def __init__(self, segments, width, arena_width, arena_height, cell):
+        half = width * 0.5
+        rects = []
+        for x1, y1, x2, y2 in segments:
+            rects.append((min(x1, x2) - half, min(y1, y2) - half,
+                          max(x1, x2) + half, max(y1, y2) + half))
+        self.rects = rects
+        self.cell = float(cell)
+        self.cols = max(1, int(round(arena_width / cell)))
+        self.rows = max(1, int(round(arena_height / cell)))
+        buckets = [[] for _ in range(self.cols * self.rows)]
+        for idx, (l, t, r, b) in enumerate(rects):
+            c0 = max(0, min(self.cols - 1, int(l / cell)))
+            c1 = max(0, min(self.cols - 1, int((r - 1e-9) / cell)))
+            r0 = max(0, min(self.rows - 1, int(t / cell)))
+            r1 = max(0, min(self.rows - 1, int((b - 1e-9) / cell)))
+            for rr in range(r0, r1 + 1):
+                base = rr * self.cols
+                for cc in range(c0, c1 + 1):
+                    buckets[base + cc].append(idx)
+        self.buckets = buckets
+        self.marks = [0] * len(rects)
+        self.stamp = 0
 
-    def __init__(self, arena, rules):
-        from collections import deque
-        from math import atan2, cos, hypot, pi, sin, tau
-        from tankarena_geometry import Walls, sweep_circle
+    def _gather(self, min_x, min_y, max_x, max_y):
+        cell = self.cell
+        c0 = int(min_x / cell)
+        c1 = int(max_x / cell)
+        r0 = int(min_y / cell)
+        r1 = int(max_y / cell)
+        cols = self.cols
+        rows = self.rows
+        if c0 < 0:
+            c0 = 0
+        elif c0 >= cols:
+            c0 = cols - 1
+        if c1 < 0:
+            c1 = 0
+        elif c1 >= cols:
+            c1 = cols - 1
+        if r0 < 0:
+            r0 = 0
+        elif r0 >= rows:
+            r0 = rows - 1
+        if r1 < 0:
+            r1 = 0
+        elif r1 >= rows:
+            r1 = rows - 1
+        if c0 > c1 or r0 > r1:
+            return []
+        self.stamp += 1
+        if self.stamp > 1000000000:
+            self.marks = [0] * len(self.marks)
+            self.stamp = 1
+        st = self.stamp
+        marks = self.marks
+        buckets = self.buckets
+        cols = self.cols
+        out = []
+        for rr in range(r0, r1 + 1):
+            base = rr * cols
+            for cc in range(c0, c1 + 1):
+                for idx in buckets[base + cc]:
+                    if marks[idx] != st:
+                        marks[idx] = st
+                        out.append(idx)
+        return out
 
-        self._atan2 = atan2
-        self._cos = cos
-        self._hypot = hypot
-        self._pi = pi
-        self._sin = sin
-        self._tau = tau
-        self._sweep_circle = sweep_circle
+    def sweep(self, x, y, dx, dy, radius=0.0):
+        '''Mirror tankarena_geometry.Walls.sweep with an accelerated candidate set.'''
+        if dx * dx + dy * dy <= EPS * EPS:
+            return None
+        if x <= x + dx:
+            rx0, rx1 = x, x + dx
+        else:
+            rx0, rx1 = x + dx, x
+        if y <= y + dy:
+            ry0, ry1 = y, y + dy
+        else:
+            ry0, ry1 = y + dy, y
+        cand = self._gather(rx0 - radius - EPS, ry0 - radius - EPS,
+                            rx1 + radius + EPS, ry1 + radius + EPS)
+        if not cand:
+            return None
+        best = INF
+        normals = []
 
-        self.width = float(arena["width"])
-        self.height = float(arena["height"])
-        self.cell = float(arena.get("cell_size", 80))
-        self.wall_hw = float(arena.get("wall_width", 6)) * 0.5
-        self.walls = Walls(arena["walls"], float(arena.get("wall_width", 6)))
+        def add(tt, nx, ny):
+            nonlocal best, normals
+            if tt < best - EPS:
+                best = tt
+                normals = [(nx, ny)]
+            elif abs(tt - best) <= EPS:
+                if tt < best:
+                    best = tt
+                if (nx, ny) not in normals:
+                    normals.append((nx, ny))
 
-        self.tps = float(rules["ticks_per_second"])
-        self.dt = 1.0 / self.tps
-        tank = rules["tank"]
-        bullet = rules["bullet"]
-        power = rules.get("powerups", {})
-        self.tank_r = float(tank["radius"])
-        self.muzzle_offset = float(tank["muzzle_offset"])
-        self.mr = float(bullet["radius"])
-        self.hit_r = self.tank_r + self.mr
-        self.speed = float(power.get("guided_speed", tank["forward_speed"]))
-        self.turn_speed = float(power.get("guided_turn_speed", tank["turn_speed"]))
-        self.step_speed = self.speed * self.dt
-        self.turn_step = self.turn_speed * self.dt
-        self.life_ticks = int(power.get("guided_life_ticks", 360))
+        rects = self.rects
+        for idx in cand:
+            l, t, r, b = rects[idx]
+            if (rx0 > r + radius + EPS or rx1 < l - radius - EPS or
+                    ry0 > b + radius + EPS or ry1 < t - radius - EPS):
+                continue
+            if radius:
+                if abs(dx) > EPS:
+                    face = l - radius if dx > 0 else r + radius
+                    tt = (face - x) / dx
+                    if -EPS <= tt <= 1.0 + EPS and t - EPS <= y + tt * dy <= b + EPS:
+                        add(tt, -1.0 if dx > 0 else 1.0, 0.0)
+                if abs(dy) > EPS:
+                    face = t - radius if dy > 0 else b + radius
+                    tt = (face - y) / dy
+                    if -EPS <= tt <= 1.0 + EPS and l - EPS <= x + tt * dx <= r + EPS:
+                        add(tt, 0.0, -1.0 if dy > 0 else 1.0)
+                for cx, sx in ((l, -1.0), (r, 1.0)):
+                    for cy, sy in ((t, -1.0), (b, 1.0)):
+                        tt = sweep_circle(x, y, dx, dy, cx, cy, radius, overlap=False)
+                        if tt is None:
+                            continue
+                        nx = x + tt * dx - cx
+                        ny = y + tt * dy - cy
+                        if sx * nx < -EPS or sy * ny < -EPS or nx * dx + ny * dy >= -EPS:
+                            continue
+                        length = hypot(nx, ny)
+                        if length > EPS:
+                            add(tt, nx / length, ny / length)
+            else:
+                if ((abs(dx) <= EPS and not (l + EPS < x < r - EPS)) or
+                        (abs(dy) <= EPS and not (t + EPS < y < b - EPS))):
+                    continue
+                if abs(dx) <= EPS:
+                    near_x, far_x = -INF, INF
+                elif dx < 0:
+                    near_x, far_x = (r - x) / dx, (l - x) / dx
+                else:
+                    near_x, far_x = (l - x) / dx, (r - x) / dx
+                if abs(dy) <= EPS:
+                    near_y, far_y = -INF, INF
+                elif dy < 0:
+                    near_y, far_y = (b - y) / dy, (t - y) / dy
+                else:
+                    near_y, far_y = (t - y) / dy, (b - y) / dy
+                enter = near_x if near_x > near_y else near_y
+                exit_ = far_x if far_x < far_y else far_y
+                if not (-EPS <= enter <= 1.0 + EPS) or exit_ <= enter + EPS:
+                    continue
+                if abs(enter - near_x) <= EPS:
+                    add(enter, -1.0 if dx > 0 else 1.0, 0.0)
+                if abs(enter - near_y) <= EPS:
+                    add(enter, 0.0, -1.0 if dy > 0 else 1.0)
+        if not normals:
+            return None
+        if best < 0.0:
+            best = 0.0
+        elif best > 1.0:
+            best = 1.0
+        return best, tuple(normals)
 
+    def contains(self, x, y, radius=0.0):
+        pad = radius if radius > 0 else 0.0
+        cand = self._gather(x - pad - EPS, y - pad - EPS, x + pad + EPS, y + pad + EPS)
+        for idx in cand:
+            l, t, r, b = self.rects[idx]
+            if l + EPS < x < r - EPS and t + EPS < y < b - EPS:
+                return True
+            if radius > EPS:
+                dx = l - x if x < l else (x - r if x > r else 0.0)
+                dy = t - y if y < t else (y - b if y > b else 0.0)
+                if dx * dx + dy * dy < (radius - EPS) ** 2:
+                    return True
+        return False
+
+    def clear(self, x, y, target_x, target_y, radius=0.0):
+        return not (self.contains(x, y, radius) or
+                    self.contains(target_x, target_y, radius) or
+                    self.sweep(x, y, target_x - x, target_y - y, radius) is not None)
+
+
+def build_grid(walls, cols, rows, cell):
+    n = cols * rows
+    centers = [((c % cols + 0.5) * cell, (c // cols + 0.5) * cell) for c in range(n)]
+    adj = [[] for _ in range(n)]
+    for c in range(n):
+        col = c % cols
+        row = c // cols
+        x, y = centers[c]
+        if col + 1 < cols and walls.clear(x, y, x + cell, y, 0.0):
+            adj[c].append(c + 1)
+            adj[c + 1].append(c)
+        if row + 1 < rows and walls.clear(x, y, x, y + cell, 0.0):
+            adj[c].append(c + cols)
+            adj[c + cols].append(c)
+    dist = []
+    for src in range(n):
+        row = [-1] * n
+        row[src] = 0
+        queue = deque([src])
+        while queue:
+            u = queue.popleft()
+            du = row[u] + 1
+            for v in adj[u]:
+                if row[v] < 0:
+                    row[v] = du
+                    queue.append(v)
+        dist.append(row)
+    return centers, adj, dist
+
+
+class Strategy:
+    def __init__(self, initial, rng):
+        self.self_id = int(initial.get('self_id', 0))
+        self.rng = rng
+        arena = initial.get('arena') or {}
+        rules = initial.get('rules') or {}
+        self.width = float(arena.get('width', 1120))
+        self.height = float(arena.get('height', 640))
+        self.cell = float(arena.get('cell_size', 80))
+        self.wall_width = float(arena.get('wall_width', 6))
+        self.walls = FastWalls(arena.get('walls', []), self.wall_width,
+                               self.width, self.height, self.cell)
         self.cols = max(1, int(round(self.width / self.cell)))
         self.rows = max(1, int(round(self.height / self.cell)))
-        n = self.cols * self.rows
-        self.cx = [((c % self.cols) + 0.5) * self.cell for c in range(n)]
-        self.cy = [((c // self.cols) + 0.5) * self.cell for c in range(n)]
-        adj = [[] for _ in range(n)]
-        for c in range(n):
-            col, row = c % self.cols, c // self.cols
-            if col + 1 < self.cols:
-                nb = c + 1
-                if self.walls.clear(self.cx[c], self.cy[c], self.cx[nb], self.cy[nb]):
-                    adj[c].append(nb)
-                    adj[nb].append(c)
-            if row + 1 < self.rows:
-                nb = c + self.cols
-                if self.walls.clear(self.cx[c], self.cy[c], self.cx[nb], self.cy[nb]):
-                    adj[c].append(nb)
-                    adj[nb].append(c)
-        self.dist = []
-        self.nxt = []
-        for src in range(n):
-            d = [999] * n
-            nxt = [-1] * n
-            d[src] = 0
-            nxt[src] = src
-            q = deque([src])
-            while q:
-                u = q.popleft()
-                du = d[u] + 1
-                for v in adj[u]:
-                    if d[v] == 999:
-                        d[v] = du
-                        nxt[v] = v if u == src else nxt[u]
-                        q.append(v)
-            self.dist.append(d)
-            self.nxt.append(nxt)
+        self.tps = float(rules.get('ticks_per_second', 60))
+        self.dt = 1.0 / self.tps
+        self.round_ticks = int(rules.get('round_limit_ticks', 10800))
+        self.finish_buffer = int(rules.get('finish_buffer_ticks', 60))
+        self.powerups_enabled = bool(rules.get('powerups_enabled', True))
+        tank = rules.get('tank') or {}
+        bullet = rules.get('bullet') or {}
+        power = rules.get('powerups') or {}
+        self.tank_r = float(tank.get('radius', 14))
+        self.muzzle_offset = float(tank.get('muzzle_offset', 19))
+        self.forward_speed = float(tank.get('forward_speed', 205))
+        self.reverse_speed = float(tank.get('reverse_speed', 205))
+        self.turn_speed = float(tank.get('turn_speed', 6.2))
+        self.turn_step = self.turn_speed * self.dt
+        self.bullet_r = float(bullet.get('radius', 2.0))
+        self.bullet_speed = float(bullet.get('speed', 360))
+        self.bullet_life = int(bullet.get('life_ticks', 360))
+        self.bullet_bounces = int(bullet.get('max_bounces', 12))
+        self.laser_bounces = int(power.get('laser_max_bounces', 12))
+        self.mag_size = int(bullet.get('magazine_size', 8))
+        self.burst_r = float(power.get('burst_radius', 4.0))
+        self.burst_speed = float(power.get('burst_speed', 290))
+        self.burst_life = int(power.get('burst_life_ticks', 108))
+        self.burst_bounces = int(power.get('burst_max_bounces', 8))
+        self.frag_count = int(power.get('burst_frag_count', 16))
+        self.frag_r = float(power.get('burst_frag_radius', 1.5))
+        self.frag_speed = float(power.get('burst_frag_speed', 460))
+        self.frag_life = int(power.get('burst_frag_life_ticks', 45))
+        self.frag_bounces = int(power.get('burst_frag_max_bounces', 3))
+        self.guided_speed = float(power.get('guided_speed', 240))
+        self.guided_turn = float(power.get('guided_turn_speed', 9.9))
+        self.guided_life = int(power.get('guided_life_ticks', 270))
+        self.shield_life = int(power.get('shield_life_ticks', 390))
+        self.box_life = int(power.get('box_life_ticks', 720))
+        self.box_r = float(power.get('box_radius', 6))
+        self.box_interval = int(power.get('box_interval_ticks', 600))
+        self.box_interval_max = int(power.get('box_interval_max_ticks', 840))
+        self.teams = initial.get('teams')
+        self.team_map = None
+        self.team_id = None
+        if isinstance(self.teams, (list, tuple)):
+            self.team_map = {i: team for i, team in enumerate(self.teams)}
+            if 0 <= self.self_id < len(self.teams):
+                self.team_id = self.teams[self.self_id]
+        elif isinstance(self.teams, dict):
+            self.team_map = {int(k): v for k, v in self.teams.items()}
+            self.team_id = self.team_map.get(self.self_id)
+        self.centers, self.adj, self.dist = build_grid(self.walls, self.cols, self.rows, self.cell)
+        self.cell_n = len(self.centers)
+        self.tick = -1
+        self.time_left = self.round_ticks
+        self.me = None
+        self.enemies = []
+        self.allies = []
+        self.tanks = []
+        self.projectiles = []
+        self.boxes = []
+        self.guided = None
+        self.own_burst = None
+        self.my_team = None
+        self.box_seen = {}
+        self.box_commit = None
+        self.enemy_guess = {}
+        self.last_move = 0
+        self.last_turn = 0
+        self.item_prev = None
+        self.item_ticks = 0
+        self.position_history = []
+        self.last_controls = (0, 0)
+        self.error_count = 0
+        self.decisions = 0
+        self.latency_sum = 0.0
+        self.latency_max = 0.0
+        self.burst_launch_tick = -1000
+        self.retreating = False
+        self.retreat_cell = None
+        self.retreat_until = 0
+        self.survive_cell = None
+        self.survive_until = 0
 
-        self._segments = [
-            (min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))
-            for x1, y1, x2, y2 in arena["walls"]
-        ]
-
+    # ------------------------------------------------------------------
+    # Observation maintenance
+    # ------------------------------------------------------------------
     def _cell_of(self, x, y):
         c = int(x // self.cell)
         r = int(y // self.cell)
@@ -164,2069 +375,1321 @@ class _SharedGuidedAutopilot:
             r = self.rows - 1
         return r * self.cols + c
 
-    def _ang_diff(self, target, angle):
-        return (target - angle + self._pi) % self._tau - self._pi
-
-    def _min_wall_dist(self, x, y):
-        best = 999.0
-        hw = self.wall_hw
-        hypot = self._hypot
-        for ax, ay, bx, by in self._segments:
-            cx = ax if x < ax else (bx if x > bx else x)
-            cy = ay if y < ay else (by if y > by else y)
-            d = hypot(x - cx, y - cy) - hw
-            if d < best:
-                best = d
-        return best
-
-    def _path_dist(self, x, y, gx, gy, goal_cell):
-        c = self._cell_of(x, y)
-        if c == goal_cell:
-            return self._hypot(gx - x, gy - y)
-        d_cells = self.dist[c][goal_cell]
-        if d_cells >= 999:
-            return self._hypot(gx - x, gy - y) + 400.0
-        nb = self.nxt[c][goal_cell]
-        return (d_cells - 1) * self.cell + self._hypot(self.cx[nb] - x, self.cy[nb] - y)
-
-    def _pick_target(self, x, y, enemies):
-        sc = self._cell_of(x, y)
-        best = None
-        best_cost = 1e18
-        for enemy in enemies:
-            ex, ey, evx, evy, shield = enemy
-            ec = self._cell_of(ex, ey)
-            cost = self.dist[sc][ec] * self.cell + self._hypot(ex - x, ey - y) * 0.25
-            if shield > 25:
-                cost += 140.0
-            if cost < best_cost:
-                best_cost = cost
-                best = enemy
-        return best
-
-    def _waypoint(self, x, y, target):
-        tx, ty, tvx, tvy, _ = target
-        if self.walls.clear(x, y, tx, ty, self.mr + 2.0):
-            lead_t = min(0.35, self._hypot(tx - x, ty - y) / max(1.0, self.speed))
-            lx, ly = tx + tvx * lead_t, ty + tvy * lead_t
-            if (self.walls.clear(tx, ty, lx, ly, self.tank_r - 2.0)
-                    and self.walls.clear(x, y, lx, ly, self.mr + 2.0)):
-                return lx, ly
-            return tx, ty
-        c = self._cell_of(x, y)
-        goal = self._cell_of(tx, ty)
-        if c == goal or self.dist[c][goal] >= 999:
-            return tx, ty
-        path = []
-        cur = c
-        while cur != goal and len(path) < 16:
-            cur = self.nxt[cur][goal]
-            if cur < 0:
-                break
-            path.append(cur)
-        if not path:
-            return tx, ty
-        chosen = (self.cx[path[0]], self.cy[path[0]])
-        for cell in path:
-            px, py = self.cx[cell], self.cy[cell]
-            if self.walls.clear(x, y, px, py, self.mr + 8.0):
-                chosen = (px, py)
-            else:
-                break
-        return chosen
-
-    def can_launch(self, x, y, angle, enemies):
-        if not enemies:
+    def _is_ally(self, tank):
+        if self.team_map is not None:
+            tid = int(tank.get('id', -1))
+            if tid in self.team_map and self.self_id in self.team_map:
+                return self.team_map[tid] == self.team_map[self.self_id]
             return False
-        mx = x + self._cos(angle) * self.muzzle_offset
-        my = y + self._sin(angle) * self.muzzle_offset
-        if not self.walls.clear(x, y, mx, my, self.mr):
+        if self.my_team is None:
             return False
-        target = self._pick_target(mx, my, enemies)
-        if target is None:
+        return tank.get('team') == self.my_team
+
+    def _is_ally_id(self, seat):
+        try:
+            seat = int(seat)
+        except Exception:
             return False
-        goal_cell = self._cell_of(target[0], target[1])
-        max_reach = self.speed * (self.life_ticks * self.dt) * 0.85
-        if self._path_dist(mx, my, target[0], target[1], goal_cell) > max_reach:
+        if self.team_map is not None and self.self_id in self.team_map:
+            return self.team_map.get(seat) == self.team_map.get(self.self_id)
+        if self.my_team is None:
             return False
-        walls = self.walls
-        sweep_circle = self._sweep_circle
-        cos, sin, tau = self._cos, self._sin, self._tau
-        step_speed, turn_step, mr, hit_r, dt = self.step_speed, self.turn_step, self.mr, self.hit_r, self.dt
-        for t1, k1, t2 in self._PRIMS:
-            px, py, pa = mx, my, angle
-            crashed = False
-            for step in range(18):
-                tn = t1 if step < k1 else t2
-                pa = (pa + tn * turn_step) % tau
-                dx = cos(pa) * step_speed
-                dy = sin(pa) * step_speed
-                wall = walls.sweep(px, py, dx, dy, mr)
-                wf = wall.fraction if wall is not None else 2.0
-                for ex, ey, evx, evy, _ in enemies:
-                    hf = sweep_circle(px, py, dx, dy, ex + evx * (step * dt), ey + evy * (step * dt), hit_r)
-                    if hf is not None and hf < wf - 1e-8:
-                        return True
-                if wall is not None:
-                    crashed = True
-                    break
-                px += dx
-                py += dy
-            if not crashed:
-                return True
+        for tank in self.tanks:
+            if int(tank.get('id', -1)) == seat:
+                return tank.get('team') == self.my_team
         return False
 
-    def choose_turn(self, shot, enemies):
-        if not enemies:
-            return 0
-        gx = float(shot["x"])
-        gy = float(shot["y"])
-        ga = float(shot["angle"])
-        horizon = min(18, max(1, int(shot.get("life_ticks", 18))))
-        target = self._pick_target(gx, gy, enemies)
-        if target is None:
-            return 0
-        tx, ty = target[0], target[1]
-        goal_cell = self._cell_of(tx, ty)
-        wx, wy = self._waypoint(gx, gy, target)
-        start_d = self._path_dist(gx, gy, tx, ty, goal_cell)
-
-        walls = self.walls
-        sweep_circle = self._sweep_circle
-        cos, sin, atan2, tau = self._cos, self._sin, self._atan2, self._tau
-        step_speed, turn_step, mr, hit_r, dt = self.step_speed, self.turn_step, self.mr, self.hit_r, self.dt
-        best_turn = 0
-        best_val = -1e18
-        for t1, k1, t2 in self._PRIMS:
-            x, y, a = gx, gy, ga
-            crashed = False
-            crash_step = horizon
-            hit_step = -1
-            hit_unshielded = False
-            for step in range(horizon):
-                tn = t1 if step < k1 else t2
-                a = (a + tn * turn_step) % tau
-                dx = cos(a) * step_speed
-                dy = sin(a) * step_speed
-                wall = walls.sweep(x, y, dx, dy, mr)
-                wf = wall.fraction if wall is not None else 2.0
-                best_hf = wf
-                for ex, ey, evx, evy, shield in enemies:
-                    hf = sweep_circle(x, y, dx, dy, ex + evx * (step * dt), ey + evy * (step * dt), hit_r)
-                    if hf is not None and hf < best_hf - 1e-8:
-                        best_hf = hf
-                        hit_step = step
-                        hit_unshielded = (shield <= step)
-                if hit_step >= 0:
-                    x += dx * best_hf
-                    y += dy * best_hf
-                    break
-                if wall is not None:
-                    crashed = True
-                    crash_step = step
-                    x += dx * wf
-                    y += dy * wf
-                    break
-                x += dx
-                y += dy
-            end_d = self._path_dist(x, y, tx, ty, goal_cell)
-            if hit_step >= 0:
-                val = 6000.0 - hit_step * 45.0 + (200.0 if hit_unshielded else 0.0)
-            elif crashed:
-                val = -10000.0 + crash_step * 90.0 + (start_d - end_d) * 0.5
-            else:
-                desired = atan2(wy - y, wx - x)
-                err = abs(self._ang_diff(desired, a))
-                val = (start_d - end_d) * 6.0 - err * 28.0
-                if walls.sweep(x, y, cos(a) * 16.0, sin(a) * 16.0, mr) is not None:
-                    val -= 60.0
-                wd = self._min_wall_dist(x, y)
-                if wd < 14.0:
-                    val -= (14.0 - wd) * 10.0
-                if t1 == 0 and err < 0.12:
-                    val += 0.5
-            if val > best_val:
-                best_val = val
-                best_turn = t1
-        return best_turn
-
-    def launch_turn(self, x, y, angle, enemies):
-        mx = x + self._cos(angle) * self.muzzle_offset
-        my = y + self._sin(angle) * self.muzzle_offset
-        return self.choose_turn({"x": mx, "y": my, "angle": angle, "life_ticks": self.life_ticks}, enemies)
-
-
-class Strategy:
-    """Stateful policy.  One instance per process / per simulated seat."""
-
-    def __init__(self, initial, rng):
-        self.rng = rng
-        self.self_id = int(initial["self_id"])
-        self.match_id = initial.get("match_id", "")
-        self.rules = initial["rules"]
-        self.arena = initial["arena"]
-        self.width = float(self.arena["width"])
-        self.height = float(self.arena["height"])
-        self.cell_size = float(self.arena.get("cell_size", 80))
-        self.wall_width = float(self.arena.get("wall_width", 6))
-        self.walls = Walls(self.arena["walls"], self.wall_width)
-
-        tank_rules = self.rules["tank"]
-        bullet_rules = self.rules["bullet"]
-        power_rules = self.rules.get("powerups", {})
-        self.radius = float(tank_rules["radius"])
-        self.muzzle_offset = float(tank_rules["muzzle_offset"])
-        self.speed = float(tank_rules["forward_speed"])
-        self.reverse_speed = float(tank_rules.get("reverse_speed", self.speed))
-        self.turn_speed = float(tank_rules["turn_speed"])
-        self.ticks_per_second = float(self.rules.get("ticks_per_second", 60))
-        self.turn_step = self.turn_speed / self.ticks_per_second
-        self.step_forward = self.speed / self.ticks_per_second
-        self.step_reverse = self.reverse_speed / self.ticks_per_second
-        self.bullet_speed = float(bullet_rules["speed"])
-        self.bullet_radius = float(bullet_rules["radius"])
-        self.bullet_life = int(bullet_rules["life_ticks"])
-        self.max_bounces = int(bullet_rules["max_bounces"])
-        self.magazine_size = int(bullet_rules.get("magazine_size", 8))
-        self.round_ticks = int(self.rules.get("round_limit_ticks", 10800))
-        self.powerups_enabled = bool(self.rules.get("powerups_enabled", False))
-        self.power = power_rules
-        self.box_cooldown = 12
-        self.laser_bounces = int(power_rules.get("laser_max_bounces", 12))
-        self.guided_life = int(power_rules.get("guided_life_ticks", 360))
-        self.shield_life = int(power_rules.get("shield_life_ticks", 480))
-        self.burst_radius = float(power_rules.get("burst_radius", 4.0))
-        self.burst_bounces = int(power_rules.get("burst_max_bounces", 8))
-        self.frag_radius = float(power_rules.get("burst_frag_radius", 1.5))
-        self.frag_bounces = int(power_rules.get("burst_frag_max_bounces", 3))
-        self.box_radius = float(power_rules.get("box_radius", 6))
-
-        self.cols = max(1, int(round(self.width / self.cell_size)))
-        self.rows = max(1, int(round(self.height / self.cell_size)))
-        self.cell_count = self.cols * self.rows
-        self.centers = [
-            ((cell % self.cols + 0.5) * self.cell_size,
-             (cell // self.cols + 0.5) * self.cell_size)
-            for cell in range(self.cell_count)
-        ]
-        self.neighbors = self._build_graph()
-        self.cell_path_cache = {}
-        self.guided_autopilot = _SharedGuidedAutopilot(self.arena, self.rules)
-
-        self.tick = -1
-        self.me = None
-        self.enemies = []
-        self.projectiles = []
-        self.guided = None
-        self.boxes = []
-        self.mine_memory = {}          # id -> (x, y, owner, arm_at)
-        self.own_bullet_segments = []
-        self.vision_mines = set()
-        self.box_memory = {}           # id -> (kind, x, y)
-        self.enemy_item_guess = {}     # enemy id -> item kind
-        self.enemy_last_item = {}
-        self.target_id = None
-        self.target_lock = 0
-        self.route = []
-        self.route_goal = None
-        self.route_tick = -999
-        self.route_blocked = ()
-        self.dodge_action = None
-        self.dodge_until = -1
-        self.last_controls = (0, 0)
-        self.stuck_counter = 0
-        self.last_positions = []
-        self.last_mine_place = -999
-        self.mine_hold_since = -999
-        self.was_mine_item = False
-        self.last_shot_tick = -999
-        self.aim_factor_index = 0
-        self.aim_factors = (1.0, 0.6, 0.3)
-        self.laser_aim_angle = None
-        self.laser_aim_tick = -99
-        self.los_until = -1
-        self.los_target_id = None
-        self.mode = "hunt"
-        self.latencies = []
-        self.last_error = None
-        self.error_streak = 0
-        self._deadline = 0.0
-
-    # ------------------------------------------------------------------
-    # Initial map analysis
-    # ------------------------------------------------------------------
-    def _build_graph(self):
-        neighbours = [[] for _ in range(self.cell_count)]
-        clearance = self.radius + 1.5
-        for cell in range(self.cell_count):
-            x, y = self.centers[cell]
-            col, row = cell % self.cols, cell // self.cols
-            if col + 1 < self.cols:
-                other = cell + 1
-                if self.walls.clear(x, y, *self.centers[other], clearance):
-                    neighbours[cell].append(other)
-                    neighbours[other].append(cell)
-            if row + 1 < self.rows:
-                other = cell + self.cols
-                if self.walls.clear(x, y, *self.centers[other], clearance):
-                    neighbours[cell].append(other)
-                    neighbours[other].append(cell)
-        return neighbours
-
-    def cell_of(self, x, y):
-        col = clamp(int(x // self.cell_size), 0, self.cols - 1)
-        row = clamp(int(y // self.cell_size), 0, self.rows - 1)
-        return row * self.cols + col
-
-    def _blocked_cells(self):
-        """Cells whose 80x80 square comes too close to a remembered mine.
-
-        A mine is often laid exactly on a cell boundary; testing only cell
-        centres would miss it, which is how a tank drives straight over a
-        hidden mine it has correctly remembered.
-        """
-        blocked = set()
-        margin = self.radius + 9.0
-        half = self.cell_size * 0.5
-        for _, (mx, my, _, _) in self.mine_memory.items():
-            for cell, (x, y) in enumerate(self.centers):
-                nx = clamp(mx, x - half, x + half)
-                ny = clamp(my, y - half, y + half)
-                if dist2(nx, ny, mx, my) < margin * margin:
-                    blocked.add(cell)
-        return blocked
-
-    def _segment_mine_clear(self, ax, ay, bx, by, margin=25.0):
-        for _, (mx, my, _, _) in self.mine_memory.items():
-            if segment_point_distance(ax, ay, bx, by, mx, my) < margin:
-                return False
-        return True
-
-    def _build_own_bullet_paths(self):
-        """Full residual trajectories of our cannon rounds.
-
-        A round may legally hit its owner after one bounce.  Knowing the entire
-        remaining path lets the hull refuse to walk into its own ricochet,
-        rather than discovering the collision half a second too late.
-        """
-        segments = []
-        for shot in self.projectiles:
-            if (int(shot.get("owner_id", -1)) != self.self_id
-                    or shot.get("kind") != "bullet"):
+    def _update_boxes(self):
+        current = {}
+        for box in self.boxes:
+            current[int(box.get('id', -1))] = box
+        for bid, prev in self.box_seen.items():
+            if bid in current:
                 continue
-            x, y = float(shot["x"]), float(shot["y"])
-            angle = atan2(float(shot.get("vy", 0.0)), float(shot.get("vx", 0.0)))
-            dx, dy = cos(angle), sin(angle)
-            bounces = int(shot.get("bounces", 0))
-            life = int(shot.get("life_ticks", 0))
-            remaining = self.bullet_speed * max(0, life) / self.ticks_per_second
-            elapsed = 0.0
-            for _ in range(self.max_bounces + 1):
-                if remaining <= EPS:
-                    break
-                wall = self.walls.sweep(x, y, dx * remaining, dy * remaining,
-                                        self.bullet_radius)
-                travel = remaining if wall is None else remaining * wall.fraction
-                nx, ny = x + dx * travel, y + dy * travel
-                duration = travel / max(EPS, self.bullet_speed)
-                segments.append((x, y, nx, ny, elapsed, elapsed + duration))
-                elapsed += duration
-                if wall is None:
-                    break
-                x, y = nx, ny
-                if bounces >= self.max_bounces:
-                    break
-                bounces += 1
-                dx, dy = reflect_velocity(dx, dy, wall.normals)
-                length = hypot(dx, dy)
-                if length <= EPS:
-                    break
-                dx, dy = dx / length, dy / length
-                remaining -= travel
-        return segments
-
-    def _own_path_clearance(self, x, y):
-        if not self.own_bullet_segments:
-            return 120.0
-        best = 120.0
-        horizon = 1.7
-        for ax, ay, bx, by, t0, t1 in self.own_bullet_segments:
-            dx, dy = bx - ax, by - ay
-            length2 = dx * dx + dy * dy
-            if length2 <= EPS:
-                eta = t0
-                d = hypot(x - ax, y - ay)
-            else:
-                u = clamp(((x - ax) * dx + (y - ay) * dy) / length2, 0.0, 1.0)
-                d = hypot(x - (ax + u * dx), y - (ay + u * dy))
-                eta = t0 + (t1 - t0) * u
-            # Only the part of the path the round will actually sweep inside
-            # the reaction horizon constrains movement.  Treating all twelve
-            # future bounces as an instantaneous wall would park the tank.
-            if eta <= horizon:
-                clearance = d - (self.radius + 1.0)
-                if clearance < best:
-                    best = clearance
-        return best
-
-    def find_path(self, goal_cell, force=False):
-        start = self.cell_of(self.me["x"], self.me["y"])
-        goal_cell = int(clamp(goal_cell, 0, self.cell_count - 1))
-        blocked = self._blocked_cells()
-        blocked.discard(start)
-        blocked.discard(goal_cell)
-        key = (start, goal_cell, tuple(sorted(blocked)))
-        if not force and key == self.cell_path_cache.get("key"):
-            return list(self.cell_path_cache.get("path", []))
-        if start == goal_cell:
-            path = [start]
-        else:
-            path = self._astar(start, goal_cell, blocked)
-            if path is None:
-                path = self._astar(start, goal_cell, set())
-            if path is None:
-                path = [start]
-        self.cell_path_cache = {"key": key, "path": list(path)}
-        return path
-
-    def _astar(self, start, goal, blocked):
-        if start == goal:
-            return [start]
-        open_heap = [(0, 0, start)]
-        came = {}
-        cost = {start: 0}
-        closed = set()
-        while open_heap:
-            _, g, cell = heapq.heappop(open_heap)
-            if cell in closed:
+            try:
+                life = int(prev.get('life_ticks', 0))
+            except Exception:
+                life = 0
+            if life <= 3:
                 continue
-            if cell == goal:
-                path = [cell]
-                while cell in came:
-                    cell = came[cell]
-                    path.append(cell)
-                path.reverse()
-                return path
-            closed.add(cell)
-            for nxt in self.neighbors[cell]:
-                if nxt in blocked or nxt in closed:
+            kind = prev.get('kind')
+            bx = float(prev.get('x', 0.0))
+            by = float(prev.get('y', 0.0))
+            if self.me is not None and self.me.get('item') == kind:
+                if hypot(float(self.me.get('x', 0.0)) - bx, float(self.me.get('y', 0.0)) - by) <= 42.0:
                     continue
-                ng = g + 1
-                if ng < cost.get(nxt, 10 ** 9):
-                    cost[nxt] = ng
-                    came[nxt] = cell
-                    h = abs(nxt % self.cols - goal % self.cols) + abs(nxt // self.cols - goal // self.cols)
-                    heapq.heappush(open_heap, (ng + h, ng, nxt))
-        return None
+            for e in self.enemies:
+                if hypot(float(e.get('x', 0.0)) - bx, float(e.get('y', 0.0)) - by) <= 34.0:
+                    self.enemy_guess[int(e.get('id', -1))] = (kind, self.tick)
+                    break
+        self.box_seen = current
 
-    def graph_distance(self, ax, ay, bx, by):
-        path = self._astar(self.cell_of(ax, ay), self.cell_of(bx, by), set())
-        return len(path) - 1 if path else 99
-
-    # ------------------------------------------------------------------
-    # Observation and memory
-    # ------------------------------------------------------------------
-    def observe(self, observation):
-        self.tick = int(observation.get("tick", self.tick + 1))
+    def _observe(self, obs):
+        self.tick = int(obs.get('tick', self.tick + 1))
+        self.time_left = int(obs.get('time_left_ticks', max(0, self.round_ticks - self.tick)))
+        tanks = obs.get('tanks') or []
         self.me = None
-        self.enemies = []
-        for tank in observation.get("tanks", []):
-            if int(tank["id"]) == self.self_id:
+        for tank in tanks:
+            if int(tank.get('id', -1)) == self.self_id:
                 self.me = tank
-            else:
-                self.enemies.append(tank)
+                break
         if self.me is None:
             return False
-        self.projectiles = list(observation.get("projectiles", []))
-        self.guided = observation.get("guided_projectile")
-        self.boxes = list(observation.get("boxes", []))
-        self.own_bullet_segments = self._build_own_bullet_paths()
-
-        alive_enemy_ids = {int(t["id"]) for t in self.enemies}
-
-        # Box books and opponent item inference.
-        seen = set()
-        for box in self.boxes:
-            bid = int(box["id"])
-            seen.add(bid)
-            self.box_memory[bid] = (box.get("kind"), float(box["x"]), float(box["y"]))
-        for bid, (kind, bx, by) in list(self.box_memory.items()):
-            if bid in seen:
+        self.my_team = self.me.get('team')
+        if self.team_map is not None and self.self_id in self.team_map:
+            self.my_team = self.team_map[self.self_id]
+        self.enemies = []
+        self.allies = []
+        for tank in tanks:
+            if int(tank.get('id', -1)) == self.self_id:
                 continue
-            # A crate that is no longer listed before its natural expiry was
-            # collected.  Attribute it to the nearest opponent if plausible.
-            for enemy in self.enemies:
-                if dist2(float(enemy["x"]), float(enemy["y"]), bx, by) < 48 * 48:
-                    self.enemy_item_guess[int(enemy["id"])] = kind
-            self.box_memory.pop(bid, None)
-        for enemy in self.enemies:
-            if float(enemy.get("shield_ticks", 0)) > 0:
-                self.enemy_item_guess[int(enemy["id"])] = "shield"
+            if self._is_ally(tank):
+                self.allies.append(tank)
+            else:
+                self.enemies.append(tank)
+        self.tanks = tanks
+        self.projectiles = list(obs.get('projectiles') or [])
+        self.boxes = list(obs.get('boxes') or [])
+        self.guided = obs.get('guided_projectile')
+        self.own_burst = obs.get('burst_projectile')
+        if self.guided is not None and int(self.guided.get('owner_id', self.self_id)) != self.self_id:
+            self.guided = None
+        if self.own_burst is not None and int(self.own_burst.get('owner_id', self.self_id)) != self.self_id:
+            self.own_burst = None
+        self._update_boxes()
         for shot in self.projectiles:
-            if shot.get("kind") == "guided" and int(shot.get("owner_id", -1)) != self.self_id:
-                self.enemy_item_guess[int(shot["owner_id"])] = "guided"
-
-        # Track our own displacement to detect a wall wedge.
-        self.last_positions.append((self.tick, float(self.me["x"]), float(self.me["y"])))
-        while len(self.last_positions) > 24:
-            self.last_positions.pop(0)
-
-        # Forget very old inferred items; they may already have been fired.
-        for eid, guess in list(self.enemy_item_guess.items()):
-            if eid not in alive_enemy_ids:
-                self.enemy_item_guess.pop(eid, None)
+            kind = shot.get('kind')
+            owner = int(shot.get('owner_id', -1))
+            if owner != self.self_id and kind == 'guided':
+                self.enemy_guess[owner] = ('guided', self.tick)
+        for enemy in self.enemies:
+            if int(enemy.get('shield_ticks', 0)) > 0:
+                self.enemy_guess[int(enemy.get('id', -1))] = ('shield', self.tick)
+        item = self.me.get('item')
+        if item is not None and item == self.item_prev:
+            self.item_ticks += 1
+        else:
+            self.item_ticks = 0
+        self.item_prev = item
+        alive_ids = {int(e.get('id', -1)) for e in self.enemies}
+        for eid in list(self.enemy_guess.keys()):
+            if eid not in alive_ids:
+                del self.enemy_guess[eid]
+        self.position_history.append((float(self.me.get('x', 0.0)), float(self.me.get('y', 0.0))))
+        if len(self.position_history) > 48:
+            self.position_history.pop(0)
         return True
 
     # ------------------------------------------------------------------
-    # Public decision entry point
+    # Geometry and prediction helpers
     # ------------------------------------------------------------------
-    def __call__(self, observation):
-        started = time.perf_counter()
-        self._deadline = started + 0.040
-        try:
-            if not self.observe(observation):
-                return self._idle()
-            action = self.decide()
-            self.error_streak = 0
-            # Strict protocol shape and values.
-            move = int(clamp(action.get("move", 0), -1, 1))
-            turn = int(clamp(action.get("turn", 0), -1, 1))
-            missile_move = int(clamp(action.get("missile_move", 0), -1, 1))
-            missile_turn = int(clamp(action.get("missile_turn", 0), -1, 1))
-            fire = bool(action.get("fire", False))
-            remaining = max(1, int(observation.get("time_left_ticks", 1)))
-            hold = int(clamp(action.get("hold_ticks", 1), 1, remaining))
-            return {"move": move, "turn": turn, "fire": fire,
-                    "hold_ticks": hold, "missile_move": missile_move,
-                    "missile_turn": missile_turn}
-        except Exception as exc:
-            self.last_error = repr(exc)
-            self.error_streak += 1
-            if self.error_streak >= 2:
-                return self._fallback_action()
-            return self._idle(observation)
-        finally:
-            elapsed = (time.perf_counter() - started) * 1000.0
-            self.latencies.append(elapsed)
-            if len(self.latencies) > 200:
-                del self.latencies[:100]
-
-    def _idle(self, observation=None):
-        return {"move": 0, "turn": 0, "fire": False, "hold_ticks": 1,
-                "missile_move": 0, "missile_turn": 0}
-
-    def _fallback_action(self):
-        """Last-resort motor policy if an advanced planner throws.
-
-        It deliberately uses only arithmetic on the current observation, so a
-        deterministic bug in the high-level planner cannot freeze the tank for
-        the rest of the round.
-        """
-        if not self.me:
-            return self._idle()
-        if not self.enemies:
-            return self._idle()
-        x, y = float(self.me["x"]), float(self.me["y"])
-        enemy = min(self.enemies, key=lambda e: dist2(x, y, float(e["x"]), float(e["y"])))
-        desired = atan2(float(enemy["y"]) - y, float(enemy["x"]) - x)
-        err = angle_diff(desired, float(self.me["angle"]))
-        turn = 0 if abs(err) < 0.05 else (1 if err > 0 else -1)
-        d = dist(x, y, float(enemy["x"]), float(enemy["y"]))
-        move = 1 if d > 220 else (-1 if d < 105 else 0)
-        return {"move": move, "turn": turn, "fire": False, "hold_ticks": 1,
-                "missile_move": 0, "missile_turn": 0}
-
-    # ------------------------------------------------------------------
-    # Small geometry helpers
-    # ------------------------------------------------------------------
-    def muzzle(self, x, y, angle, radius=None):
-        r = self.bullet_radius if radius is None else radius
+    def _muzzle(self, x, y, angle, radius):
         mx = x + cos(angle) * self.muzzle_offset
         my = y + sin(angle) * self.muzzle_offset
-        if self.walls.clear(x, y, mx, my, r):
+        if self.walls.clear(x, y, mx, my, radius):
             return mx, my
         return None
 
-    def lead_target(self, enemy, speed=None, origin=None, factor=1.0):
-        speed = self.bullet_speed if speed is None else speed
-        if origin is None:
-            mx, my = float(self.me["x"]), float(self.me["y"])
+    def _aim_angle(self, x, y, attack):
+        ex = attack['ex'] + attack['vx'] * self.dt
+        ey = attack['ey'] + attack['vy'] * self.dt
+        speed = attack['speed']
+        if speed is None:
+            return atan2(ey - y, ex - x)
+        t = 0.0
+        for _ in range(4):
+            px = ex + attack['vx'] * t
+            py = ey + attack['vy'] * t
+            t = hypot(px - x, py - y) / speed
+        if t > 1.3:
+            t = 1.3
+        px = ex + attack['vx'] * t
+        py = ey + attack['vy'] * t
+        return atan2(py - y, px - x)
+
+    def _aim_target(self, target):
+        ex = float(target.get('x', 0.0))
+        ey = float(target.get('y', 0.0))
+        tvx = float(target.get('vx', 0.0))
+        tvy = float(target.get('vy', 0.0))
+        item = self.me.get('item') if self.me is not None else None
+        if item == 'laser':
+            aim_speed = None
+        elif item == 'burst':
+            aim_speed = self.burst_speed
+        elif item == 'guided':
+            aim_speed = self.guided_speed
         else:
-            mx, my = origin
-        ex, ey = float(enemy["x"]), float(enemy["y"])
-        evx, evy = float(enemy.get("vx", 0.0)), float(enemy.get("vy", 0.0))
-        px, py = ex, ey
-        for _ in range(3):
-            t = dist(mx, my, px, py) / max(1.0, speed)
-            px, py = ex + evx * t * factor, ey + evy * t * factor
-        return px, py
-
-    def direct_shot(self, angle, enemy, lead=None):
-        """True if firing at ``angle`` from the (already moved) pose hits."""
-        mx, my = self.muzzle(float(self.me["x"]), float(self.me["y"]), angle)
-        if mx is None:
-            return False
-        if lead is None:
-            px, py = self.lead_target(enemy)
+            aim_speed = self.bullet_speed
+        if int(self.me.get('shield_ticks', 0)) > 0:
+            ideal = 150.0
+        elif int(target.get('shield_ticks', 0)) > 0:
+            ideal = 330.0
+        elif item == 'laser':
+            ideal = 190.0
+        elif len(self.enemies) >= 3:
+            ideal = 245.0
         else:
-            px, py = lead
-        # The target is a disc; a ray through its centre is sufficient because
-        # the muzzle is outside the target.  A 1.5-unit safety margin avoids
-        # grazing shots that a moving target would slip past.
-        if not self.walls.clear(mx, my, px, py, self.bullet_radius + 0.5):
-            return False
-        travel = hypot(px - mx, py - my)
-        aim = atan2(py - my, px - mx)
-        lateral = abs(angle_diff(angle, aim)) * travel
-        return lateral <= self.radius + self.bullet_radius - 2.0
+            ideal = 215.0
+        return {'ex': ex, 'ey': ey, 'vx': tvx, 'vy': tvy,
+                'speed': aim_speed, 'ideal': ideal, 'target': target}
 
-    def _trace_ray(self, x, y, angle, radius, max_bounces, include_owner_after=1,
-                   targets=None, max_distance=None):
-        """Trace a straight/reflected ray, returning a target hit and path.
-
-        Uses the same continuous collision ordering as the referee: a target
-        exactly at a wall contact is not hit (the wall is processed first).
-        """
-        if targets is None:
-            targets = []
-        if max_distance is None:
-            max_distance = (max_bounces + 1) * hypot(self.width, self.height)
-        dx, dy = cos(angle), sin(angle)
-        px, py = x, y
-        travelled = 0.0
-        bounces = 0
-        points = [(px, py)]
-        owner_id = self.self_id
-        for _ in range(max_bounces + 2):
-            remain = max_distance - travelled
-            if remain <= EPS:
-                return None, points
-            wall = self.walls.sweep(px, py, dx * remain, dy * remain, radius)
-            wall_t = wall.fraction if wall is not None else 1.0
-            hit_t, hit_targets = 1.0, []
-            for target in targets:
-                tid = int(target["id"])
-                if tid == owner_id and bounces < include_owner_after:
-                    continue
-                t = sweep_circle(px, py, dx * remain, dy * remain,
-                                 float(target["x"]), float(target["y"]),
-                                 radius + self.radius)
-                if t is None or t >= wall_t - EPS:
-                    continue
-                if t < hit_t - EPS:
-                    hit_t, hit_targets = t, [tid]
-                elif abs(t - hit_t) <= EPS:
-                    hit_targets.append(tid)
-            if hit_targets:
-                px += dx * remain * hit_t
-                py += dy * remain * hit_t
-                points.append((px, py))
-                return hit_targets, points
-            px += dx * remain * wall_t
-            py += dy * remain * wall_t
-            points.append((px, py))
-            travelled += remain * wall_t
-            if wall is None or bounces >= max_bounces:
-                return None, points
-            bounces += 1
-            dx, dy = reflect_velocity(dx, dy, wall.normals)
-            # Keep the ray unit-speed after reflection.
-            length = hypot(dx, dy)
-            if length <= EPS:
-                return None, points
-            dx, dy = dx / length, dy / length
-        return None, points
-
-    def laser_shot_here(self, angle, targets=None, pose=None):
-        if pose is None:
-            px0, py0 = float(self.me["x"]), float(self.me["y"])
-        else:
-            px0, py0 = pose[0], pose[1]
-        muzzle = self.muzzle(px0, py0, angle, 0.0)
-        if muzzle is None:
+    def _select_target(self):
+        if not self.enemies:
             return None
-        mx, my = muzzle
-        targets = list(self.enemies if targets is None else targets)
-        # The owner becomes a legal target after the first bounce.  Including
-        # the hull in the trace is essential: a banked laser that returns home
-        # is suicide, not a clever shot.
-        targets.append({"id": self.self_id, "x": px0, "y": py0})
-        hits, points = self._trace_ray(mx, my, angle, 0.0, self.laser_bounces,
-                                       1, targets)
-        if not hits:
-            return None
-        if self.self_id in hits:
-            return None
-        # Prefer an unshielded victim; trace only reports the first hit anyway.
-        return hits[0], points
-
-    def bullet_hit_now(self, angle, enemy, lead=None, pose=None, factor=1.0):
-        if pose is None:
-            px0, py0 = float(self.me["x"]), float(self.me["y"])
-        else:
-            px0, py0 = pose[0], pose[1]
-        muzzle = self.muzzle(px0, py0, angle)
-        if muzzle is None:
-            return None
-        mx, my = muzzle
-        if lead is None:
-            lead = self.lead_target(enemy, origin=(px0, py0), factor=factor)
-        px, py = lead
-        # Ask the exact tracer whether the first body on this ray is the target.
-        # The tracer's owner rule matches ordinary bullets.
-        fake = [{"id": int(enemy["id"]), "x": px, "y": py},
-                {"id": self.self_id, "x": px0, "y": py0}]
-        hits, points = self._trace_ray(mx, my, angle, self.bullet_radius, self.max_bounces,
-                                       1, fake, max_distance=900.0)
-        if hits and int(enemy["id"]) in hits and self.self_id not in hits:
-            # A hit on the predicted point is a good proxy for intercept.
-            return points[-1]
-        return None
-
-    def _pose_after(self, move, turn):
-        return self._simulate_controls(move, turn, 1)[0]
-
-    def _shot_self_risk(self, pose):
-        """Reject trajectories that loop back onto our own hull.
-
-        A cannon round is a legal hit on its owner after the first bounce.  We
-        trace the candidate ray without assuming the target is hit (the target
-        may dodge), so a shot that would come home after a missed intercept is
-        never fired.
-        """
-        muzzle = self.muzzle(pose[0], pose[1], pose[2])
-        if muzzle is None:
-            return True
-        targets = [{"id": self.self_id, "x": pose[0], "y": pose[1]}]
-        hits, _ = self._trace_ray(muzzle[0], muzzle[1], pose[2],
-                                  self.bullet_radius, 12, 1, targets,
-                                  max_distance=2400.0)
-        return bool(hits)
-
-    def can_shoot_after(self, move, turn, enemy, factor=1.0):
-        pose = self._pose_after(move, turn)
-        if self.bullet_hit_now(pose[2], enemy, pose=pose, factor=factor) is None:
-            return False
-        speed = hypot(float(enemy.get("vx", 0.0)), float(enemy.get("vy", 0.0)))
-        distance = dist(pose[0], pose[1], float(enemy["x"]), float(enemy["y"]))
-        if speed <= 22.0 or distance <= 200.0:
-            # A stationary target cannot dodge the confirmed intercept, and at
-            # knife range the confirmed intercept is worth the residual
-            # ricochet risk.  Without this, the tank can be too shy to win the
-            # final duel that decides the round.
-            return True
-        return not self._shot_self_risk(pose)
-
-    # ------------------------------------------------------------------
-    # Incoming fire prediction and dodging
-    # ------------------------------------------------------------------
-    def _predict_projectiles(self, horizon):
-        """Return [(id, owner, [(t, x, y), ...]), ...] for nearby shots."""
-        paths = []
-        mx, my = float(self.me["x"]), float(self.me["y"])
-        for shot in self.projectiles:
-            kind = shot.get("kind")
-            is_frag = kind == "frag"
-            if not is_frag and int(shot.get("owner_id", -1)) == self.self_id and int(shot.get("bounces", 0)) == 0:
-                continue
-            sx, sy = float(shot["x"]), float(shot["y"])
-            if dist2(sx, sy, mx, my) > 620 * 620:
-                continue
-            vx, vy = float(shot.get("vx", 0.0)), float(shot.get("vy", 0.0))
-            if abs(vx) + abs(vy) <= EPS:
-                continue
-            life = int(shot.get("life_ticks", 1))
-            bounces = int(shot.get("bounces", 0))
-            x, y = sx, sy
-            path = []
-            if kind == "guided":
-                # A hostile guided round is not a ballistic projectile.  Model
-                # an optimal pursuer turning toward our current position; this
-                # is deliberately more pessimistic than a straight-line trace.
-                angle = float(shot.get("angle", atan2(vy, vx)))
-                for t in range(1, min(horizon, life) + 1):
-                    desired = atan2(my - y, mx - x)
-                    err = angle_diff(desired, angle)
-                    if abs(err) > 0.04:
-                        angle += (1 if err > 0 else -1) * self.turn_step
-                    dx = cos(angle) * self.speed / self.ticks_per_second
-                    dy = sin(angle) * self.speed / self.ticks_per_second
-                    wall = self.walls.sweep(x, y, dx, dy, self.bullet_radius)
-                    if wall is not None:
-                        break
-                    x += dx
-                    y += dy
-                    path.append((t, x, y))
-                if path:
-                    paths.append((int(shot.get("id", -1)), int(shot.get("owner_id", -1)), path))
-                continue
-            pr = self.burst_radius if kind == "burst" else (self.frag_radius if is_frag else self.bullet_radius)
-            mb = self.burst_bounces if kind == "burst" else (self.frag_bounces if is_frag else self.max_bounces)
-            for t in range(1, min(horizon, life) + 1):
-                remaining = 1.0
-                for _ in range(3):
-                    dx, dy = vx * remaining / self.ticks_per_second, vy * remaining / self.ticks_per_second
-                    wall = self.walls.sweep(x, y, dx, dy, pr)
-                    if wall is None:
-                        x += dx
-                        y += dy
-                        break
-                    x += dx * wall.fraction
-                    y += dy * wall.fraction
-                    if bounces >= mb:
-                        vx = vy = 0.0
-                        break
-                    bounces += 1
-                    vx, vy = reflect_velocity(vx, vy, wall.normals)
-                    remaining *= 1.0 - wall.fraction
-                path.append((t, x, y))
-                if abs(vx) + abs(vy) <= EPS:
-                    break
-            if path:
-                paths.append((int(shot.get("id", -1)), int(shot.get("owner_id", -1)), path))
-        return paths
-
-    def _simulate_controls(self, move, turn, ticks, start=None):
-        if start is None:
-            x, y, angle = float(self.me["x"]), float(self.me["y"]), float(self.me["angle"])
-        else:
-            x, y, angle = start
-        positions = []
-        for _ in range(ticks):
-            angle = (angle + turn * self.turn_step) % tau
-            speed = self.speed if move >= 0 else self.reverse_speed
-            dx = cos(angle) * speed / self.ticks_per_second * move
-            dy = sin(angle) * speed / self.ticks_per_second * move
-            wall = self.walls.sweep(x, y, dx, dy, self.radius)
-            span = wall.fraction if wall is not None else 1.0
-            x += dx * span
-            y += dy * span
-            positions.append((x, y, angle))
-        return positions
-
-    def threat_scan(self):
-        horizon = 42
-        paths = self._predict_projectiles(horizon)
-        if not paths:
-            return [], INF
-        mx, my = float(self.me["x"]), float(self.me["y"])
-        danger = INF
-        for _, _, path in paths:
-            for t, px, py in path:
-                d = dist(px, py, mx, my)
-                if d - (self.radius + self.bullet_radius) < danger:
-                    danger = d - (self.radius + self.bullet_radius)
-                if t > 22:
-                    break
-        return paths, danger
-
-    def _mine_clearance(self, x, y):
-        best = 120.0
-        for _, (mx, my, _, _) in self.mine_memory.items():
-            d = dist(x, y, mx, my) - (self.radius + 4.0)
-            if d < best:
-                best = d
-        return best
-
-    def choose_dodge(self, fire_paths):
-        if not fire_paths:
-            return None
-        horizon = min(24, max(len(p) for _, _, p in fire_paths))
-        if horizon < 1:
-            return None
-        candidates = []
-        previous = self.last_controls
-        x0, y0 = float(self.me["x"]), float(self.me["y"])
-        nearest = min(self.enemies,
-                      key=lambda e: dist2(x0, y0, float(e["x"]), float(e["y"])),
-                      default=None)
-        target_bearing = None
-        start_target_dist = 0.0
-        if nearest is not None:
-            target_bearing = atan2(float(nearest["y"]) - y0, float(nearest["x"]) - x0)
-            start_target_dist = dist(x0, y0, float(nearest["x"]), float(nearest["y"]))
-        for move in (-1, 0, 1):
-            for turn in (-1, 0, 1):
-                sim = self._simulate_controls(move, turn, horizon)
-                min_bullet = 90.0
-                hit_ticks = 0
-                for t, px, py in ((i + 1, v[1], v[2]) for i, v in enumerate(sim)):
-                    x, y, _ = sim[t - 1]
-                    for _, _, path in fire_paths:
-                        if t - 1 >= len(path):
-                            continue
-                        bp = path[t - 1]
-                        gap = dist(x, y, bp[1], bp[2]) - (self.radius + self.bullet_radius)
-                        if gap < min_bullet:
-                            min_bullet = gap
-                        if gap < 1.0:
-                            hit_ticks += 1
-                mine = min(self._mine_clearance(v[0], v[1]) for v in sim)
-                # Prefer actions that keep moving and do not immediately drive
-                # into a wall.  The bullet gap dominates everything else.
-                wall_penalty = 0.0
-                for i in range(1, len(sim)):
-                    if dist2(sim[i][0], sim[i][1], sim[i - 1][0], sim[i - 1][1]) < 0.15:
-                        wall_penalty += 7.0
-                score = (min(60.0, min_bullet) * 7.0 - hit_ticks * 220.0
-                         + min(35.0, mine) * 3.2 - wall_penalty)
-                if (move, turn) == previous:
-                    # Commit to one evasion direction instead of oscillating
-                    # forward/backward at a wall while ricochets close in.
-                    score += 22.0
-                if move == 0:
-                    # A stationary dodge is only a last resort; it cannot
-                    # outrun a stream of ricochets and it leaves the hull
-                    # parked against a wall.
-                    score -= 9.0
-                else:
-                    score += 4.0
-                ex, ey, ea = sim[-1]
-                candidates.append((score, move, turn, sim[0][2], ex, ey))
-        if not candidates:
-            return None
-        best_score = max(c[0] for c in candidates)
-        # Safety first, but among near-equally safe evasions choose the one
-        # that brings the hull gun onto the threat immediately.  This turns a
-        # blind bullet-dance into a counter-attack instead of a retreat into a
-        # dead end.  The 12-point allowance is less than the cost of grazing
-        # fire, so it cannot override a genuinely dangerous option.
-        pool = [c for c in candidates if c[0] >= best_score - 12.0]
-        if target_bearing is not None:
-            def tactical_key(c):
-                aim_error = abs(angle_diff(target_bearing, c[3]))
-                room = dist(c[4], c[5], float(nearest["x"]), float(nearest["y"]))
-                return (aim_error, -room, -c[0])
-            chosen = min(pool, key=tactical_key)
-        else:
-            chosen = max(pool, key=lambda c: c[0])
-        return chosen[1], chosen[2]
-
-    def _immediate_threat(self, fire_paths):
-        if not fire_paths:
-            return False
-        mx, my = float(self.me["x"]), float(self.me["y"])
-        for _, _, path in fire_paths:
-            for t, px, py in path[:16]:
-                if dist(px, py, mx, my) < self.radius + self.bullet_radius + 22:
-                    return True
-        return False
-
-    # ------------------------------------------------------------------
-    # Movement routing
-    # ------------------------------------------------------------------
-    def _set_route(self, goal_cell, goal_xy=None):
-        if self.route_goal is None or self.route_goal != (goal_cell, goal_xy) or self.tick - self.route_tick > 10:
-            self.route = self.find_path(goal_cell)
-            self.route_goal = (goal_cell, goal_xy)
-            self.route_tick = self.tick
-
-    def _route_target(self, goal_xy):
-        """Return a safe look-ahead point along the cell route."""
-        gx, gy = goal_xy
-        goal_cell = self.cell_of(gx, gy)
-        self._set_route(goal_cell, goal_xy)
-        x, y = float(self.me["x"]), float(self.me["y"])
-        if not self.route:
-            return gx, gy
-        # Walk the route and choose the farthest point still line-visible.
-        index = 0
-        best = self.centers[self.route[0]]
-        while index < len(self.route):
-            cx, cy = self.centers[self.route[index]]
-            if dist2(x, y, cx, cy) < 14 * 14:
-                index += 1
-                continue
-            if (self.walls.clear(x, y, cx, cy, self.radius + 1.2)
-                    and self._segment_mine_clear(x, y, cx, cy)):
-                best = (cx, cy)
-                index += 1
-            else:
-                break
-        if (index >= len(self.route) and self.walls.clear(x, y, gx, gy, self.radius + 1.0)
-                and self._segment_mine_clear(x, y, gx, gy)):
-            return gx, gy
-        return best
-
-    def move_towards(self, tx, ty, stop_distance=7.0, reverse_if_behind=True):
-        x, y = float(self.me["x"]), float(self.me["y"])
-        angle = float(self.me["angle"])
-        desired = atan2(ty - y, tx - x)
-        err = angle_diff(desired, angle)
-        d = dist(x, y, tx, ty)
-        if d <= stop_distance:
-            return 0, 0
-        # Inside a 74-unit corridor it is safe to turn while creeping once the
-        # error is modest; for large errors rotate in place to avoid corner
-        # clipping and the classic wall-hugging jitter.
-        if abs(err) > 0.62:
-            turn = 1 if err > 0 else -1
-            if reverse_if_behind and abs(err) > 2.35:
-                # Reversing is dramatically faster than a 180-degree pirouette.
-                return -1, -turn
-            return 0, turn
-        turn = 0
-        if abs(err) > 0.045:
-            turn = 1 if err > 0 else -1
-        return 1, turn
-
-    def _combat_move(self, enemy, distance):
-        x, y = float(self.me["x"]), float(self.me["y"])
-        angle = float(self.me["angle"])
-        desired = atan2(float(enemy["y"]) - y, float(enemy["x"]) - x)
-        err = angle_diff(desired, angle)
-        turn = 1 if err > 0 else -1
-        forward_clear = not self._wall_ahead(angle, 28.0)
-        backward_clear = not self._wall_ahead(angle + pi, 28.0)
-
-        # A tank that stops to pirouette in the open is a free kill.  While the
-        # hull is far from the target bearing, translate along whichever
-        # heading has an "away" component (or at least a lateral one) so the
-        # opponent's lead and dodge solution keeps changing.
-        if abs(err) > 0.62:
-            forward_away = -cos(angle - desired)
-            backward_away = -cos(angle + pi - desired)
-            if distance < 500:
-                if forward_clear and (forward_away > 0.15 or not backward_clear):
-                    return 1, turn
-                if backward_clear and (backward_away > 0.15 or not forward_clear):
-                    return -1, turn
-            return 0, turn
-
-        if distance > 250 and forward_clear:
-            return 1, (turn if abs(err) > 0.05 else 0)
-        if distance < 105 and backward_clear:
-            return -1, (turn if abs(err) > 0.05 else 0)
-        # In the preferred band, hold a stable firing platform.  Small heading
-        # corrections are still made, but the hull does not jitter.
-        if abs(err) > 0.035:
-            return 0, turn
-        return 0, 0
-
-    def _wall_ahead(self, angle, distance):
-        wall = self.walls.sweep(float(self.me["x"]), float(self.me["y"]),
-                                cos(angle) * distance, sin(angle) * distance,
-                                self.radius + 1.0)
-        return wall is not None
-
-    # ------------------------------------------------------------------
-    # Item and combat fire decisions
-    # ------------------------------------------------------------------
-    def _best_laser_angle(self):
-        started = time.perf_counter()
-        x, y = float(self.me["x"]), float(self.me["y"])
-        # Direct/lead rays first; this is both the most common and cheapest case.
-        candidates = []
+        x = float(self.me.get('x', 0.0))
+        y = float(self.me.get('y', 0.0))
+        my_cell = self._cell_of(x, y)
+        best = None
+        best_score = None
         for enemy in self.enemies:
-            if float(enemy.get("shield_ticks", 0)) > 0:
+            ex = float(enemy.get('x', 0.0))
+            ey = float(enemy.get('y', 0.0))
+            ecell = self._cell_of(ex, ey)
+            gd = self.dist[my_cell][ecell]
+            if gd < 0:
+                gd = 99
+            eu = hypot(ex - x, ey - y)
+            los = self.walls.clear(x, y, ex, ey, 0.0)
+            shield = int(enemy.get('shield_ticks', 0)) > 0
+            score = gd + eu * 0.002
+            if los:
+                score -= 1.6
+            if shield:
+                score += 2.5
+            if best_score is None or score < best_score:
+                best_score = score
+                best = enemy
+        return best
+
+    def _choose_box(self):
+        if not self.powerups_enabled or not self.boxes:
+            self.box_commit = None
+            return None
+        if self.me.get('item') is not None or self.guided is not None or self.own_burst is not None:
+            self.box_commit = None
+            return None
+        if self.box_commit is not None:
+            for box in self.boxes:
+                if int(box.get('id', -1)) == self.box_commit:
+                    return box
+            self.box_commit = None
+        x = float(self.me.get('x', 0.0))
+        y = float(self.me.get('y', 0.0))
+        my_cell = self._cell_of(x, y)
+        best = None
+        best_score = None
+        for box in self.boxes:
+            bx = float(box.get('x', 0.0))
+            by = float(box.get('y', 0.0))
+            bcell = self._cell_of(bx, by)
+            dmy = self.dist[my_cell][bcell]
+            if dmy < 0:
                 continue
-            ex, ey = float(enemy["x"]), float(enemy["y"])
-            centre = atan2(ey - y, ex - x)
-            candidates.extend((centre, centre - 0.030, centre + 0.030))
-        for angle in candidates:
-            hit = self.laser_shot_here(angle)
-            if hit is not None:
-                target = next((e for e in self.enemies if int(e["id"]) == hit[0]), None)
-                if target is not None and float(target.get("shield_ticks", 0)) <= 0:
-                    return angle, hit[0]
-        # Bank search: 32 directions, nearest-to-current first.  The cap is an
-        # explicit latency firewall (the rule allows 50 ms; we target < 30 ms
-        # end-to-end even when no twelve-bounce solution exists).
-        deadline = started + 0.017
-        step = tau / 32.0
-        current = float(self.me["angle"])
-        order = [0]
-        for i in range(1, 17):
-            order.append(i)
-            order.append(-i)
-        for i in order:
-            if time.perf_counter() > deadline:
-                break
-            angle = (current + i * step) % tau
-            hit = self.laser_shot_here(angle)
-            if hit is not None:
-                target = next((e for e in self.enemies if int(e["id"]) == hit[0]), None)
-                if target is not None and float(target.get("shield_ticks", 0)) <= 0:
-                    return angle, hit[0]
-        return None
+            try:
+                life = int(box.get('life_ticks', 0))
+            except Exception:
+                life = 0
+            eta = dmy * (self.cell / self.forward_speed) * self.tps * 1.15 + 10.0
+            if eta > life + 15:
+                continue
+            enemy_min = 99
+            for enemy in self.enemies:
+                ecell = self._cell_of(float(enemy.get('x', 0.0)), float(enemy.get('y', 0.0)))
+                d = self.dist[ecell][bcell]
+                if d >= 0 and d < enemy_min:
+                    enemy_min = d
+            if enemy_min < dmy - 3.5:
+                continue
+            concede = False
+            for ally in self.allies:
+                if ally.get('item') is not None:
+                    continue
+                acell = self._cell_of(float(ally.get('x', 0.0)), float(ally.get('y', 0.0)))
+                da = self.dist[acell][bcell]
+                if da >= 0 and da <= dmy - 2 and da <= enemy_min + 1:
+                    concede = True
+                    break
+            if concede:
+                continue
+            score = dmy - enemy_min * 0.15
+            if best_score is None or score < best_score:
+                best_score = score
+                best = box
+        if best is not None:
+            self.box_commit = int(best.get('id', -1))
+        return best
 
-    def _laser_action(self):
-        me = self.me
-        if me.get("fire_latched") or float(me.get("item_cooldown_ticks", 0)) > 0:
-            return None
-        if self.tick - self.laser_aim_tick > 6:
-            found = self._best_laser_angle()
-            self.laser_aim_tick = self.tick
-            self.laser_aim_angle = found[0] if found else None
-        if self.laser_aim_angle is None:
-            return None
-        target_angle = self.laser_aim_angle
-        current = float(me["angle"])
-        err = angle_diff(target_angle, current)
-        if abs(err) <= 0.105:
-            for turn in (0, 1, -1):
-                actual = (current + turn * self.turn_step) % tau
-                hit = self.laser_shot_here(actual)
-                if hit is not None:
-                    target = next((e for e in self.enemies if int(e["id"]) == hit[0]), None)
-                    if target is not None and float(target.get("shield_ticks", 0)) <= 0:
-                        return {"fire": True, "turn": turn, "move": 0}
-            # The cached bank path has gone stale; fall back to ordinary play
-            # and force a fresh geometry search next tick.
-            self.laser_aim_angle = None
-            self.laser_aim_tick = -99
-            return None
-        return {"turn": 1 if err > 0 else -1, "move": 0, "fire": False}
-
-    def _counterfire(self, move, turn):
-        """Return True if this exact dodge pose can also land an attack."""
-        me = self.me
-        if me.get("fire_latched"):
-            return False
-        pose = self._pose_after(move, turn)
-        if me.get("item") == "laser":
-            hit = self.laser_shot_here(pose[2], pose=pose)
-            if hit is not None:
-                target = next((e for e in self.enemies if int(e["id"]) == hit[0]), None)
-                return (target is not None
-                        and float(target.get("shield_ticks", 0)) <= 0)
-            return False
-        if me.get("item") is not None:
-            return False
-        if int(me.get("ammo", 0)) <= 0:
-            return False
-        salvo_cap = 4 if len(self.enemies) <= 1 else 3
-        if int(me.get("active_projectiles", 0)) >= salvo_cap:
-            return False
-        factor = self.aim_factors[self.aim_factor_index % len(self.aim_factors)]
-        for _, enemy in self._best_direct_aim()[:2]:
-            if self.bullet_hit_now(pose[2], enemy, pose=pose, factor=factor) is not None:
-                self.aim_factor_index += 1
+    def _enemy_threat_near(self, x, y, limit=430.0):
+        for enemy in self.enemies:
+            ex = float(enemy.get('x', 0.0))
+            ey = float(enemy.get('y', 0.0))
+            d = hypot(ex - x, ey - y)
+            if d < 260.0:
+                return True
+            if d < limit and self.walls.clear(x, y, ex, ey, 0.0):
                 return True
         return False
 
-    def _best_direct_aim(self):
-        best = []
-        for enemy in self.enemies:
-            ex, ey = float(enemy["x"]), float(enemy["y"])
-            d = dist(float(self.me["x"]), float(self.me["y"]), ex, ey)
-            if d < 25 or d > 900:
+    def _choose_retreat_cell(self):
+        x = float(self.me.get('x', 0.0))
+        y = float(self.me.get('y', 0.0))
+        my_cell = self._cell_of(x, y)
+        enemy_cells = [self._cell_of(float(e.get('x', 0.0)), float(e.get('y', 0.0)))
+                       for e in self.enemies]
+        if not enemy_cells:
+            return None
+        best = None
+        best_score = None
+        for cell in range(self.cell_n):
+            if cell == my_cell:
                 continue
-            score = d - (120 if float(enemy.get("shield_ticks", 0)) <= 0 else 0)
-            best.append((score, enemy))
-        best.sort(key=lambda item: item[0])
+            dme = self.dist[my_cell][cell]
+            if dme < 0:
+                continue
+            nearest = 99
+            for ec in enemy_cells:
+                d = self.dist[cell][ec]
+                if 0 <= d < nearest:
+                    nearest = d
+            if nearest == 99:
+                continue
+            score = nearest * 1.0 - dme * 0.18
+            degree = len(self.adj[cell])
+            if degree <= 1:
+                score -= 1.0
+            elif degree >= 3:
+                score += 0.3
+            if best_score is None or score > best_score:
+                best_score = score
+                best = cell
         return best
 
-    def _bank_shot(self):
-        """Find a modest bank shot when no direct line exists."""
-        if self.tick - self.last_shot_tick < 9:
-            return None
-        x, y = float(self.me["x"]), float(self.me["y"])
-        for enemy in sorted(self.enemies,
-                            key=lambda e: dist(x, y, float(e["x"]), float(e["y"])))[:2]:
-            if dist(x, y, float(enemy["x"]), float(enemy["y"])) > 330:
+    def _waypoint_from(self, x, y, gx, gy):
+        u = self._cell_of(x, y)
+        g = self._cell_of(gx, gy)
+        if u == g:
+            return gx, gy
+        row = self.dist[u]
+        if row[g] < 0:
+            return gx, gy
+        best_v = None
+        best_d = 10 ** 9
+        for v in self.adj[u]:
+            d = self.dist[v][g]
+            if d >= 0 and d < best_d:
+                best_d = d
+                best_v = v
+        if best_v is None:
+            return gx, gy
+        return self.centers[best_v]
+
+    def _waypoint_for(self, gx, gy):
+        x = float(self.me.get('x', 0.0))
+        y = float(self.me.get('y', 0.0))
+        return self._waypoint_from(x, y, gx, gy)
+
+    def _path_centers(self, x, y, gx, gy, limit=3):
+        u = self._cell_of(x, y)
+        g = self._cell_of(gx, gy)
+        out = []
+        for _ in range(limit):
+            if u == g:
+                break
+            row = self.dist[u]
+            if row[g] < 0:
+                break
+            best_v = None
+            best_d = 10 ** 9
+            for v in self.adj[u]:
+                d = self.dist[v][g]
+                if d >= 0 and d < best_d:
+                    best_d = d
+                    best_v = v
+            if best_v is None:
+                break
+            out.append(self.centers[best_v])
+            u = best_v
+        if u == g:
+            out.append((gx, gy))
+        return out
+
+    def _rollout_constant(self, x, y, angle, move, turn, horizon):
+        poses = []
+        first_angle = angle
+        if move > 0:
+            speed = self.forward_speed
+        elif move < 0:
+            speed = -self.reverse_speed
+        else:
+            speed = 0.0
+        for k in range(horizon):
+            angle = angle + turn * self.turn_step
+            if k == 0:
+                first_angle = angle
+            if speed != 0.0:
+                dx = cos(angle) * speed * self.dt
+                dy = sin(angle) * speed * self.dt
+                wall = self.walls.sweep(x, y, dx, dy, self.tank_r)
+                frac = wall[0] if wall is not None else 1.0
+                x += dx * frac
+                y += dy * frac
+            poses.append((x, y))
+        return poses, first_angle
+
+    def _objective(self, mode, goal_xy, attack, base_move, base_turn,
+                   x0, y0, nx, ny, nangle, move, turn):
+        score = 0.0
+        if move == base_move:
+            score += 0.55
+        elif base_move != 0 and move == -base_move:
+            score -= 0.35
+        if turn == base_turn:
+            score += 0.55
+        elif base_turn != 0 and turn == -base_turn:
+            score -= 0.45
+        if move > 0:
+            expected = self.forward_speed * self.dt
+        elif move < 0:
+            expected = self.reverse_speed * self.dt
+        else:
+            expected = 0.0
+        moved = hypot(nx - x0, ny - y0)
+        if move != 0 and moved < expected * 0.35:
+            score -= 0.90
+        if move == self.last_move and turn == self.last_turn:
+            score += 0.02
+        if (mode == 'box' or mode == 'travel' or mode == 'retreat' or mode == 'opening') and goal_xy is not None:
+            wx, wy = goal_xy
+            d0 = hypot(wx - x0, wy - y0)
+            d1 = hypot(wx - nx, wy - ny)
+            score += (d0 - d1) * 0.18
+        elif mode == 'attack' and attack is not None:
+            aim = self._aim_angle(nx, ny, attack)
+            score += cos(wrap_angle(aim - nangle)) * 0.70
+            tex = attack['ex'] + attack['vx'] * self.dt
+            tey = attack['ey'] + attack['vy'] * self.dt
+            dist = hypot(tex - nx, tey - ny)
+            score -= abs(dist - attack['ideal']) * 0.003
+        return score
+
+    # ------------------------------------------------------------------
+    # Projectile forecasting and short-horizon safety
+    # ------------------------------------------------------------------
+    def _predict_projectiles(self, horizon):
+        me = self.me
+        mx = float(me.get('x', 0.0))
+        my = float(me.get('y', 0.0))
+        out = []
+        for shot in self.projectiles:
+            kind = shot.get('kind', 'bullet')
+            owner = int(shot.get('owner_id', -1))
+            if kind == 'guided' and owner == self.self_id:
                 continue
-            # A bank against a moving target is usually a wasted round that
-            # comes back to threaten its owner.  Reserve banks for genuinely
-            # anchored targets (stationary turrets, campers, shield holders).
-            if hypot(float(enemy.get("vx", 0.0)), float(enemy.get("vy", 0.0))) > 22.0:
+            x = float(shot.get('x', 0.0))
+            y = float(shot.get('y', 0.0))
+            vx = float(shot.get('vx', 0.0))
+            vy = float(shot.get('vy', 0.0))
+            if kind == 'bullet':
+                radius = self.bullet_r
+                max_b = self.bullet_bounces
+                speed = self.bullet_speed
+            elif kind == 'frag':
+                radius = self.frag_r
+                max_b = self.frag_bounces
+                speed = self.frag_speed
+            elif kind == 'burst':
+                radius = self.burst_r
+                max_b = self.burst_bounces
+                speed = self.burst_speed
+            elif kind == 'guided':
+                radius = self.bullet_r
+                max_b = 0
+                speed = self.guided_speed
+            else:
                 continue
-            base = atan2(float(enemy["y"]) - y, float(enemy["x"]) - x)
-            for offset in (0.0, 0.12, -0.12, 0.24, -0.24, 0.4, -0.4, 0.62, -0.62):
-                angle = base + offset
-                muzzle = self.muzzle(x, y, angle)
-                if muzzle is None:
+            try:
+                life = int(shot.get('life_ticks', 1))
+                bounces = int(shot.get('bounces', 0))
+            except Exception:
+                continue
+            reach = (speed + self.forward_speed) * self.dt * horizon + self.tank_r + radius + 70.0
+            if hypot(x - mx, y - my) > reach:
+                continue
+            gx0, gy0 = x, y
+            gvx0, gvy0 = vx, vy
+            glife = life
+            gang0 = shot.get('angle')
+            if gang0 is None:
+                gang0 = atan2(vy, vx) if (vx or vy) else 0.0
+            else:
+                gang0 = float(gang0)
+            segs = []
+            positions = []
+            for _ in range(horizon):
+                if life <= 0:
+                    break
+                x0, y0 = x, y
+                b_start = bounces
+                rem = self.dt
+                expired = False
+                while rem > 1e-12:
+                    dx = vx * rem
+                    dy = vy * rem
+                    wall = self.walls.sweep(x, y, dx, dy, radius)
+                    frac = wall[0] if wall is not None else 1.0
+                    x += dx * frac
+                    y += dy * frac
+                    if wall is None:
+                        rem = 0.0
+                        break
+                    rem *= (1.0 - frac)
+                    if bounces >= max_b:
+                        expired = True
+                        rem = 0.0
+                        break
+                    vx, vy = reflect_velocity(vx, vy, wall[1])
+                    bounces += 1
+                    if rem <= 1e-12:
+                        break
+                life -= 1
+                if kind == 'guided' and owner == self.self_id:
+                    allowed = False
+                elif kind == 'frag':
+                    allowed = True
+                elif owner == self.self_id and kind in ('bullet', 'burst'):
+                    allowed = b_start > 0
+                else:
+                    allowed = True
+                segs.append((x0, y0, x, y, allowed))
+                positions.append((x, y))
+                if expired or life <= 0:
+                    break
+            out.append((radius, kind, owner, segs, positions))
+            if kind == 'guided' and owner != self.self_id and not self._is_ally_id(owner):
+                x = gx0
+                y = gy0
+                ang = gang0
+                life2 = glife
+                psegs = []
+                ppos = []
+                turn_step = self.guided_turn * self.dt
+                for _ in range(horizon):
+                    if life2 <= 0:
+                        break
+                    desired = atan2(my - y, mx - x)
+                    err = wrap_angle(desired - ang)
+                    if err > turn_step:
+                        ang += turn_step
+                    elif err < -turn_step:
+                        ang -= turn_step
+                    else:
+                        ang += err
+                    px0, py0 = x, y
+                    dx = cos(ang) * self.guided_speed * self.dt
+                    dy = sin(ang) * self.guided_speed * self.dt
+                    wall = self.walls.sweep(x, y, dx, dy, radius)
+                    frac = wall[0] if wall is not None else 1.0
+                    x += dx * frac
+                    y += dy * frac
+                    life2 -= 1
+                    psegs.append((px0, py0, x, y, True))
+                    ppos.append((x, y))
+                    if wall is not None:
+                        break
+                out.append((radius, 'guided', owner, psegs, ppos))
+        return out
+
+    def _hazard_for_poses(self, poses, preds, horizon):
+        earliest = horizon + 1
+        near = 0.0
+        for radius, kind, owner, segs, positions in preds:
+            hit_r = self.tank_r + radius + 1.5
+            if kind == 'guided' and owner != self.self_id:
+                hit_r += 5.0
+            limit = min(horizon, len(segs))
+            for k in range(limit):
+                x0, y0, x1, y1, allowed = segs[k]
+                if not allowed:
                     continue
-                mx, my = muzzle
-                fake = [{"id": int(enemy["id"]), "x": float(enemy["x"]), "y": float(enemy["y"])}]
-                hits, _ = self._trace_ray(mx, my, angle, self.bullet_radius, 4, 1,
-                                          fake + [{"id": self.self_id, "x": x, "y": y}],
-                                          max_distance=800.0)
-                if hits and int(enemy["id"]) in hits:
-                    return angle
+                px, py = poses[k]
+                d = seg_point_dist(x0, y0, x1, y1, px, py)
+                if d <= hit_r:
+                    if k + 1 < earliest:
+                        earliest = k + 1
+                    break
+                gap = d - hit_r
+                if gap < 12.0:
+                    near += (12.0 - gap) * 0.08 / (k + 1)
+            if kind == 'burst':
+                for k in range(min(horizon, len(positions))):
+                    px, py = poses[k]
+                    bx, by = positions[k]
+                    d = hypot(px - bx, py - by)
+                    if d < 40.0:
+                        near += (40.0 - d) * 0.18 / (k + 1)
+                    elif d < 110.0:
+                        near += (110.0 - d) * 0.012 / (k + 1)
+            if kind == 'guided' and owner != self.self_id:
+                for k in range(min(horizon, len(positions))):
+                    px, py = poses[k]
+                    gx, gy = positions[k]
+                    d = hypot(px - gx, py - gy)
+                    if d < 150.0:
+                        near += (150.0 - d) * 0.025 / (k + 1)
+        return earliest, near
+
+    def _burst_hazard_preds(self, horizon):
+        out = []
+        mx = float(self.me.get('x', 0.0))
+        my = float(self.me.get('y', 0.0))
+        for shot in self.projectiles:
+            if shot.get('kind') != 'burst':
+                continue
+            owner = int(shot.get('owner_id', -1))
+            if owner == self.self_id:
+                continue
+            bx = float(shot.get('x', 0.0))
+            by = float(shot.get('y', 0.0))
+            if hypot(bx - mx, by - my) > 360.0:
+                continue
+            vx = float(shot.get('vx', 0.0))
+            vy = float(shot.get('vy', 0.0))
+            base_angle = atan2(vy, vx) if (vx or vy) else 0.0
+            paths = self._fragment_paths(bx, by, base_angle, horizon)
+            for path in paths:
+                segs = []
+                positions = []
+                for x0, y0, x1, y1 in path:
+                    segs.append((x0, y0, x1, y1, True))
+                    positions.append((x1, y1))
+                out.append((self.frag_r, 'frag', owner, segs, positions))
+        return out
+
+    # ------------------------------------------------------------------
+    # Gun solutions
+    # ------------------------------------------------------------------
+    def _bullet_shot(self, px, py, angle):
+        muzzle = self._muzzle(px, py, angle, self.bullet_r)
+        if muzzle is None:
+            return None
+        targets = []
+        targets.append({'kind': 0, 'id': self.self_id, 'x': px, 'y': py,
+                        'vx': 0.0, 'vy': 0.0, 'shield': 0, 'limit': SELF_HORIZON})
+        for ally in self.allies:
+            targets.append({'kind': 1, 'id': int(ally.get('id', -1)),
+                            'x': float(ally.get('x', 0.0)), 'y': float(ally.get('y', 0.0)),
+                            'vx': float(ally.get('vx', 0.0)), 'vy': float(ally.get('vy', 0.0)),
+                            'shield': 0, 'limit': SHOT_HORIZON})
+        for enemy in self.enemies:
+            targets.append({'kind': 2, 'id': int(enemy.get('id', -1)),
+                            'x': float(enemy.get('x', 0.0)), 'y': float(enemy.get('y', 0.0)),
+                            'vx': float(enemy.get('vx', 0.0)), 'vy': float(enemy.get('vy', 0.0)),
+                            'shield': int(enemy.get('shield_ticks', 0)), 'limit': SHOT_HORIZON})
+        x, y = muzzle
+        vx = cos(angle) * self.bullet_speed
+        vy = sin(angle) * self.bullet_speed
+        bounces = 0
+        life = self.bullet_life
+        tick = 0
+        while tick < SHOT_HORIZON and life > 0:
+            tick += 1
+            step = tick if tick < PRED_CAP else PRED_CAP
+            for tgt in targets:
+                tgt['tx'] = tgt['x'] + tgt['vx'] * self.dt * step
+                tgt['ty'] = tgt['y'] + tgt['vy'] * self.dt * step
+            rem = self.dt
+            expired = False
+            while rem > 1e-12:
+                dx = vx * rem
+                dy = vy * rem
+                wall = self.walls.sweep(x, y, dx, dy, self.bullet_r)
+                wf = wall[0] if wall is not None else 1.0
+                hit_frac = wf
+                hit_targets = []
+                for tgt in targets:
+                    if tick > tgt['limit']:
+                        continue
+                    if tgt['kind'] == 0 and bounces == 0:
+                        continue
+                    h = sweep_circle(x, y, dx, dy, tgt['tx'], tgt['ty'],
+                                     self.tank_r + self.bullet_r)
+                    if h is None or h >= wf - EPS:
+                        continue
+                    if h < hit_frac - EPS:
+                        hit_frac = h
+                        hit_targets = [tgt]
+                    elif abs(h - hit_frac) <= EPS:
+                        hit_targets.append(tgt)
+                if hit_targets:
+                    return tick, hit_targets, bounces
+                x += dx * hit_frac
+                y += dy * hit_frac
+                if wall is None:
+                    rem = 0.0
+                    break
+                rem *= (1.0 - hit_frac)
+                if bounces >= self.bullet_bounces:
+                    expired = True
+                    break
+                vx, vy = reflect_velocity(vx, vy, wall[1])
+                bounces += 1
+                if rem <= 1e-12:
+                    break
+            life -= 1
+            if expired or life <= 0:
+                break
         return None
 
-    def _bullet_fire(self, move=0, allow_bank=True):
+    def _shield_active_for_hit(self, target, tick):
+        return int(target.get('shield', 0)) > (tick - 1)
+
+    def _should_fire_bullet(self, px, py, angle):
         me = self.me
-        if me.get("item") is not None:
-            # With a power-up in the slot the trigger uses the power-up.  Do
-            # not accidentally dump a mine or launch a guided round while
-            # trying to fire a cannon shell.
-            return False, None
-        if me.get("fire_latched"):
-            return False, None
-        if int(me.get("ammo", 0)) <= 0:
-            return False, None
-        # A single missed round can bounce for ten seconds; one-round-only
-        # therefore disarms the tank for the rest of a duel.  Keep a bounded
-        # salvo (wider in a duel, tighter in a crowded four-way) and rely on
-        # the full-path self-risk filter plus dynamic ricochet avoidance to
-        # prevent self-kills.
-        salvo_cap = 4 if len(self.enemies) <= 1 else 3
-        if int(me.get("active_projectiles", 0)) >= salvo_cap:
-            return False, None
-        # Test the exact post-movement, post-turn pose against the predicted
-        # intercept.  This is what makes firing while moving safe and accurate:
-        # the referee moves the hull before it spawns the projectile.  Successive
-        # rounds deliberately use full, 60% and 30% velocity lead: a turning
-        # opponent defeats a pure straight-line intercept, while a fleeing one
-        # needs the full lead.
-        factor = self.aim_factors[self.aim_factor_index % len(self.aim_factors)]
-        for _, enemy in self._best_direct_aim()[:2]:
-            ex, ey = float(enemy["x"]), float(enemy["y"])
-            dx, dy = ex - float(me["x"]), ey - float(me["y"])
-            d = hypot(dx, dy)
-            evx, evy = float(enemy.get("vx", 0.0)), float(enemy.get("vy", 0.0))
-            # Long-range shots at a laterally moving target are lottery tickets
-            # and their misses become ricochets that threaten us.  Keep those
-            # rounds for close range or for a target whose motion is nearly
-            # radial (easy lead).
-            if d > 175.0:
-                inv = 1.0 / max(1.0, d)
-                perp_speed = abs(dx * inv * evy - dy * inv * evx)
-                if perp_speed > 55.0:
+        try:
+            ammo = int(me.get('ammo', 0))
+        except Exception:
+            ammo = 0
+        if ammo <= 0:
+            return False
+        result = self._bullet_shot(px, py, angle)
+        if result is None:
+            return False
+        tick, targets, bounces = result
+        for tgt in targets:
+            if tgt['kind'] != 2:
+                return False
+        unshielded = 0
+        shielded = 0
+        for tgt in targets:
+            if self._shield_active_for_hit(tgt, tick):
+                shielded += 1
+            else:
+                unshielded += 1
+        if unshielded == 0 and ammo < 5:
+            return False
+        if unshielded == 0 and tick > 24:
+            return False
+        if tick <= 12:
+            return ammo >= 1
+        if tick <= 24:
+            return ammo >= 3
+        if tick <= 40:
+            return ammo >= 5
+        return ammo >= 7
+
+    def _laser_targets(self, px, py):
+        targets = [{'kind': 0, 'id': self.self_id, 'x': px, 'y': py, 'shield': 0}]
+        for ally in self.allies:
+            targets.append({'kind': 1, 'id': int(ally.get('id', -1)),
+                            'x': float(ally.get('x', 0.0)) + float(ally.get('vx', 0.0)) * self.dt,
+                            'y': float(ally.get('y', 0.0)) + float(ally.get('vy', 0.0)) * self.dt,
+                            'shield': 0})
+        for enemy in self.enemies:
+            targets.append({'kind': 2, 'id': int(enemy.get('id', -1)),
+                            'x': float(enemy.get('x', 0.0)) + float(enemy.get('vx', 0.0)) * self.dt,
+                            'y': float(enemy.get('y', 0.0)) + float(enemy.get('vy', 0.0)) * self.dt,
+                            'shield': int(enemy.get('shield_ticks', 0))})
+        return targets
+
+    def _first_hit_ray(self, x, y, direction, radius, max_bounces, targets):
+        vx = cos(direction)
+        vy = sin(direction)
+        time = (max_bounces + 1) * hypot(self.width, self.height)
+        bounces = 0
+        while time > EPS:
+            dx = vx * time
+            dy = vy * time
+            wall = self.walls.sweep(x, y, dx, dy, radius)
+            wall_time = wall[0] if wall is not None else INF
+            hit_time = INF
+            hits = []
+            for tgt in targets:
+                if tgt['kind'] == 0 and bounces == 0:
                     continue
-            if d > 520.0:
-                continue
-            for turn in (0, 1, -1):
-                if self.can_shoot_after(move, turn, enemy, factor=factor):
-                    self.aim_factor_index += 1
-                    return True, turn
-        # A bank shot is worth trying only when the enemy is close and the line
-        # is blocked; random long-range banks mostly feed the opponent's dodge.
-        # It is also only fired from a stationary hull: moving 2.67 units after
-        # the geometry check can shift a bank path past a corner, and a missed
-        # bank is exactly how a tank shoots itself after four reflections.
-        if not allow_bank or move != 0:
-            return False, None
-        angle = self._bank_shot()
-        if angle is not None:
-            err = angle_diff(angle, float(me["angle"]))
-            if abs(err) < 0.055:
-                return True, 0
-        return False, None
+                h = sweep_circle(x, y, dx, dy, tgt['x'], tgt['y'], radius + self.tank_r)
+                if h is None or h >= wall_time - EPS:
+                    continue
+                if h < hit_time - EPS:
+                    hit_time = h
+                    hits = [tgt]
+                elif abs(hit_time - h) <= EPS:
+                    hits.append(tgt)
+            if hits:
+                return hits, bounces, (x + dx * hit_time, y + dy * hit_time)
+            if wall is None:
+                return None, bounces, (x + dx, y + dy)
+            x += dx * wall_time
+            y += dy * wall_time
+            if bounces >= max_bounces:
+                return None, bounces, (x, y)
+            bounces += 1
+            vx, vy = reflect_velocity(vx, vy, wall[1])
+            time *= (1.0 - wall_time)
+        return None, bounces, (x, y)
 
-    def _guided_enemies(self):
-        return [
-            (
-                float(e["x"]),
-                float(e["y"]),
-                float(e.get("vx", 0.0)),
-                float(e.get("vy", 0.0)),
-                int(e.get("shield_ticks", 0)),
-            )
-            for e in self.enemies
-        ]
-
-    def _guided_action(self):
-        """Control an in-flight guided projectile with shared cruise autopilot."""
-        shot = self.guided
-        if not shot:
+    def _laser_outcome(self, px, py, angle):
+        muzzle = self._muzzle(px, py, angle, 0.0)
+        if muzzle is None:
             return None
-        turn = self.guided_autopilot.choose_turn(shot, self._guided_enemies())
-        return 1, turn
+        targets = self._laser_targets(px, py)
+        hits, bounces, point = self._first_hit_ray(muzzle[0], muzzle[1], angle, 0.0,
+                                                   self.laser_bounces, targets)
+        if not hits:
+            return []
+        return hits
 
-    def _missile_path(self, x, y, goal):
-        start = self.cell_of(x, y)
-        return self._astar(start, goal, set())
+    def _should_fire_laser(self, px, py, angle):
+        hits = self._laser_outcome(px, py, angle)
+        if not hits:
+            return False
+        for tgt in hits:
+            if tgt['kind'] != 2:
+                return False
+        unshielded = 0
+        for tgt in hits:
+            if int(tgt.get('shield', 0)) <= 0:
+                unshielded += 1
+        return unshielded > 0
 
-    def _try_shield(self, threat_level, engaged):
-        me = self.me
-        if me.get("item") != "shield" or me.get("fire_latched"):
-            return False
-        if float(me.get("shield_ticks", 0)) > 0:
-            return False
-        if float(me.get("item_cooldown_ticks", 0)) > 0:
-            return False
-        activate = threat_level < 48
-        if engaged and not activate:
-            mx, my = float(me["x"]), float(me["y"])
-            nearest = min(self.enemies,
-                          key=lambda e: dist2(mx, my, float(e["x"]), float(e["y"])),
-                          default=None)
-            if nearest is not None:
-                d = dist(mx, my, float(nearest["x"]), float(nearest["y"]))
-                line = self.walls.clear(mx, my, float(nearest["x"]),
-                                        float(nearest["y"]), self.bullet_radius + 0.5)
-                activate = line or d < 250.0
-        if activate:
-            return True
+    def _laser_hazard_hits(self, px, py, angle):
+        muzzle = self._muzzle(px, py, angle, 0.0)
+        if muzzle is None:
+            return None
+        targets = [t for t in self._laser_targets(px, py) if t['kind'] != 2]
+        hits, bounces, point = self._first_hit_ray(muzzle[0], muzzle[1], angle, 0.0,
+                                                   self.laser_bounces, targets)
+        if not hits:
+            return []
+        return hits
+
+    # ------------------------------------------------------------------
+    # Power-up usage
+    # ------------------------------------------------------------------
+    def _lead_direction(self, px, py, target, speed):
+        ex = float(target.get('x', 0.0))
+        ey = float(target.get('y', 0.0))
+        tvx = float(target.get('vx', 0.0))
+        tvy = float(target.get('vy', 0.0))
+        ex += tvx * self.dt
+        ey += tvy * self.dt
+        if speed is None:
+            return atan2(ey - py, ex - px)
+        t = 0.0
+        for _ in range(3):
+            qx = ex + tvx * t
+            qy = ey + tvy * t
+            t = hypot(qx - px, qy - py) / speed
+        if t > 1.3:
+            t = 1.3
+        return atan2(ey + tvy * t - py, ex + tvx * t - px)
+
+    def _ally_in_cone(self, px, py, angle, length, half_angle):
+        for ally in self.allies:
+            ax = float(ally.get('x', 0.0))
+            ay = float(ally.get('y', 0.0))
+            d = hypot(ax - px, ay - py)
+            if d < length and abs(wrap_angle(atan2(ay - py, ax - px) - angle)) < half_angle:
+                return True
         return False
 
-    def _try_mine(self, target, distance):
+    def _should_use_shield(self):
         me = self.me
-        if me.get("item") != "mine" or me.get("fire_latched"):
+        if int(me.get('shield_ticks', 0)) > 0:
             return False
-        if int(me.get("item_charges", 0)) <= 0:
+        x = float(me.get('x', 0.0))
+        y = float(me.get('y', 0.0))
+        if not self.enemies:
+            for shot in self.projectiles:
+                if shot.get('kind') == 'guided' and int(shot.get('owner_id', -1)) == self.self_id:
+                    continue
+                if hypot(float(shot.get('x', 0.0)) - x, float(shot.get('y', 0.0)) - y) < 180.0:
+                    return True
             return False
-        if not target or distance > 245:
-            return False
-        x, y = float(me["x"]), float(me["y"])
-        angle = float(me["angle"])
-        # Only lay a mine when the pursuer is behind us and the rear point is
-        # open; this makes the mine a genuine trap rather than a self hazard.
-        tx, ty = float(target["x"]), float(target["y"])
-        if cos(angle) * (tx - x) + sin(angle) * (ty - y) > -30:
-            return False
-        rear = (x - cos(angle) * self.muzzle_offset, y - sin(angle) * self.muzzle_offset)
-        if not self.walls.clear(x, y, rear[0], rear[1], 0.0):
-            return False
-        if dist(rear[0], rear[1], tx, ty) > 230:
-            return False
-        if self.tick - self.last_mine_place < 13:
-            return False
-        if float(me.get("item_cooldown_ticks", 0)) > 0:
-            return False
-        return True
-
-    def _dump_mine(self, target_distance):
-        """Spend a remaining mine charge to unlock the cannon again.
-
-        The mine slot blocks ordinary fire.  If an opponent is in front, the
-        rear placement is no longer a trap, but holding the charge forever is
-        worse than dropping it: the tank would enter a gunfight unable to shoot.
-        """
-        me = self.me
-        if me.get("item") != "mine" or me.get("fire_latched"):
-            return False
-        if int(me.get("item_charges", 0)) <= 0 or target_distance > 480.0:
-            return False
-        if float(me.get("item_cooldown_ticks", 0)) > 0:
-            return False
-        if self.tick - self.last_mine_place < 22:
-            return False
-        if self.tick - self.mine_hold_since < 30:
-            return False
-        x, y = float(me["x"]), float(me["y"])
-        angle = float(me["angle"])
-        rear = (x - cos(angle) * self.muzzle_offset, y - sin(angle) * self.muzzle_offset)
-        if not self.walls.clear(x, y, rear[0], rear[1], 0.0):
-            return False
-        if not self._segment_mine_clear(x, y, rear[0], rear[1], 1.0):
-            return False
-        return True
-
-    def _try_launch_guided(self, target, distance):
-        me = self.me
-        if me.get("item") != "guided" or me.get("fire_latched"):
-            return False
-        if float(me.get("item_cooldown_ticks", 0)) > 0:
-            return False
-        return self.guided_autopilot.can_launch(
-            float(me["x"]), float(me["y"]), float(me["angle"]), self._guided_enemies()
-        )
-
-    # ------------------------------------------------------------------
-    # High-level mode selection
-    # ------------------------------------------------------------------
-    def _select_target(self):
-        me = self.me
-        x, y = float(me["x"]), float(me["y"])
-        living = [e for e in self.enemies if float(e.get("shield_ticks", 0)) >= 0]
-        if not living:
-            return None
-        guided_owner = next((int(s.get("owner_id", -1)) for s in self.projectiles
-                             if s.get("kind") == "guided"
-                             and int(s.get("owner_id", -1)) != self.self_id), -1)
-        scored = []
-        for enemy in living:
-            d = dist(x, y, float(enemy["x"]), float(enemy["y"]))
-            cell_d = self.graph_distance(x, y, float(enemy["x"]), float(enemy["y"]))
-            shield = float(enemy.get("shield_ticks", 0))
-            score = cell_d * 75.0 + d * 0.35 + (220.0 if shield > 0 else 0.0)
-            if int(enemy["id"]) == guided_owner:
-                # Killing the controller erases its missile immediately.
-                score -= 210.0
-            if int(enemy["id"]) == self.target_id:
-                score -= 90.0
-            scored.append((score, enemy))
-        scored.sort(key=lambda item: item[0])
-        chosen = scored[0][1]
-        if self.target_id != int(chosen["id"]):
-            self.target_id = int(chosen["id"])
-            self.target_lock = self.tick
-        return chosen
-
-    def _box_priority(self):
-        me = self.me
-        if not self.boxes or me.get("item") is not None:
-            return None
-        x, y = float(me["x"]), float(me["y"])
-        best = None
-        for box in self.boxes:
-            bx, by = float(box["x"]), float(box["y"])
-            d = dist(x, y, bx, by)
-            life = int(box.get("life_ticks", 0))
-            if life <= 25 and d > 260:
+        if self.item_ticks > 90:
+            return True
+        for shot in self.projectiles:
+            if shot.get('kind') == 'guided' and int(shot.get('owner_id', -1)) == self.self_id:
                 continue
-            kind = box.get("kind")
-            value = {"laser": 210.0, "shield": 230.0, "burst": 205.0, "guided": 190.0}.get(kind, 150.0)
-            # Do not suicide into a contested crate when an enemy is much closer.
-            closest_enemy = min((dist(float(e["x"]), float(e["y"]), bx, by) for e in self.enemies),
-                                default=INF)
-            score = d - value * 0.55 + (160.0 if closest_enemy + 35 < d else 0.0)
-            if best is None or score < best[0]:
-                best = (score, box, d)
-        return best
-
-    def decide(self):
-        me = self.me
-        fire_paths, threat = self.threat_scan()
-        x, y = float(me["x"]), float(me["y"])
-        angle = float(me["angle"])
-        time_left = self.round_ticks - self.tick
-        enemy_dist = min((dist(x, y, float(e["x"]), float(e["y"])) for e in self.enemies), default=INF)
+            if hypot(float(shot.get('x', 0.0)) - x, float(shot.get('y', 0.0)) - y) < 190.0:
+                return True
         target = self._select_target()
-        target_dist = dist(x, y, float(target["x"]), float(target["y"])) if target else INF
-
-        # 1. Unavoidable incoming fire: emergency translation beats every
-        #    offensive objective.  A held shield is spent only if no kinematic
-        #    escape exists.
-        if self._immediate_threat(fire_paths):
-            dodge = self.choose_dodge(fire_paths)
-            if dodge is None:
-                dodge = (0, 0)
-            move, turn = dodge
-            # A held shield is worth spending on any incoming shot that is
-            # already inside the reaction window; a charge is cheaper than a
-            # guaranteed elimination.
-            if self._try_shield(threat, True):
-                return self._finish(move, turn, True, self._guided_action())
-            # Do not let a long bullet-dance turn into a no-damage stalemate:
-            # if this exact dodge pose can also land a protective counter-shot,
-            # take it.  A mine charge is the next-best trigger use: placing it
-            # while evading eventually frees the cannon instead of leaving the
-            # tank unarmed for the entire exchange.
-            fire = self._counterfire(move, turn)
-            return self._finish(move, turn, fire, self._guided_action())
-        if threat < 10 and self._try_shield(threat, True):
-            return self._finish(0, 0, True, self._guided_action())
-
-        # 2. Laser is an instant, unavoidable finisher.  Take the shot before
-        #    ordinary navigation can waste the one charge.
-        if me.get("item") == "laser":
-            laser = self._laser_action()
-            if laser is not None:
-                return self._finish(laser["move"], laser["turn"], laser["fire"], None)
-            # No line yet: reposition toward the nearest target while keeping
-            # the charge.  A laser held at the end of the round is worthless.
-            if target is not None and target_dist < 620:
-                mv = self._combat_move(target, target_dist)
-                return self._finish(mv[0], mv[1], False, None)
-
-        # 3. Guided projectile piloting is independent from the hull.
-        missile = self._guided_action()
-        if missile is not None:
-            # While the missile flies the trigger is locked; drive to cover or
-            # toward a crate, but never press fire.
-            goal = self._box_priority()
-            if goal is not None:
-                bx, by = float(goal[1]["x"]), float(goal[1]["y"])
-                wx, wy = self._route_target((bx, by))
-                mv = self.move_towards(wx, wy, 6.0)
-            elif target is not None:
-                mv = self._combat_move(target, target_dist)
-            else:
-                mv = (0, 0)
-            return self._finish(mv[0], mv[1], False, missile)
-
-        engaged = target is not None and target_dist < 560
-        if self._try_shield(threat, engaged):
-            return self._finish(0, 0, True, None)
-
-        # 4. Guided launch from a safe angle; it is a chasing, cover-ignoring
-        #    weapon and is especially good at breaking a stalemate.
-        if me.get("item") == "guided" and self._try_launch_guided(target, target_dist):
-            launch_t = self.guided_autopilot.launch_turn(
-                float(me["x"]), float(me["y"]), float(me["angle"]), self._guided_enemies()
-            )
-            return self._finish(0, 0, True, (1, launch_t))
-
-        # 5. Burst item is handled by the shared burst adapter.
-        if me.get("item") == "burst":
-            pass
-
-        # 6. Crate economy.  With an item already in hand a crate is only a
-        #    destination after the item is spent, so this check is intentionally
-        #    below immediate combat tools.
-        goal = self._box_priority()
-        if goal is not None:
-            _, box, box_d = goal
-            # If a duel is already at knife range, do not turn our back on it.
-            if not (engaged and target_dist < 150) or box_d < target_dist:
-                bx, by = float(box["x"]), float(box["y"])
-                wx, wy = self._route_target((bx, by))
-                mv = self.move_towards(wx, wy, 3.0)
-                fire, turn = self._bullet_fire(mv[0], allow_bank=(mv[0] == 0))
-                if fire and turn is not None:
-                    return self._finish(mv[0], turn, True, None)
-                return self._finish(mv[0], mv[1], False, None)
-
-        # 7. Combat / hunt.
         if target is not None:
-            line = self.walls.clear(x, y, float(target["x"]), float(target["y"]),
-                                    self.bullet_radius + 0.5)
-            # Bullet line of sight is not tank line of sight.  A hull facing a
-            # wall corner can shoot over it geometrically while being unable to
-            # drive forward; treating that as a combat stance deadlocks the
-            # tank.  Use the grid route whenever the body is blocked.
-            blocked_ahead = self._wall_ahead(angle, 30.0)
-            if line and (not blocked_ahead or target_dist < 105):
-                # LOS at a corner can flicker on and off every few ticks as
-                # the hull turns.  Committing briefly to the aim prevents the
-                # classic "start turning / lose LOS / route away / repeat"
-                # oscillation.
-                self.los_until = self.tick + 28
-                self.los_target_id = int(target["id"])
-            committed = (self.tick < self.los_until
-                         and self.los_target_id == int(target["id"])
-                         and target_dist < 400)
-            if (line or committed) and (not blocked_ahead or target_dist < 105):
-                mv = self._combat_move(target, target_dist)
-            else:
-                wx, wy = self._route_target((float(target["x"]), float(target["y"])))
-                mv = self.move_towards(wx, wy, 4.0)
-            fire, aim_turn = self._bullet_fire(mv[0], allow_bank=(mv[0] == 0))
-            if fire:
-                if aim_turn is not None:
-                    return self._finish(mv[0], aim_turn, True, None)
-                return self._finish(mv[0], mv[1], True, None)
-            if aim_turn is not None and abs(aim_turn) > 0:
-                # Aim-only correction when the hull is deliberately stationary.
-                if mv[0] == 0:
-                    mv = (0, aim_turn)
-            return self._finish(mv[0], mv[1], False, None)
+            if hypot(float(target.get('x', 0.0)) - x, float(target.get('y', 0.0)) - y) < 380.0:
+                return True
+        return False
 
-        return self._finish(0, 0, False, None)
+    def _should_launch_burst(self, px, py, angle):
+        target = self._select_target()
+        if target is None:
+            return False
+        tx = float(target.get('x', 0.0))
+        ty = float(target.get('y', 0.0))
+        tvx = float(target.get('vx', 0.0))
+        tvy = float(target.get('vy', 0.0))
+        d = hypot(tx - px, ty - py)
+        if d < 140.0 or d > 540.0:
+            return False
+        desired = self._lead_direction(px, py, target, self.burst_speed)
+        if abs(wrap_angle(desired - angle)) > 0.5:
+            return False
+        if self._muzzle(px, py, angle, self.burst_r) is None:
+            return False
+        txp = tx + tvx * self.dt
+        typ = ty + tvy * self.dt
+        if not self.walls.clear(px, py, txp, typ, self.burst_r):
+            return False
+        if self._ally_in_cone(px, py, angle, 300.0, 0.3):
+            return False
+        return True
 
-    def _finish(self, move, turn, fire, missile):
-        # Never press the trigger into a latched state; the observation tells us
-        # the referee would ignore it and waste a response.
-        if fire and self.me is not None and self.me.get("fire_latched"):
-            fire = False
-        # Final kinematic guard against remembered mines and the full residual
-        # paths of our own ricochets.  Path smoothing and reactive dodges can
-        # both propose a step across a hazard that is not a wall; this overlay
-        # is the last line of defence.  If it changes the controls the shot is
-        # cancelled because the muzzle heading moves.
-        if self.me is not None and (self.mine_memory or self.own_bullet_segments):
-            def hazard(x, y):
-                return min(self._mine_clearance(x, y),
-                           self._own_path_clearance(x, y))
-            pose = self._simulate_controls(int(move), int(turn), 1)[0]
-            clearance = hazard(pose[0], pose[1])
-            if clearance < 3.0:
-                best = (clearance, int(move), int(turn))
-                for alt_move in (-1, 0, 1):
-                    for alt_turn in (-1, 0, 1):
-                        alt = self._simulate_controls(alt_move, alt_turn, 1)[0]
-                        alt_clearance = hazard(alt[0], alt[1])
-                        if alt_clearance > best[0] + 0.01:
-                            best = (alt_clearance, alt_move, alt_turn)
-                if (best[1], best[2]) != (int(move), int(turn)):
-                    move, turn, fire = best[1], best[2], False
-        if missile is None:
-            missile = (0, 0)
-        self.last_controls = (int(move), int(turn))
-        return {"move": int(move), "turn": int(turn), "fire": bool(fire),
-                "hold_ticks": 1, "missile_move": int(missile[0]),
-                "missile_turn": int(missile[1])}
+    def _should_launch_guided(self, px, py, angle):
+        target = self._select_target()
+        if target is None:
+            return False
+        if int(target.get('shield_ticks', 0)) > 0:
+            return False
+        tx = float(target.get('x', 0.0))
+        ty = float(target.get('y', 0.0))
+        tvx = float(target.get('vx', 0.0))
+        tvy = float(target.get('vy', 0.0))
+        d = hypot(tx - px, ty - py)
+        if d > 520.0:
+            return False
+        if self._muzzle(px, py, angle, self.bullet_r) is None:
+            return False
+        if self.walls.sweep(px, py, cos(angle) * 60.0, sin(angle) * 60.0, self.bullet_r) is not None:
+            return False
+        if self._ally_in_cone(px, py, angle, 280.0, 0.34):
+            return False
+        txp = tx + tvx * self.dt
+        typ = ty + tvy * self.dt
+        if not self.walls.clear(px, py, txp, typ, self.bullet_r):
+            return False
+        desired = self._lead_direction(px, py, target, self.guided_speed)
+        if abs(wrap_angle(desired - angle)) > 0.40:
+            return False
+        return True
 
-
-class _SharedBufferEvader:
-    """Identical v0.15 burst-bomb usage/evasion & 1s survival buffer adapter (fair across Codex/DeepSeek/MiniMax)."""
-
-    _PRIMS = (
-        (0, 0, 34, 0, 0),
-        (1, 0, 34, 1, 0), (-1, 0, 34, -1, 0),
-        (1, -1, 34, 1, -1), (1, 1, 34, 1, 1),
-        (-1, -1, 34, -1, -1), (-1, 1, 34, -1, 1),
-        (0, -1, 34, 0, -1), (0, 1, 34, 0, 1),
-        (1, -1, 6, 1, 0), (1, 1, 6, 1, 0),
-        (-1, -1, 6, -1, 0), (-1, 1, 6, -1, 0),
-        (1, -1, 12, 1, 0), (1, 1, 12, 1, 0),
-        (-1, -1, 12, -1, 0), (-1, 1, 12, -1, 0),
-        (-1, 0, 6, 1, 0), (1, 0, 6, -1, 0),
-        (1, 0, 6, 0, 0), (-1, 0, 6, 0, 0),
-        (1, -1, 6, 1, 1), (1, 1, 6, 1, -1),
-        (-1, -1, 6, -1, 1), (-1, 1, 6, -1, -1),
-        (0, -1, 5, 1, 0), (0, 1, 5, 1, 0),
-    )
-
-    def __init__(self, init_msg, inner):
-        from math import atan2, cos, hypot, pi, sin, sqrt, tau
-        from tankarena_geometry import Walls, reflect_velocity, sweep_circle
-
-        self._atan2 = atan2
-        self._cos = cos
-        self._hypot = hypot
-        self._pi = pi
-        self._sin = sin
-        self._sqrt = sqrt
-        self._tau = tau
-        self._reflect = reflect_velocity
-        self._sweep_circle = sweep_circle
-
-        self.inner = inner
-        self.self_id = int(init_msg["self_id"])
-        arena = init_msg["arena"]
-        rules = init_msg["rules"]
-        self.walls = Walls(arena["walls"], float(arena.get("wall_width", 6)))
-        self.h_walls = []
-        self.v_walls = []
-        seen_h, seen_v = set(), set()
-        for x1, y1, x2, y2 in arena["walls"]:
-            if abs(y1 - y2) <= 1e-6:
-                k = int(round(y1))
-                if k not in seen_h:
-                    seen_h.add(k)
-                    self.h_walls.append(float(y1))
-            elif abs(x1 - x2) <= 1e-6:
-                k = int(round(x1))
-                if k not in seen_v:
-                    seen_v.add(k)
-                    self.v_walls.append(float(x1))
-        self.tps = float(rules["ticks_per_second"])
-        self.dt = 1.0 / self.tps
-        tank = rules["tank"]
-        bullet = rules["bullet"]
-        power = rules.get("powerups", {})
-        self.tank_r = float(tank["radius"])
-        self.muzzle_offset = float(tank["muzzle_offset"])
-        self.fwd_speed = float(tank["forward_speed"])
-        self.rev_speed = float(tank.get("reverse_speed", self.fwd_speed))
-        self.turn_speed = float(tank["turn_speed"])
-        self.bullet_r = float(bullet["radius"])
-        self.max_bounces = int(bullet["max_bounces"])
-        self.burst_r = float(power.get("burst_radius", 4.0))
-        self.burst_speed = float(power.get("burst_speed", 195.0))
-        self.burst_life = int(power.get("burst_life_ticks", 150))
-        self.burst_max_b = int(power.get("burst_max_bounces", 8))
-        self.frag_count = int(power.get("burst_frag_count", 16))
-        self.frag_r = float(power.get("burst_frag_radius", 1.5))
-        self.frag_speed = float(power.get("burst_frag_speed", 320.0))
-        self.frag_life = int(power.get("burst_frag_life_ticks", 60))
-        self.frag_max_b = int(power.get("burst_frag_max_bounces", 3))
-        self.last_act = (0, 0)
-        self.burst_held_since = -1
-        self.was_burst_item = False
-
-    def _angle_diff(self, a, b):
-        return (a - b + self._pi) % self._tau - self._pi
-
-    def _predict_hazards(self, obs, sx, sy, horizon=38):
-        segs = []
-        walls = self.walls
-        reflect = self._reflect
-        hypot = self._hypot
-        dt = self.dt
-        sid = self.self_id
-        for p in obs["projectiles"]:
-            kind = p["kind"]
-            if kind == "guided":
-                continue
-            px, py = float(p["x"]), float(p["y"])
-            if hypot(px - sx, py - sy) > 400.0:
-                continue
-            vx, vy = float(p["vx"]), float(p["vy"])
-            cur_b = int(p["bounces"])
-            owner = int(p["owner_id"])
-            is_frag = kind == "frag"
-            is_burst = kind == "burst"
-            pr = self.burst_r if is_burst else (self.frag_r if is_frag else self.bullet_r)
-            max_b = self.burst_max_b if is_burst else (self.frag_max_b if is_frag else self.max_bounces)
-            rem = min(int(p["life_ticks"]), horizon + 4) * dt
-            t_cur = 0.0
-            while rem > 1e-8:
-                dx, dy = vx * rem, vy * rem
-                hit = walls.sweep(px, py, dx, dy, pr)
-                can_hit = is_frag or owner != sid or cur_b >= 1
-                if hit is None:
-                    if can_hit:
-                        segs.append((t_cur, t_cur + rem, px, py, dx, dy, vx, vy, 1.0 / max(1e-8, rem), pr))
+    def _fragment_paths(self, x, y, base_angle, max_ticks=None):
+        paths = []
+        if max_ticks is None:
+            limit = min(self.frag_life, 46)
+        else:
+            limit = min(self.frag_life, int(max_ticks), 46)
+        for i in range(self.frag_count):
+            ang = base_angle + i * TAU / self.frag_count
+            vx = cos(ang) * self.frag_speed
+            vy = sin(ang) * self.frag_speed
+            px, py = x, y
+            bounces = 0
+            life = self.frag_life
+            segs = []
+            for _ in range(limit):
+                if life <= 0:
                     break
-                frac = hit.fraction
-                seg_dt = rem * frac
-                nx, ny = px + dx * frac, py + dy * frac
-                if seg_dt > 1e-8 and can_hit:
-                    segs.append((t_cur, t_cur + seg_dt, px, py, nx - px, ny - py, vx, vy, 1.0 / seg_dt, pr))
-                px, py = nx, ny
-                t_cur += seg_dt
-                if cur_b >= max_b:
+                x0, y0 = px, py
+                rem = self.dt
+                expired = False
+                while rem > 1e-12:
+                    dx = vx * rem
+                    dy = vy * rem
+                    wall = self.walls.sweep(px, py, dx, dy, self.frag_r)
+                    frac = wall[0] if wall is not None else 1.0
+                    px += dx * frac
+                    py += dy * frac
+                    if wall is None:
+                        rem = 0.0
+                        break
+                    rem *= (1.0 - frac)
+                    if bounces >= self.frag_bounces:
+                        expired = True
+                        rem = 0.0
+                        break
+                    vx, vy = reflect_velocity(vx, vy, wall[1])
+                    bounces += 1
+                    if rem <= 1e-12:
+                        break
+                life -= 1
+                segs.append((x0, y0, px, py))
+                if expired or life <= 0:
                     break
-                cur_b += 1
-                vx, vy = reflect(vx, vy, hit.normals)
-                rem *= (1.0 - frac)
-        return segs
+            paths.append(segs)
+        return paths
 
-    def _eval_detonation(self, bx, by, bvx, bvy, me, enemies):
-        walls = self.walls
-        reflect = self._reflect
-        sweep_c = self._sweep_circle
-        cos, sin, tau = self._cos, self._sin, self._tau
-        base = self._atan2(bvy, bvx) if (bvx or bvy) else 0.0
-        n = self.frag_count
-        f_spd = self.frag_speed
-        f_r = self.frag_r
-        f_life = min(self.frag_life, 46) * self.dt
-        f_max_b = self.frag_max_b
-        sx, sy = float(me["x"]), float(me["y"])
-        sfx = sx + float(me.get("vx", 0.0)) * 0.16
-        sfy = sy + float(me.get("vy", 0.0)) * 0.16
-        self_r = self.tank_r + f_r + 5.5
-        enemy_r = self.tank_r + f_r + 1.0
-        hit_ids = set()
-        frag_hits = 0
-        best_tti = 99.0
-        for idx in range(n):
-            ang = (base + idx * tau / n) % tau
-            px, py = bx, by
-            vx, vy = cos(ang) * f_spd, sin(ang) * f_spd
-            rem = f_life
-            t_cur = 0.0
-            bnc = 0
-            while rem > 1e-8:
-                dx, dy = vx * rem, vy * rem
-                wall = walls.sweep(px, py, dx, dy, f_r)
-                w_frac = wall.fraction if wall is not None else 1.0
-                seg_dx, seg_dy = dx * w_frac, dy * w_frac
-                seg_dt = rem * w_frac
-                if (sweep_c(px, py, seg_dx, seg_dy, sx, sy, self_r) is not None
-                        or sweep_c(px, py, seg_dx, seg_dy, sfx, sfy, self_r) is not None):
-                    return True, 0, 0, 99.0
-                best_t = 2.0
-                best_e = -1
-                for e in enemies:
-                    ex0 = float(e["x"]) + float(e.get("vx", 0.0)) * t_cur
-                    ey0 = float(e["y"]) + float(e.get("vy", 0.0)) * t_cur
-                    rdx = seg_dx - float(e.get("vx", 0.0)) * seg_dt
-                    rdy = seg_dy - float(e.get("vy", 0.0)) * seg_dt
-                    ht = sweep_c(px, py, rdx, rdy, ex0, ey0, enemy_r)
-                    if ht is not None and ht < best_t:
-                        best_t = ht
-                        best_e = int(e["id"])
-                if best_e != -1:
-                    hit_ids.add(best_e)
-                    frag_hits += 1
-                    tti = t_cur + best_t * seg_dt
-                    if tti < best_tti:
-                        best_tti = tti
-                    break
-                if wall is None or bnc >= f_max_b:
-                    break
-                px += seg_dx
-                py += seg_dy
-                t_cur += seg_dt
-                bnc += 1
-                vx, vy = reflect(vx, vy, wall.normals)
-                rem *= (1.0 - w_frac)
-        return False, len(hit_ids), frag_hits, best_tti
-
-    def _eval_burst_angle(self, sx, sy, ang, enemies):
-        cos, sin, hypot = self._cos, self._sin, self._hypot
-        walls = self.walls
-        ux, uy = cos(ang), sin(ang)
-        mx = sx + ux * self.muzzle_offset
-        my = sy + uy * self.muzzle_offset
-        if not walls.clear(sx, sy, mx, my, self.burst_r):
-            return -1e9
-        px, py = mx, my
-        vx, vy = ux * self.burst_speed, uy * self.burst_speed
-        rem = 1.55
-        t_cur = 0.0
-        bnc = 0
-        best_score = -50.0
-        first_leg = True
-        while rem > 1e-8 and bnc <= 2:
-            dx, dy = vx * rem, vy * rem
-            wall = walls.sweep(px, py, dx, dy, self.burst_r)
-            w_frac = wall.fraction if wall is not None else 1.0
-            seg_dx, seg_dy = dx * w_frac, dy * w_frac
-            seg_dt = rem * w_frac
-            seg_len = hypot(seg_dx, seg_dy)
-            if first_leg:
-                if seg_len < 36.0:
-                    return -1e9
-                first_leg = False
-            if bnc >= 1 and t_cur < 0.65:
-                l2 = seg_dx * seg_dx + seg_dy * seg_dy
-                pu = 0.0 if l2 <= 1e-8 else max(0.0, min(1.0, ((sx - px) * seg_dx + (sy - py) * seg_dy) / l2))
-                if hypot(px + pu * seg_dx - sx, py + pu * seg_dy - sy) < 70.0:
-                    return -1e9
-            l2 = seg_dx * seg_dx + seg_dy * seg_dy
-            for e in enemies:
-                ex, ey = float(e["x"]), float(e["y"])
-                pu = 0.0 if l2 <= 1e-8 else max(0.0, min(1.0, ((ex - px) * seg_dx + (ey - py) * seg_dy) / l2))
-                cx, cy = px + pu * seg_dx, py + pu * seg_dy
-                d_e = hypot(cx - ex, cy - ey)
-                d_s = hypot(cx - sx, cy - sy)
-                if d_e < 115.0 and d_s > 64.0 and walls.clear(cx, cy, ex, ey):
-                    sc = 150.0 - d_e * 0.9 - (t_cur + pu * seg_dt) * 45.0 - bnc * 16.0
-                    if sc > best_score:
-                        best_score = sc
-            if wall is None:
-                break
-            px += seg_dx
-            py += seg_dy
-            t_cur += seg_dt
-            bnc += 1
-            vx, vy = self._reflect(vx, vy, wall.normals)
-            rem *= (1.0 - w_frac)
-        return best_score
-
-    def _best_burst_angle(self, sx, sy, sa, enemies):
-        atan2, hypot = self._atan2, self._hypot
-        cur_sc = self._eval_burst_angle(sx, sy, sa, enemies)
-        best_ang, best_sc = sa, cur_sc
-        cands = []
-        for e in enemies:
-            ex, ey = float(e["x"]), float(e["y"])
-            if hypot(ex - sx, ey - sy) > 520.0:
-                continue
-            cands.append(atan2(ey - sy, ex - sx))
-            for wy in self.h_walls:
-                if abs(wy - sy) < 340.0 and abs(wy - ey) < 340.0:
-                    cands.append(atan2(2.0 * wy - ey - sy, ex - sx))
-            for wx in self.v_walls:
-                if abs(wx - sx) < 340.0 and abs(wx - ex) < 340.0:
-                    cands.append(atan2(ey - sy, 2.0 * wx - ex - sx))
-        for ang in cands[:20]:
-            sc = self._eval_burst_angle(sx, sy, ang, enemies)
-            if sc > best_sc:
-                best_sc = sc
-                best_ang = ang
-        return best_ang, best_sc, cur_sc
-
-    def _evade(self, obs, me, active_bursts=(), in_buffer=False):
-        sx, sy, sa = float(me["x"]), float(me["y"]), float(me["angle"])
-        segs = self._predict_hazards(obs, sx, sy, 36)
-        walls = self.walls
-        cos, sin, sqrt, tau, hypot = self._cos, self._sin, self._sqrt, self._tau, self._hypot
-        dt, tps, tr = self.dt, self.tps, self.tank_r
-        fwd, rev, turn_spd = self.fwd_speed, self.rev_speed, self.turn_speed
-        warn_r = tr + self.bullet_r + 16.0
-        shielded = int(me.get("shield_ticks", 0)) > 6
-
-        best_score = -1e18
-        best_act = (0, 0)
-        best_hit_tick = -1
-        best_clear = 99.0
-        for m1, t1, k1, m2, t2 in self._PRIMS:
-            x, y, a = sx, sy, sa
-            first_hit = 999
-            min_clr = 99.0
-            burst_pen = 0.0
-            snags = 0
-            step_t = 0.0
-            t_idx = 0
-            while t_idx < 34:
-                st = 1 if t_idx < 16 else 2
-                if t_idx + st > 34:
-                    st = 34 - t_idx
-                mv = m1 if t_idx < k1 else m2
-                tn = t1 if t_idx < k1 else t2
-                sub_dt = dt * st
-                a = (a + tn * turn_spd * sub_dt) % tau
-                spd = mv * (fwd if mv >= 0 else rev)
-                dx, dy = cos(a) * spd * sub_dt, sin(a) * spd * sub_dt
-                wall = walls.sweep(x, y, dx, dy, tr)
-                if wall is not None:
-                    frac = wall.fraction
-                    if frac < 0.85 and mv != 0:
-                        snags += st
-                    dx *= frac
-                    dy *= frac
-                nx, ny = x + dx, y + dy
-                t_end = step_t + sub_dt
-                if segs:
-                    inv_sub = 1.0 / sub_dt
-                    tvx, tvy = dx * inv_sub, dy * inv_sub
-                    for s_t0, s_t1, s_x0, s_y0, s_dx, s_dy, s_vx, s_vy, s_inv, s_pr in segs:
-                        if s_t1 < step_t - 1e-8 or s_t0 > t_end + 1e-8:
-                            continue
-                        ov0 = step_t if step_t > s_t0 else s_t0
-                        ov1 = t_end if t_end < s_t1 else s_t1
-                        ov_dt = ov1 - ov0
-                        if ov_dt <= 1e-8:
-                            continue
-                        u0 = (ov0 - step_t) * inv_sub
-                        tx0, ty0 = x + dx * u0, y + dy * u0
-                        bu = (ov0 - s_t0) * s_inv
-                        bx0, by0 = s_x0 + s_dx * bu, s_y0 + s_dy * bu
-                        rdx, rdy = (s_vx - tvx) * ov_dt, (s_vy - tvy) * ov_dt
-                        l2 = rdx * rdx + rdy * rdy
-                        if l2 <= 1e-8:
-                            ex_d, ey_d = tx0 - bx0, ty0 - by0
-                        else:
-                            pu = ((tx0 - bx0) * rdx + (ty0 - by0) * rdy) / l2
-                            pu = 0.0 if pu < 0.0 else (1.0 if pu > 1.0 else pu)
-                            ex_d, ey_d = bx0 + pu * rdx - tx0, by0 + pu * rdy - ty0
-                        d2 = ex_d * ex_d + ey_d * ey_d
-                        lr = tr + s_pr + 2.2
-                        if d2 <= lr * lr:
-                            ht = t_idx + int((ov0 - step_t) * tps)
-                            if ht < first_hit:
-                                first_hit = ht
-                            min_clr = 0.0
-                        elif d2 < min_clr * min_clr:
-                            min_clr = sqrt(d2)
-                if active_bursts and t_idx in (4, 10, 18, 28):
-                    for b in active_bursts:
-                        bx_p = float(b["x"]) + float(b["vx"]) * t_end
-                        by_p = float(b["y"]) + float(b["vy"]) * t_end
-                        bd = hypot(nx - bx_p, ny - by_p)
-                        if bd < 175.0 and walls.clear(nx, ny, float(b["x"]), float(b["y"])):
-                            urg = 1.9 if int(b["life_ticks"]) <= 45 else 1.2
-                            burst_pen += (175.0 - bd) * 2.8 * urg
-                x, y = nx, ny
-                step_t = t_end
-                t_idx += st
-
-            if first_hit > best_hit_tick:
-                best_hit_tick = first_hit
-            score = -burst_pen
-            if first_hit < 999:
-                score -= (5200.0 if not shielded else 460.0) - first_hit * (90.0 if not shielded else 10.0)
-            if min_clr < warn_r:
-                score -= (warn_r - min_clr) * (28.0 if not shielded else 3.0)
-            else:
-                score += min(min_clr, 95.0) * 3.5
-            score -= snags * 18.0
-            if (m1, t1) == self.last_act:
-                score += 2.0
-            if score > best_score:
-                best_score = score
-                best_act = (m1, t1)
-                best_clear = min_clr
-
-        self.last_act = best_act
-        fire = False
-        if (me.get("item") == "shield" and not me.get("fire_latched")
-                and int(me.get("item_cooldown_ticks", 0)) == 0 and int(me.get("shield_ticks", 0)) == 0):
-            if in_buffer and (best_hit_tick < 65 or best_clear < 42.0 or bool(segs) or bool(active_bursts)):
-                fire = True
-            elif not in_buffer and best_hit_tick <= 14:
-                fire = True
-        return {
-            "move": best_act[0], "turn": best_act[1], "fire": fire,
-            "hold_ticks": 1, "missile_move": 0, "missile_turn": 0,
-        }, best_hit_tick
-
-    def __call__(self, obs):
-        tanks = obs.get("tanks", ())
-        me = next((t for t in tanks if t["id"] == self.self_id), None)
-        if me is None:
-            return self.inner(obs)
-        tick = int(obs["tick"])
-        enemies = [t for t in tanks if t["id"] != self.self_id]
-        projs = obs.get("projectiles", ())
-        sx, sy, sa = float(me["x"]), float(me["y"]), float(me["angle"])
-        hypot = self._hypot
-
-        active_bursts = [p for p in projs if p["kind"] == "burst"]
-        own_burst = obs.get("burst_projectile")
-        if own_burst is None:
-            own_burst = next((p for p in active_bursts if p["owner_id"] == self.self_id), None)
-
-        if not enemies:
-            act, _ = self._evade(obs, me, active_bursts, in_buffer=True)
-            return act
-
-        is_burst_item = me.get("item") == "burst"
-        if is_burst_item and not self.was_burst_item:
-            self.burst_held_since = tick
-        self.was_burst_item = is_burst_item
-
-        near_frags = any(p["kind"] == "frag" and hypot(p["x"] - sx, p["y"] - sy) < 235.0 for p in projs)
-        near_bursts = [
-            b for b in active_bursts
-            if (hypot(b["x"] - sx, b["y"] - sy) < 185.0 and self.walls.clear(sx, sy, b["x"], b["y"]))
-            or (int(b["life_ticks"]) <= 38 and hypot(b["x"] - sx, b["y"] - sy) < 210.0)
-        ]
-        evade_act = None
-        if near_frags or near_bursts:
-            evade_act, _ = self._evade(obs, me, near_bursts or active_bursts, in_buffer=False)
-
-        if own_burst is not None:
-            base = evade_act if evade_act is not None else self.inner(obs)
-            if evade_act is not None and obs.get("guided_projectile") is not None:
-                inner_act = self.inner(obs)
-                base["missile_move"] = inner_act["missile_move"]
-                base["missile_turn"] = inner_act["missile_turn"]
-            fire = False
-            if not me.get("fire_latched") and obs.get("guided_projectile") is None:
-                bx, by = float(own_burst["x"]), float(own_burst["y"])
-                bvx, bvy = float(own_burst["vx"]), float(own_burst["vy"])
-                self_hit, e_hits, f_hits, best_tti = self._eval_detonation(bx, by, bvx, bvy, me, enemies)
+    def _burst_detonate_now(self, px, py, angle, move, turn):
+        burst = self.own_burst
+        if burst is None:
+            return False
+        bx = float(burst.get('x', 0.0))
+        by = float(burst.get('y', 0.0))
+        vx = float(burst.get('vx', 0.0))
+        vy = float(burst.get('vy', 0.0))
+        nearest = INF
+        for enemy in self.enemies:
+            d = hypot(float(enemy.get('x', 0.0)) - bx, float(enemy.get('y', 0.0)) - by)
+            if d < nearest:
+                nearest = d
+        try:
+            life = int(burst.get('life_ticks', 999))
+        except Exception:
+            life = 999
+        if nearest > 250.0 and life > 3:
+            return False
+        base_angle = atan2(vy, vx) if (vx or vy) else 0.0
+        paths = self._fragment_paths(bx, by, base_angle)
+        hit_r = self.tank_r + self.frag_r
+        if hypot(bx - px, by - py) < 240.0:
+            return False
+        own_positions = [(px, py)]
+        if self.frag_life > 1:
+            future, _ = self._rollout_constant(px, py, angle, move, turn,
+                                               min(self.frag_life - 1, 45))
+            own_positions.extend(future)
+        self_hit = False
+        ally_hit = False
+        enemy_hit = False
+        for path in paths:
+            for k, (x0, y0, x1, y1) in enumerate(path):
+                step = k + 1
                 if not self_hit:
-                    nbx, nby = bx + bvx * self.dt, by + bvy * self.dt
-                    _, ne_hits, nf_hits, _ = self._eval_detonation(nbx, nby, bvx, bvy, me, enemies)
-                    if e_hits >= 1 and (best_tti <= 0.42 or ne_hits < e_hits or (ne_hits == e_hits and nf_hits < f_hits)):
-                        fire = True
-                    elif e_hits >= 1 and int(own_burst["life_ticks"]) <= 6:
-                        fire = True
+                    if step - 1 < len(own_positions):
+                        ox, oy = own_positions[step - 1]
                     else:
-                        for e in enemies:
-                            ex, ey = float(e["x"]), float(e["y"])
-                            d0 = hypot(bx - ex, by - ey)
-                            d1 = hypot(nbx - ex, nby - ey)
-                            if d0 < 120.0 and d1 > d0 + 0.5 and self.walls.clear(bx, by, ex, ey):
-                                fire = True
-                                break
-            return {
-                "move": int(base["move"]), "turn": int(base["turn"]), "fire": bool(fire),
-                "hold_ticks": 1,
-                "missile_move": int(base.get("missile_move", 0)),
-                "missile_turn": int(base.get("missile_turn", 0)),
-            }
+                        ox, oy = own_positions[-1]
+                    if seg_point_dist(x0, y0, x1, y1, ox, oy) <= hit_r + 8.0:
+                        self_hit = True
+                if not ally_hit:
+                    frozen = step if step < PRED_CAP else PRED_CAP
+                    for ally in self.allies:
+                        ax = float(ally.get('x', 0.0)) + float(ally.get('vx', 0.0)) * self.dt * frozen
+                        ay = float(ally.get('y', 0.0)) + float(ally.get('vy', 0.0)) * self.dt * frozen
+                        if seg_point_dist(x0, y0, x1, y1, ax, ay) <= hit_r:
+                            ally_hit = True
+                            break
+                if not enemy_hit:
+                    frozen = step if step < PRED_CAP else PRED_CAP
+                    for enemy in self.enemies:
+                        ax = float(enemy.get('x', 0.0)) + float(enemy.get('vx', 0.0)) * self.dt * frozen
+                        ay = float(enemy.get('y', 0.0)) + float(enemy.get('vy', 0.0)) * self.dt * frozen
+                        if seg_point_dist(x0, y0, x1, y1, ax, ay) <= hit_r:
+                            enemy_hit = True
+                            break
+                if self_hit or ally_hit:
+                    return False
+                if enemy_hit:
+                    return True
+        return False
 
-        if is_burst_item:
-            base = evade_act if evade_act is not None else self.inner(obs)
-            mv, tn = int(base["move"]), int(base["turn"])
+    def _missile_desired(self, mx, my, target):
+        tx = float(target.get('x', 0.0))
+        ty = float(target.get('y', 0.0))
+        tvx = float(target.get('vx', 0.0))
+        tvy = float(target.get('vy', 0.0))
+        txp = tx + tvx * self.dt
+        typ = ty + tvy * self.dt
+        if self.walls.clear(mx, my, txp, typ, self.bullet_r + 2.0):
+            t = 0.0
+            for _ in range(3):
+                qx = txp + tvx * t
+                qy = typ + tvy * t
+                t = hypot(qx - mx, qy - my) / self.guided_speed
+            if t > self.guided_life * self.dt * 0.8:
+                t = self.guided_life * self.dt * 0.8
+            ix = txp + tvx * t
+            iy = typ + tvy * t
+            if self.walls.clear(mx, my, ix, iy, self.bullet_r + 1.0):
+                return atan2(iy - my, ix - mx)
+        waypoints = self._path_centers(mx, my, tx, ty, 3)
+        chosen = None
+        for wx, wy in waypoints:
+            if self.walls.clear(mx, my, wx, wy, self.bullet_r + 2.0):
+                chosen = (wx, wy)
+            else:
+                break
+        if chosen is None:
+            cx, cy = self.centers[self._cell_of(mx, my)]
+            if hypot(cx - mx, cy - my) > 4.0 and self.walls.clear(mx, my, cx, cy, self.bullet_r + 1.0):
+                chosen = (cx, cy)
+        if chosen is None:
+            return atan2(typ - my, txp - mx)
+        return atan2(chosen[1] - my, chosen[0] - mx)
+
+    def _guided_safe_turn(self, mx, my, mang, desired):
+        options = []
+        horizon = 10
+        for first in (-1, 0, 1):
+            x, y, ang = mx, my, mang
+            hit_step = None
+            err0 = 9.0
+            for step in range(horizon):
+                if step == 0:
+                    turn = first
+                else:
+                    err = wrap_angle(desired - ang)
+                    turn = 1 if err > 0.05 else (-1 if err < -0.05 else 0)
+                ang = (ang + turn * self.guided_turn * self.dt) % TAU
+                if step == 0:
+                    err0 = abs(wrap_angle(desired - ang))
+                dx = cos(ang) * self.guided_speed * self.dt
+                dy = sin(ang) * self.guided_speed * self.dt
+                wall = self.walls.sweep(x, y, dx, dy, self.bullet_r)
+                frac = wall[0] if wall is not None else 1.0
+                x += dx * frac
+                y += dy * frac
+                if wall is not None and frac < 1.0 - 1e-9:
+                    hit_step = step
+                    break
+            if hit_step is None:
+                options.append((1, -err0, first))
+            else:
+                options.append((0, float(-hit_step), first))
+        options.sort(reverse=True)
+        return options[0][2]
+
+    def _missile_turn(self):
+        gp = self.guided
+        if gp is None:
+            return 0
+        mx = float(gp.get('x', 0.0))
+        my = float(gp.get('y', 0.0))
+        mang = float(gp.get('angle', atan2(float(gp.get('vy', 0.0)), float(gp.get('vx', 0.0)))))
+        target = self._select_target()
+        if target is None:
+            return 0
+        desired = self._missile_desired(mx, my, target)
+        return self._guided_safe_turn(mx, my, mang, desired)
+
+    def _decide_fire(self, px, py, angle, move, turn):
+        me = self.me
+        if bool(me.get('fire_latched', False)):
+            return False
+        if self.guided is not None:
+            return False
+        if self.own_burst is not None:
+            return self._burst_detonate_now(px, py, angle, move, turn)
+        item = me.get('item')
+        try:
+            cooldown = int(me.get('item_cooldown_ticks', 0))
+        except Exception:
+            cooldown = 0
+        if item == 'shield':
+            if cooldown <= 0 and self._should_use_shield():
+                return True
+            return False
+        if item == 'laser':
+            if cooldown <= 0:
+                hits = self._laser_outcome(px, py, angle)
+                if hits is not None:
+                    hazard = self._laser_hazard_hits(px, py, angle)
+                    if hazard is None or hazard:
+                        return False
+                    if hits:
+                        if all(hit['kind'] == 2 for hit in hits):
+                            if any(int(hit.get('shield', 0)) <= 0 for hit in hits):
+                                return True
+                            if self.item_ticks > 240:
+                                return True
+                    elif self.item_ticks > 180:
+                        return True
+            return False
+        if item == 'burst':
+            if cooldown <= 0 and self._should_launch_burst(px, py, angle):
+                return True
+            return False
+        if item == 'guided':
+            if cooldown <= 0 and self._should_launch_guided(px, py, angle):
+                return True
+            return False
+        return self._should_fire_bullet(px, py, angle)
+
+    # ------------------------------------------------------------------
+    # Main decision
+    # ------------------------------------------------------------------
+    def _decide(self, obs):
+        if not self._observe(obs):
+            return {'move': 0, 'turn': 0, 'fire': False, 'hold_ticks': 1,
+                    'missile_move': 0, 'missile_turn': 0}
+        me = self.me
+        x = float(me.get('x', 0.0))
+        y = float(me.get('y', 0.0))
+        angle = float(me.get('angle', 0.0))
+        item = me.get('item')
+        try:
+            ammo_now = int(me.get('ammo', 0))
+        except Exception:
+            ammo_now = 0
+        try:
+            reload_now = int(me.get('reload_ticks', 0))
+        except Exception:
+            reload_now = 0
+        if self.retreating:
+            if (reload_now <= 0 or ammo_now >= self.mag_size or item not in (None, 'shield')
+                    or not self.enemies):
+                self.retreating = False
+        elif (item in (None, 'shield') and ammo_now == 0 and self.enemies
+              and self._enemy_threat_near(x, y)):
+            self.retreating = True
+        mode = 'buffer'
+        goal_xy = None
+        attack = None
+        box = self._choose_box()
+        target = self._select_target()
+        if box is not None:
+            mode = 'box'
+            goal_xy = self._waypoint_for(float(box.get('x', 0.0)), float(box.get('y', 0.0)))
+        elif self.tick < 590 and self.enemies:
+            mode = 'opening'
+            my_cell = self._cell_of(x, y)
+            if (self.survive_cell is None or self.tick >= self.survive_until
+                    or self.survive_cell == my_cell):
+                new_cell = self._choose_retreat_cell()
+                if new_cell is not None:
+                    self.survive_cell = new_cell
+                    self.survive_until = self.tick + 45
+            if self.survive_cell is not None:
+                gx, gy = self.centers[self.survive_cell]
+                goal_xy = self._waypoint_from(x, y, gx, gy)
+            else:
+                goal_xy = (x, y)
+        elif self.retreating:
+            mode = 'retreat'
+            my_cell = self._cell_of(x, y)
+            if (self.retreat_cell is None or self.tick >= self.retreat_until
+                    or self.retreat_cell == my_cell):
+                new_cell = self._choose_retreat_cell()
+                if new_cell is not None:
+                    self.retreat_cell = new_cell
+                    self.retreat_until = self.tick + 45
+            if self.retreat_cell is not None:
+                gx, gy = self.centers[self.retreat_cell]
+                goal_xy = self._waypoint_from(x, y, gx, gy)
+            else:
+                goal_xy = (x, y)
+        else:
+            self.retreat_cell = None
+            attack_range = 285.0
+            if item in ('laser', 'guided', 'burst'):
+                attack_range = 470.0
+            if int(me.get('shield_ticks', 0)) > 0 or self.guided is not None or self.own_burst is not None:
+                attack_range = 330.0
+            if target is not None:
+                ex = float(target.get('x', 0.0))
+                ey = float(target.get('y', 0.0))
+                d = hypot(ex - x, ey - y)
+                if d < attack_range and self.walls.clear(x, y, ex, ey, 0.0):
+                    mode = 'attack'
+                    attack = self._aim_target(target)
+                else:
+                    mode = 'travel'
+                    goal_xy = self._waypoint_for(ex, ey)
+        base_move = 0
+        base_turn = 0
+        if (mode == 'box' or mode == 'travel' or mode == 'retreat' or mode == 'opening') and goal_xy is not None:
+            wx, wy = goal_xy
+            err = wrap_angle(atan2(wy - y, wx - x) - angle)
+            if abs(err) >= 0.06:
+                base_turn = 1 if err > 0 else -1
+            if abs(err) <= 0.90:
+                base_move = 1
+            elif abs(err) >= 2.50:
+                base_move = -1
+        elif mode == 'attack' and attack is not None:
+            aim = self._aim_angle(x, y, attack)
+            err = wrap_angle(aim - angle)
+            if abs(err) >= 0.05:
+                base_turn = 1 if err > 0 else -1
+            tex = attack['ex'] + attack['vx'] * self.dt
+            tey = attack['ey'] + attack['vy'] * self.dt
+            dist = hypot(tex - x, tey - y)
+            ideal = attack['ideal']
+            if dist > ideal + 30.0:
+                base_move = 1
+            elif dist < ideal - 30.0:
+                base_move = -1
+            else:
+                base_move = self.last_move if self.last_move != 0 else 1
+        if base_move != 0 and (mode == 'attack' or mode == 'retreat' or mode == 'opening'):
+            probe, _ = self._rollout_constant(x, y, angle, base_move, base_turn, 1)
+            moved = hypot(probe[0][0] - x, probe[0][1] - y)
+            if base_move > 0:
+                expected = self.forward_speed * self.dt
+            else:
+                expected = self.reverse_speed * self.dt
+            if moved < expected * 0.35:
+                base_move = -base_move
+        preds = self._predict_projectiles(H_SAFE)
+        preds.extend(self._burst_hazard_preds(H_SAFE))
+        best_key = None
+        best_move = 0
+        best_turn = 0
+        best_pose = (x, y)
+        best_angle = angle
+        for move in (-1, 0, 1):
+            for turn in (-1, 0, 1):
+                poses, first_angle = self._rollout_constant(x, y, angle, move, turn, H_SAFE)
+                earliest, near = self._hazard_for_poses(poses, preds, H_SAFE)
+                nx, ny = poses[0]
+                score = self._objective(mode, goal_xy, attack, base_move, base_turn,
+                                        x, y, nx, ny, first_angle, move, turn)
+                score -= 0.05 * near
+                score += self.rng.random() * 0.002
+                if earliest > H_SAFE:
+                    key = (1, 0.0, score)
+                else:
+                    key = (0, float(earliest), score)
+                if best_key is None or key > best_key:
+                    best_key = key
+                    best_move = move
+                    best_turn = turn
+                    best_pose = (nx, ny)
+                    best_angle = first_angle
+        px, py = best_pose
+        if self.enemies:
+            fire = self._decide_fire(px, py, best_angle, best_move, best_turn)
+        else:
             fire = False
-            if (not me.get("fire_latched") and int(me.get("item_cooldown_ticks", 0)) == 0
-                    and obs.get("guided_projectile") is None):
-                pa = (sa + tn * self.turn_speed * self.dt) % self._tau
-                spd = mv * (self.fwd_speed if mv >= 0 else self.rev_speed)
-                dx, dy = self._cos(pa) * spd * self.dt, self._sin(pa) * spd * self.dt
-                w = self.walls.sweep(sx, sy, dx, dy, self.tank_r)
-                sp = w.fraction if w is not None else 1.0
-                px, py = sx + dx * sp, sy + dy * sp
-                post_sc = self._eval_burst_angle(px, py, pa, enemies)
-                held_for = tick - self.burst_held_since
-                if post_sc >= 45.0 or (held_for > 155 and post_sc > -60.0):
-                    fire = True
-                elif evade_act is None:
-                    best_ang, best_sc, _ = self._best_burst_angle(sx, sy, sa, enemies)
-                    if best_sc >= 45.0:
-                        err = self._angle_diff(best_ang, sa)
-                        tn = 1 if err > 0.04 else (-1 if err < -0.04 else 0)
-            return {
-                "move": mv, "turn": tn, "fire": bool(fire),
-                "hold_ticks": 1,
-                "missile_move": int(base.get("missile_move", 0)),
-                "missile_turn": int(base.get("missile_turn", 0)),
-            }
+        if self.retreating and me.get('item') is None and self.own_burst is None and self.guided is None:
+            fire = False
+        missile_turn = self._missile_turn() if self.guided is not None else 0
+        if fire and bool(me.get('fire_latched', False)):
+            fire = False
+        self.last_move = best_move
+        self.last_turn = best_turn
+        self.last_controls = (best_move, best_turn)
+        return {'move': int(best_move), 'turn': int(best_turn), 'fire': bool(fire),
+                'hold_ticks': 1, 'missile_move': 0, 'missile_turn': int(missile_turn)}
 
-        if evade_act is not None:
-            if obs.get("guided_projectile") is not None:
-                inner_act = self.inner(obs)
-                evade_act["missile_move"] = inner_act["missile_move"]
-                evade_act["missile_turn"] = inner_act["missile_turn"]
-            return evade_act
-
-        return self.inner(obs)
+    def __call__(self, observation):
+        started = time.perf_counter()
+        self.decisions += 1
+        try:
+            action = self._decide(observation)
+        except Exception:
+            self.error_count += 1
+            action = {'move': 0, 'turn': 0, 'fire': False, 'hold_ticks': 1,
+                      'missile_move': 0, 'missile_turn': 0}
+        elapsed = time.perf_counter() - started
+        self.latency_sum += elapsed
+        if elapsed > self.latency_max:
+            self.latency_max = elapsed
+        return {'move': int(clamp(int(action.get('move', 0)), -1, 1)),
+                'turn': int(clamp(int(action.get('turn', 0)), -1, 1)),
+                'fire': bool(action.get('fire', False)),
+                'hold_ticks': 1,
+                'missile_move': 0,
+                'missile_turn': int(clamp(int(action.get('missile_turn', 0)), -1, 1))}
 
 
 def build(initial, rng):
-    return _SharedBufferEvader(initial, Strategy(initial, rng))
+    return Strategy(initial, rng).__call__
 
 
 def main():
     if serve is None:
-        raise SystemExit("TankArena SDK is not available")
+        raise RuntimeError('TankArena SDK is not available')
     serve(build)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
