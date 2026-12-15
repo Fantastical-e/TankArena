@@ -153,6 +153,10 @@ function modelDetails(row) {
   const body = el("div");
   if (!team) {
     const [low, high] = interval(row);
+    const profile = analyticsQuery(filters);
+    profile.set("target", row.key);
+    body.append(link("选手档案 ↗", "/profile?" + profile, "button primary"));
+    if (row.tags.length) body.append(el("p", row.tags.join(" · "), "hint"));
     body.append(el("p", `${row.rounds} 局 · ${row.wins} 胜 · 胜率 ${format(row, "win_rate")} · 95% 区间 ${low.toFixed(1)}%–${high.toFixed(1)}%`, "summary-line"));
     body.append(el("p", `最近出场 ${fmtDate(row.last_played)} · ${row.stat_rounds} 局有详细记录`, "muted"));
     if (!row.sha8 && row.versions.length) body.append(el("p", "策略指纹 " + row.versions.join(" / "), "muted"));
@@ -273,9 +277,12 @@ function renderBoard() {
   });
   const notes = {
     "战绩": team ? "按阵营计胜，每支队伍每局计一次。点击选手查看配合表现。" : "每胜一局得 1 分。点击表头排序，点击选手查看明细。",
+    "弹药": "普通弹单独统计。命中含护盾拦截，每杀耗弹仅计普通弹击杀。满仓和命中需要新版记录。",
+    "收官": "同一步全灭不算进入缓冲。阵亡后击杀不含同一步互换。",
+    "恢复": "仅统计有待机记录的新局。恢复用时为游戏时间，最高 P99 取单局最大值。",
     "进攻": "场均击杀按全部出场计算，首杀与多杀只统计有明细的比赛。",
     "生存": "小字为达成次数 / 有效局数。残局仅统计前二明确且未超时的多人局。",
-    "道具": "小字为胜场 / 该组局数。未拾箱表示该选手本局没有拿到道具。",
+    "道具": "拾箱与未拾箱胜率仅比较启用道具的记录。首箱率按首箱出现时仍在场的局数计算。",
     "性能": "耗时越低，决策越快。设备负载会影响耗时。",
     "评分": "OpenSkill 按名次更新。预计夺冠率与实际胜率分开统计。",
     "配合": "误杀占比为误杀队友次数占敌我击杀总数的比例，越低越好。",
@@ -341,7 +348,7 @@ function setupComparison() {
     const ab = data.matrix[a.value]?.[b.value]?.total || 0;
     const ba = data.matrix[b.value]?.[a.value]?.total || 0;
     const recorded = pair.tracked || ab || ba;
-    bar("直接淘汰对方", recorded ? ab : null, recorded ? ba : null, "");
+    bar("直接淘汰对方", recorded ? ab : null, recorded ? ba : null, ab + ba ? "左侧占 " + (100 * ab / (ab + ba)).toFixed(1) + "%" : "");
     $("#comparison-note").textContent = `条长只比较两人的次数。${pair.tracked} 局有详细记录。`;
   }
   let previous = [a.value, b.value];

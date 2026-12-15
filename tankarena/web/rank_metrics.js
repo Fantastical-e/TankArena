@@ -2,9 +2,12 @@
 // The second and third columns in each view stay visible on narrow screens.
 export const personalViews = {
   "战绩": ["win_rate", "wins", "rounds", "avg_placement", "top2_rate", "kd", "streak"],
+  "弹药": ["shots_avg", "rpm", "avg_ammo", "zero_ammo_pct", "full_pct", "shots_per_kill", "hit_pct", "bank_pct"],
+  "收官": ["buffer_rate", "buffers", "buffer_hit", "buffer_self", "posthumous", "death_ammo", "unused"],
+  "恢复": ["timeout_rate", "p99_peak", "episodes", "resume_rate", "recovery_avg", "idle_deaths", "restarts"],
   "进攻": ["kills_avg", "first_blood_rate", "kills", "multi_kill_rounds", "shots_per_kill", "kd"],
   "生存": ["top2_rate", "clutch_1v1_rate", "first_out_rate", "avg_survival_s", "avg_survival_pct", "self_kills", "dead_end_pct"],
-  "道具": ["boxes_avg", "no_box_win_rate", "with_box_win_rate", "boxes_picked", "items_used", "shield_blocks"],
+  "道具": ["boxes_avg", "first_box_pct", "no_box_win_rate", "with_box_win_rate", "boxes_picked", "items_used", "shield_blocks"],
   "性能": ["latency_avg_ms", "latency_p95_ms", "latency_max_ms", "decisions", "timeouts", "forfeits"],
   "评分": ["elo", "pred_win_pct", "strength", "rating_sigma", "win_rate", "rounds"],
 };
@@ -16,6 +19,28 @@ export const teamViews = {
 
 // label, definition, unit, decimals, sort lower values first
 const metrics = {
+  shots_avg: ["局均发射", "每局成功发射普通弹的平均次数。", " 发", 1],
+  rpm: ["每分钟", "普通弹发射数除以存活分钟数。", " 发", 1],
+  avg_ammo: ["平均余弹", "每个存活步结束时的平均余弹。", " 发", 2],
+  zero_ammo_pct: ["空仓", "存活步中没有余弹的比例。", "%", 1, true],
+  full_pct: ["满仓", "存活步中达到当局弹匣上限的比例。", "%", 1],
+  hit_pct: ["对敌命中", "命中过对手的普通弹占发射数的比例。含被盾挡下的命中，同一发只计一次。", "%", 1],
+  bank_pct: ["跳弹占比", "至少反弹一次的普通弹击杀占普通弹击杀的比例。", "%", 1],
+  buffer_rate: ["守住率", "进入最后一车缓冲后得分的比例。", "%", 1],
+  buffers: ["进入缓冲", "成为唯一幸存者且比赛继续至少一步的局数。"],
+  buffer_hit: ["缓冲遭击", "缓冲期内出局，排除自毁和判负。", "", 0, true],
+  buffer_self: ["缓冲自毁", "缓冲期内因自己的攻击出局。", "", 0, true],
+  posthumous: ["阵亡后击杀", "在自己被淘汰的后续步骤击杀对手，不含同一步互换。"],
+  death_ammo: ["阵亡余弹", "被击毁时的平均余弹。", " 发", 2],
+  unused: ["带道具阵亡", "持有未使用的道具时被击毁。", "", 0, true],
+  first_box_pct: ["首箱率", "首箱出现时仍在场的局中，拿到该箱的比例。包括未被拾取的首箱。", "%", 1],
+  timeout_rate: ["每万次超时", "每一万次决策请求中的超时数。", "", 2, true],
+  p99_peak: ["最高 P99", "各局第 99 百分位耗时的最大值，仅含有计时的响应。", " ms", 2, true],
+  episodes: ["待机段", "连续待机只计一次。", "", 0, true],
+  resume_rate: ["恢复率", "待机后重新接受有效动作的比例。", "%", 1],
+  recovery_avg: ["恢复用时", "成功恢复的待机段平均经过的游戏秒数。", " 秒", 2, true],
+  idle_deaths: ["待机阵亡", "尚未恢复控制时被击毁的次数。", "", 0, true],
+  restarts: ["重启尝试", "策略进程退出后发起重启的次数。", "", 0, true],
   win_rate: ["胜率", "胜场除以参赛局数，平局也计入分母。按原始比例排序。", "%", 1],
   wins: ["胜场", "个人赛每局独自存活并通过缓冲得 1 分，阵营赛按队伍获胜计 1 次。"],
   rounds: ["局数", "每一张地图算一局，一场比赛可以包含多局。阵营赛同模型内战时，两队分别计一次。"],
@@ -28,7 +53,7 @@ const metrics = {
   kills: ["击杀", "淘汰对手的次数，不含自己和队友。"],
   deaths: ["死亡", "累计死亡次数，包括自毁和被队友误伤，不含技术判负。", "", 0, true],
   multi_kill_rounds: ["多杀局", "有淘汰明细且单局击杀至少两名对手的局数。"],
-  shots_per_kill: ["每杀耗弹", "详细记录中的发射数除以击杀数。没有击杀时留空。", " 发", 1, true],
+  shots_per_kill: ["每杀耗弹", "同一批完整记录中的普通弹发射数除以普通弹击杀数，包含跳弹。无击杀时留空。", " 发", 1, true],
   clutch_1v1_rate: ["残局胜率", "至少三车参赛，最终恰好两辆排在前二且未超时，统计其中得分的比例。可能包含同归于尽。", "%", 1],
   first_out_rate: ["首出率", "有详细记录的局中，第一批出局的比例，含判负。", "%", 1, true],
   avg_survival_s: ["平均存活", "每局平均存活时长。整局长短会影响这个数。", " 秒", 1],
@@ -84,6 +109,12 @@ export function fraction(row, key) {
     case "with_box_win_rate": return [row.with_box_wins, row.with_box_rounds];
     case "no_box_win_rate": return [row.no_box_wins, row.no_box_rounds];
     case "comeback_rate": return [row.comeback_wins, row.comeback_entries];
+    case "shots_per_kill": return [row.matched_shots, row.bullet_kills];
+    case "hit_pct": return [row.hit, row.sample_shots];
+    case "bank_pct": return [row.bank_kills, row.bullet_kills];
+    case "buffer_rate": return [row.buffer_wins, row.buffers];
+    case "resume_rate": return [row.resumes, row.episodes];
+    case "first_box_pct": return [row.first_box, row.eligible];
     case "kd": return [row.kills, row.deaths];
     default: return null;
   }

@@ -132,6 +132,7 @@ def _play_round(plan, rules, bots, timeout, observe, on_step, on_decision, teams
     probe_at = [0] * len(bots)
     initial = []
     restarting = set()
+    game.restart_attempts = {}
     standby = game.standby
     held = {}
 
@@ -178,6 +179,7 @@ def _play_round(plan, rules, bots, timeout, observe, on_step, on_decision, teams
                 if seat not in recovery:
                     continue
                 replacement, error = recovery[seat].poll(initial[seat])
+                game.restart_attempts[seat] = recovery[seat].attempt
                 if replacement is None:
                     continue
                 bots[seat] = replacement

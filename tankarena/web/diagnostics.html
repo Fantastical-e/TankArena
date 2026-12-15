@@ -14,6 +14,7 @@
   <nav class="site-nav" aria-label="复盘导航">
     <a class="nav-tab" href="/analytics" data-keep-filters>总览排行</a>
     <a class="nav-tab active" href="/diagnostics" data-keep-filters>战术诊断</a>
+    <a class="nav-tab" href="/profile" data-keep-filters>选手档案</a>
     <a class="nav-tab" href="/archive">对局档案</a>
   </nav>
   <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
@@ -94,23 +95,23 @@
   <section class="result-block" aria-labelledby="spatial-heading">
     <div class="block-head">
       <h2 id="spatial-heading">空间阵亡热力图（14×8 迷宫）与打法风格雷达</h2>
+      <label>热图 <select id="heat-mode"><option value="count">阵亡次数</option><option value="time">停留秒数</option><option value="risk">每分钟阵亡</option></select></label>
       <label class="inline-filter"><input type="checkbox" id="hm-points-toggle" checked> 叠加死亡散点</label>
     </div>
     <div class="analytics-grid">
       <div class="diag-card">
         <h3 id="heatmap-title">阵亡空间热点分布</h3>
         <canvas class="heatmap-canvas" id="heatmap-canvas" width="560" height="320"></canvas>
+        <div class="table-scroll" id="regions"></div>
         <p class="hint" id="heatmap-note" style="margin-top:8px"></p>
       </div>
       <div class="diag-card">
-        <h3>打法风格 6 维雷达</h3>
+        <h3>打法风格 · 同组百分位</h3>
         <div id="radar-wrap"></div>
         <div class="chart-legend" id="radar-legend" style="justify-content:center"></div>
         <div id="style-metrics" class="table-scroll" style="margin-top:10px"></div>
-        <details class="radar-help"><summary>雷达图怎么算？</summary>
-          <p class="hint">这张图描述打法。每项最高 100 分，六项不能相加当成实力。</p>
-          <p class="hint">机动看平均速度相对 205 的百分比，拉扯取移动中倒车的百分数乘 2.2，弹药看平均余弹占 8 发的百分比。</p>
-          <p class="hint">地形从 100 分扣除死胡同时间百分数的 3 倍，拾箱按场均次数乘 65，进攻按场均击杀乘 55 再加首杀百分数乘 0.6。缺少行为记录的旧局可能影响评分。</p>
+        <details class="radar-help"><summary>如何读图</summary>
+          <p class="hint">同一筛选范围内按各项数值从小到大排名，最小为 0，最大为 100，并列取平均名次。仅展示双方都有记录且至少三人可比的维度。近距指相距不超过 160 单位的在场击杀。面积不代表实力。</p>
         </details>
       </div>
     </div>
@@ -121,24 +122,22 @@
       <h2 id="roi-heading">道具使用与拾箱胜率</h2>
       <span class="hint" id="box-win-compare"></span>
     </div>
-    <p class="hint">只比较本局是否拾过箱。存活更久也更容易捡到箱子，胜率差不能直接归因于道具。使用效果按每次使用产生的击杀或挡伤次数计算。</p>
-    <div class="table-scroll">
-      <table id="roi-table">
-        <thead><tr>
-          <th>道具类型</th><th>拾取次数</th><th>使用次数</th><th>使用率</th><th>造成击杀 / 挡伤</th><th>单次使用转化率</th>
-        </tr></thead>
-        <tbody id="roi-body"></tbody>
-      </table>
-    </div>
-    <p class="hint" id="roi-empty" hidden>暂无道具使用统计数据（新开对局起自动记录）。</p>
+    <div id="item-panel"></div>
+    <details><summary>横向比较各选手</summary><div id="item-grid" class="table-scroll"></div></details>
   </section>
 
   <section class="result-block" aria-labelledby="matrix-heading">
     <div class="block-head">
       <h2 id="matrix-heading">击杀对阵克制矩阵（行=击杀方 · 列=阵亡方）</h2>
-      <span class="hint">悬停单元格查看各武器击杀明细</span>
+      <span class="hint">点击格子查看双向明细与回放</span>
     </div>
+    <label>统计口径 <select id="duel-mode"><option value="total">直接击杀占比</option><option value="bullet">普通弹占比</option><option value="items">道具占比</option><option value="final">同进前二后胜率</option></select></label>
+    <p class="hint">行方击杀数 ÷ 双方互相击杀总数，括号内为样本量。同进前二模式按共同进入前二的局数计算胜率。少于 5 次淡显。团战同模型合并，内战不绘制。</p>
     <div class="table-scroll" id="matrix-wrap"></div>
+    <div id="pair-detail" aria-live="polite"></div>
+    <details id="duel-graph"><summary>克制关系图 · 总击杀</summary>
+      <p class="hint">选取出场最多的六位。双方互相击杀至少 5 次且占比达到 60% 才画箭头，从占优方指向对手。点击箭头查看明细。</p>
+    </details>
     <p class="hint" id="matrix-empty" hidden>暂无击杀对阵数据。</p>
   </section>
 
@@ -148,7 +147,7 @@
     </div>
     <div class="table-scroll">
       <table id="weapon-table">
-        <thead><tr><th>击杀方</th><th>合计</th><th>普通弹（含跳弹）</th><th>跳弹击杀</th><th>激光</th><th>爆裂碎片</th><th>手控弹</th></tr></thead>
+        <thead><tr><th>击杀方</th><th>合计</th><th>普通弹直击</th><th>跳弹击杀</th><th>激光</th><th>爆裂母弹</th><th>爆裂碎片</th><th>手控弹</th></tr></thead>
         <tbody id="weapon-body"></tbody>
       </table>
     </div>
@@ -163,12 +162,14 @@
     <p class="hint">耗时仅统计收到并记录用时的响应。超时单独计数，待机期间仍可被击中。收到有效动作后恢复控制。握手协议错误或连续 3 次非法动作仍会判负。</p>
     <div class="table-scroll">
       <table id="latency-table">
-        <thead><tr><th>坦克</th><th>计时样本</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>决策超时</th><th>累计判负</th></tr></thead>
+        <thead><tr><th>坦克</th><th>计时样本</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>决策超时</th><th>累计判负</th><th>最高 P99</th><th>每万次超时</th><th>重启尝试</th><th>待机秒数</th><th>恢复 / 待机段</th><th>待机阵亡</th></tr></thead>
         <tbody id="latency-body"></tbody>
       </table>
     </div>
+    <p class="hint" id="engine-stats"></p>
     <p class="hint" id="latency-empty" hidden>暂无响应延迟记录（新开对局起自动采样）。</p>
   </section>
+  <section class="result-block"><h2>精彩回放</h2><div id="clips"></div></section>
 </main>
 
 <script type="application/json" id="initial">__INITIAL_STATE__</script>

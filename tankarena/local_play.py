@@ -19,6 +19,7 @@ from webbrowser import open as open_browser
 from . import __version__
 from .analytics import ArenaTopology, CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS, classify_cause, classify_terrain
 from .engine import Game
+from .telemetry import Telemetry, runtime_label
 from .record_sync import sync_records
 from .local_history import (
     ITEM_LABELS,
@@ -57,6 +58,7 @@ PAGES = {
     "/battle": "battle.html",
     "/results": "results.html",
     "/analytics": "analytics.html",
+    "/profile": "profile.html",
     "/diagnostics": "diagnostics.html",
     "/archive": "archive.html",
     "/replay": "replay.html",
@@ -74,6 +76,8 @@ ASSETS = {
     "/standings.css": UI / "standings.css",
     "/rating_chart.js": UI / "rating_chart.js",
     "/rank_metrics.js": UI / "rank_metrics.js",
+    "/profile.js": UI / "profile.js",
+    "/insight_views.js": UI / "insight_views.js",
     "/diagnostics.js": UI / "diagnostics.js",
     "/archive.js": UI / "archive.js",
     "/replay.js": UI / "replay.js",
@@ -239,6 +243,7 @@ class LocalRound:
             {kind: {"p": 0, "u": 0, "k": 0, "b": 0} for kind in POWERUP_KINDS}
             for _ in range(n_seats)
         ]
+        metrics = Telemetry(powerups, self.teams)
         latencies = [[] for _ in range(n_seats)]
         action_bufs = [bytearray() for _ in range(n_seats)]
         forfeits_by_tick = {}
@@ -250,6 +255,7 @@ class LocalRound:
         last_game = None
 
         def on_decision(seat, _tick, latency_ms, error):
+            metrics.extra[seat]["requests"] += 1
             if error == "timeout":
                 stats[seat]["timeouts"] += 1
             if latency_ms is not None:
@@ -274,6 +280,8 @@ class LocalRound:
                     if act.turn != 0:
                         st["turn_ticks"] += 1
 
+            metrics.before(game)
+
         def observe(game):
             nonlocal sample_time, sample_tick, rate
             nonlocal deadline, final_frame, prev_box_cells, last_game
@@ -288,6 +296,7 @@ class LocalRound:
                 sample_time = deadline = perf_counter()
                 return
 
+            metrics.after(game)
             # Keep only high-value semantic events for DB persistence (~10 rows/round)
             for ev in game.events:
                 if ev["kind"] in PERSISTED_EVENT_KINDS:
@@ -314,7 +323,15 @@ class LocalRound:
                     st["ammo_sum"] += tank.ammo
                     if tank.ammo == 0:
                         st["zero_ammo_ticks"] += 1
-                    if topo.dead_depth[topo.cell_of(tank.x, tank.y)] > 0:
+                    cell = topo.cell_of(tank.x, tank.y)
+                    metrics.cells[tank.id][cell] += 1
+                    if tank.ammo == self.rules.bullet.magazine_size:
+                        metrics.extra[tank.id]["full"] += 1
+                    if tank.id in same_tick_elim:
+                        metrics.extra[tank.id]["death_cell"] = cell
+                        if tank.id in metrics.waiting:
+                            metrics.extra[tank.id]["idle_deaths"] = 1
+                    if topo.dead_depth[cell] > 0:
                         st["dead_end_ticks"] += 1
                     if tank.vx or tank.vy:
                         st["distance_moved"] += hypot(tank.vx, tank.vy) * inv_tps
@@ -329,6 +346,7 @@ class LocalRound:
 
             for event in game.events:
                 kind = event["kind"]
+                metrics.event(event, game)
                 if kind == "shot":
                     if event.get("projectile") == "bullet":
                         stats[event["seat"]]["shots_fired"] += 1
@@ -418,6 +436,7 @@ class LocalRound:
                                 pw_k = _WEAPON_TO_POWERUP.get(weapon)
                                 if pw_k is not None:
                                     powerups[k_seat][pw_k]["k"] += 1
+                                    metrics.kill(game, v_seat, k_seat, pw_k, weapon, bounces, hits)
                         else:
                             k_seat = None
                             k_name = None
@@ -538,7 +557,11 @@ class LocalRound:
                 if v["p"] or v["u"] or v["k"] or v["b"]
             }
 
+            if last_game is not None:
+                stats[seat]["powerups"]["_metrics"] = metrics.finish(last_game, topo, seat, lats)
+
         if last_game is not None:
+            record["runtime"] = runtime_label()
             record["replay"] = pack_replay(action_bufs, forfeits_by_tick, last_game, standby_changes)
 
         summary = save(self, record, events, kills, deaths, eliminations, stats)
@@ -795,7 +818,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def analytics_data(self, query, *, page=False):
+    def analytics_data(self, query, *, page=False, compact=False):
         mode = query.get("mode", ["ai" if page else "all"])[0]
         if mode not in ("team", "ai", "human"):
             mode = None
@@ -803,13 +826,15 @@ class LocalHandler(BaseHTTPRequestHandler):
         args = {
             "ruleset": query.get("ruleset", [""])[0] or None,
             "group_by": query.get("group_by", ["model"])[0],
+            "compact": compact,
+            **{k: query.get(k, [""])[0] for k in ("environment", "items", "date_from", "date_to")},
             "scope": query.get("scope", [default_scope])[0],
         }
         result = self.server.history.analytics(mode=mode, **args)
         if page and "mode" not in query and "ai" not in result["filters"]["modes"]:
             modes = result["filters"]["modes"]
             if modes == ["team"]:
-                return self.server.history.analytics(mode="team", scope="all", ruleset=args["ruleset"])
+                return self.server.history.analytics(mode="team", **{**args, "scope": "all"})
             if "human" in modes:
                 return self.server.history.analytics(mode="human", **args)
         return result
@@ -819,14 +844,19 @@ class LocalHandler(BaseHTTPRequestHandler):
         page = (UI / PAGES[route]).read_text(encoding="utf-8")
         if route == "/":
             data = self.server.menu()
-        elif route in ("/analytics", "/diagnostics"):
-            an = self.analytics_data(query, page=True)
-            if route == "/analytics":
+        elif route in ("/analytics", "/diagnostics", "/profile"):
+            an = self.analytics_data(query, page=True, compact=route != "/diagnostics")
+            if route != "/diagnostics":
                 # Keep large spatial and elimination datasets on the diagnostic page.
-                fields = ("overview", "filters", "leaderboard", "team_analytics", "standings",
-                          "colors", "matrix", "powerup_roi", "elo_history", "labels", "causes", "recent_series")
-                data = {"analytics": {k: an[k] for k in fields}, "db_stats": self.server.history.db_stats(),
-                        "local_sources": self.server.trusted_local}
+                fields = ("filters", "leaderboard", "standings", "colors", "matrix",
+                          "powerup_roi", "labels", "causes")
+                if route == "/analytics":
+                    fields += ("overview", "team_analytics", "elo_history", "recent_series")
+                else:
+                    fields += ("radar", "insights")
+                data = {"analytics": {k: an[k] for k in fields}}
+                if route == "/analytics":
+                    data.update(db_stats=self.server.history.db_stats(), local_sources=self.server.trusted_local)
             else:
                 data = {"analytics": an, "target": query.get("target", ["__ALL__"])[0]}
         elif route == "/archive":

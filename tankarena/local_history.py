@@ -1,7 +1,7 @@
 """SQLite storage (WAL mode) for local rounds, semantic events, replays, and rich analytics."""
 
 import re
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from json import dumps, loads
@@ -27,6 +27,7 @@ from .analytics import (
     classify_tactical_factors,
     classify_terrain_detail,
 )
+from .insights import Insights, styles
 from .rating import compute_openskill_ratings
 from .rules import CELL_SIZE, COLORS
 from .standings import challenge_summary, personal_summary, score_history, select_rounds, solo_challenges, team_series
@@ -463,7 +464,8 @@ class LocalHistory:
             db.execute(
                 """INSERT INTO rounds VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (series_id, plan.number, str(plan.map_seed), str(plan.item_seed),
-                 pack({**plan.arena.public(), "spawns": plan.arena.spawns}), pack(plan.bot_seeds),
+                 pack({**plan.arena.public(), "spawns": plan.arena.spawns,
+                       **({"runtime": record["runtime"]} if record.get("runtime") else {})}), pack(plan.bot_seeds),
                  result["tick"], result["reason"], now()),
             )
             db.executemany(
@@ -822,6 +824,7 @@ class LocalHistory:
                 item["avg_speed"] = round(item["distance_moved"] / surv_s, 1) if (surv_s > 0 and item["distance_moved"] > 0) else None
                 item["reverse_pct"] = round(100.0 * item["move_rev_ticks"] / move_tot, 1) if move_tot > 0 else None
                 item["powerups"] = _safe_loads_dict(item.pop("powerup_json", "{}"))
+                item["powerups"].pop("_metrics", None)
                 if rn in rounds:
                     rounds[rn]["stats"].append(item)
                 t = totals[seat]
@@ -977,7 +980,8 @@ class LocalHistory:
             },
         }
 
-    def analytics(self, *, ruleset=None, mode=None, group_by="model", scope="all"):
+    def analytics(self, *, ruleset=None, mode=None, group_by="model", scope="all",
+                  compact=False, environment="", items="", date_from="", date_to=""):
         """Aggregate cross-series Elo, clutch, playstyle, powerup ROI, latency, deaths, and heatmap."""
         if group_by not in ("model", "version") or mode == "team":
             group_by = "model"
@@ -1025,11 +1029,13 @@ class LocalHistory:
                     "settled": bool(row["settled_at"]),
                     "lineup": _lineup_key(row, roster),
                     "tps": float(rules_pub.get("ticks_per_second", 60)),
+                    "powerups": rules_pub.get("powerups_enabled"),
                     "tank_r": float(rules_pub.get("tank", {}).get("radius", 14.0)),
                     "practice": False,
                     "started_at": row["started_at"],
                 }
 
+            insights = Insights(spatial=not compact)
             round_rows = [
                 r for r in db.execute(
                     f"""SELECT r.series_id, r.number, r.arena_json, r.duration_ticks, r.reason, r.completed_at
@@ -1039,6 +1045,24 @@ class LocalHistory:
                 ).fetchall()
                 if r["series_id"] in series_meta
             ]
+            environments = set()
+            selected_rounds = []
+            for rr in round_rows:
+                arena = rr["arena_json"]
+                env = "未记录"
+                if '"runtime"' in arena:
+                    env = loads(arena).get("runtime") or env
+                environments.add(env)
+                if environment and env != environment:
+                    continue
+                if date_from and rr["completed_at"][:10] < date_from:
+                    continue
+                if date_to and rr["completed_at"][:10] > date_to:
+                    continue
+                if items and series_meta[rr["series_id"]]["powerups"] != (items == "on"):
+                    continue
+                selected_rounds.append(rr)
+            round_rows = selected_rounds
             round_rows = select_rounds(round_rows, series_meta, scope)
             selected_ids = Counter(r["series_id"] for r in round_rows)
             series_meta = {sid: meta for sid, meta in series_meta.items() if sid in selected_ids}
@@ -1047,10 +1071,25 @@ class LocalHistory:
             round_arena_json = {(r["series_id"], r["number"]): r["arena_json"] for r in round_rows}
             round_dates = {(r["series_id"], r["number"]): r["completed_at"] for r in round_rows}
 
+            # Push small cohorts into indexed composite-key lookups. Keep the
+            # variable count below SQLite's older 999-parameter limit.
+            if len(round_dur) <= 450:
+                placeholders = ",".join(["(?,?)"] * len(round_dur))
+                chosen = "IN (VALUES " + placeholders + ")" if placeholders else "IS NULL"
+                params = [part for pair in round_dur for part in pair]
+
+                def selected(alias):
+                    if not round_dur:
+                        return "WHERE 0"
+                    return f"WHERE ({alias}.series_id,{alias}.round_number) {chosen}"
+            else:
+                def selected(alias):
+                    return where
+
             replay_keys = {
                 (r["series_id"], r["round_number"])
                 for r in db.execute(
-                    f"SELECT rp.series_id, rp.round_number FROM replays rp JOIN series s ON s.id = rp.series_id {where}",
+                    f"SELECT rp.series_id, rp.round_number FROM replays rp JOIN series s ON s.id = rp.series_id {selected('rp')}",
                     params,
                 )
                 if (r["series_id"], r["round_number"]) in round_dur
@@ -1076,7 +1115,8 @@ class LocalHistory:
                     JOIN series s ON s.id = e.series_id
                     LEFT JOIN round_stats rs
                       ON rs.series_id = e.series_id AND rs.round_number = e.round_number AND rs.seat = e.seat
-                    {where}""",
+                    {selected("e")}
+                    ORDER BY s.started_at, s.rowid, e.round_number, e.seat""",
                 params,
             ).fetchall()
 
@@ -1114,7 +1154,7 @@ class LocalHistory:
                         "key": key, "name": name, "sha8": sha if group_by == "version" else None,
                         "color": None,
                         "shas": set(), "rounds": 0, "wins": 0, "kills": 0, "deaths": 0,
-                        "forfeits": 0, "stat_rounds": 0, "stat_kills": 0, "placement_sum": 0,
+                        "forfeits": 0, "stat_rounds": 0, "placement_sum": 0,
                         "resolved_place_sum": 0, "resolved_place_n": 0,
                         "survival_sec_sum": 0.0, "survival_pct_sum": 0.0,
                         "shots_fired": 0, "self_kills": 0, "friendly_kills": 0, "boxes_picked": 0,
@@ -1122,7 +1162,7 @@ class LocalHistory:
                         "alive_ticks": 0, "zero_ammo_ticks": 0, "ammo_sum": 0, "dead_end_ticks": 0,
                         "distance_moved": 0.0, "move_alive_sec": 0.0,
                         "move_fwd_ticks": 0, "move_rev_ticks": 0, "turn_ticks": 0, "move_stat_ticks": 0,
-                        "item_hold_ticks": 0, "shield_active_ticks": 0,
+                        "item_hold_s": 0, "shield_active_s": 0,
                         "decisions": 0, "lat_weighted_sum": 0.0, "lat_p95_list": [], "lat_max": None,
                         "timeouts": 0,
                         "top2_rounds": 0, "top2_eligible": 0,
@@ -1159,13 +1199,12 @@ class LocalHistory:
                     "friendly_kills": int(row["friendly_kills"] or 0) if row["survival_ticks"] is not None else 0,
                     "self_kills": int(row["self_kills"] or 0) if row["survival_ticks"] is not None else 0,
                     "state": row["state"],
-                    "placement": row["placement"],
+                    "placement": row["placement"], "shots": row["shots_fired"],
                     "practice": meta["practice"],
                 })
 
                 if row["survival_ticks"] is not None:
                     acc["stat_rounds"] += 1
-                    acc["stat_kills"] += row["kills"]
                     acc["placement_sum"] += row["placement"]
                     surv_s = row["survival_ticks"] / tps
                     acc["survival_sec_sum"] += surv_s
@@ -1180,15 +1219,18 @@ class LocalHistory:
                     acc["zero_ammo_ticks"] += row["zero_ammo_ticks"]
                     acc["ammo_sum"] += row["ammo_sum"]
                     acc["dead_end_ticks"] += row["dead_end_ticks"]
-                    if row["distance_moved"] > 0 or row["move_fwd_ticks"] > 0 or row["move_rev_ticks"] > 0 or row["turn_ticks"] > 0:
+                    pdata = _safe_loads_dict(row["powerup_json"])
+                    extra = pdata.get("_metrics")
+                    # New telemetry distinguishes a stationary seat from missing movement data.
+                    if extra or row["distance_moved"] or row["move_fwd_ticks"] or row["move_rev_ticks"] or row["turn_ticks"]:
                         acc["distance_moved"] += row["distance_moved"]
                         acc["move_alive_sec"] += surv_s
                         acc["move_fwd_ticks"] += row["move_fwd_ticks"]
                         acc["move_rev_ticks"] += row["move_rev_ticks"]
                         acc["turn_ticks"] += row["turn_ticks"]
                         acc["move_stat_ticks"] += row["survival_ticks"]
-                    acc["item_hold_ticks"] += row["item_hold_ticks"]
-                    acc["shield_active_ticks"] += row["shield_active_ticks"]
+                    acc["item_hold_s"] += row["item_hold_ticks"] / tps
+                    acc["shield_active_s"] += row["shield_active_ticks"] / tps
                     if row["decisions"] > 0 and row["latency_avg_ms"] is not None:
                         acc["decisions"] += row["decisions"]
                         acc["lat_weighted_sum"] += row["latency_avg_ms"] * row["decisions"]
@@ -1202,6 +1244,10 @@ class LocalHistory:
                             )
                     acc["timeouts"] += row["timeouts"]
 
+                    insights.add_stats(key, row, extra, tps)
+                    if meta["powerups"] is False:
+                        ensure_roi(key)
+                        continue
                     # Powerup ROI accumulation
                     for target_k in (key, "__ALL__"):
                         roi = ensure_roi(target_k)
@@ -1211,7 +1257,6 @@ class LocalHistory:
                         else:
                             roi["no_box_rounds"] += 1
                             roi["no_box_wins"] += row["score"]
-                        pdata = _safe_loads_dict(row["powerup_json"])
                         for kind in POWERUP_KINDS:
                             kd = pdata.get(kind)
                             if isinstance(kd, dict):
@@ -1220,6 +1265,10 @@ class LocalHistory:
                                 slot["used"] += int(kd.get("u", 0))
                                 slot["kills"] += int(kd.get("k", 0))
                                 slot["blocks"] += int(kd.get("b", 0))
+                                if "effective" in kd:
+                                    for name in ("effective", "multi", "manual", "wall", "expired", "delay"):
+                                        slot[name] = slot.get(name, 0) + kd.get(name, 0)
+                                    slot["tracked"] = slot.get("tracked", 0) + kd["u"]
 
             # 2. Reconstruct missing legacy placements from semantic events, then run OpenSkill Plackett-Luce
             need_legacy_ticks = any(
@@ -1229,11 +1278,12 @@ class LocalHistory:
             )
             legacy_elim_ticks = defaultdict(dict)
             if need_legacy_ticks:
-                ev_where = (" AND ".join(["ev.kind IN ('eliminated','forfeit')", *clauses])) if clauses else "ev.kind IN ('eliminated','forfeit')"
+                ev_where = selected("ev")
+                ev_where += (" AND " if ev_where else " WHERE ") + "ev.kind IN ('eliminated','forfeit')"
                 for ev_row in db.execute(
                     f"""SELECT ev.series_id, ev.round_number, ev.tick, ev.detail_json
                         FROM events ev JOIN series s ON s.id = ev.series_id
-                        WHERE {ev_where}""",
+                        {ev_where}""",
                     params,
                 ):
                     detail = _safe_loads_dict(ev_row["detail_json"])
@@ -1333,7 +1383,7 @@ class LocalHistory:
                     f"""SELECT el.*
                         FROM eliminations el
                         JOIN series s ON s.id = el.series_id
-                        {where}
+                        {selected("el")}
                         ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
                     params,
                 ).fetchall()
@@ -1353,8 +1403,8 @@ class LocalHistory:
 
             hm_cols, hm_rows = 14, 8
             hm_grids = defaultdict(lambda: [0] * (hm_cols * hm_rows))
-            hm_points = defaultdict(list)
-            elim_samples = []
+            hm_points = defaultdict(lambda: deque(maxlen=400))
+            elim_samples = deque(maxlen=2500)
 
             elims_by_round = defaultdict(list)
             for el in elim_rows:
@@ -1381,6 +1431,22 @@ class LocalHistory:
                 if el["weapon"] == "forfeit":
                     continue
 
+                elim_totals[v_key] += 1
+                elim_totals["__ALL__"] += 1
+                causes_by[v_key][el["cause_tag"]] += 1
+                causes_by["__ALL__"][el["cause_tag"]] += 1
+                if k_key:
+                    w = el["weapon"]
+                    weapons_by[k_key][w] += 1
+                    weapons_by["__ALL__"][w] += 1
+                    if w == "bullet" and el["bounces"] >= 1:
+                        weapons_by[k_key]["bank_bullet"] += 1
+                        weapons_by["__ALL__"]["bank_bullet"] += 1
+                    matrix[k_key][v_key]["total"] += 1
+                    matrix[k_key][v_key][w] += 1
+
+                if compact:
+                    continue
                 topo = cached_terrain_topology(round_arena_json.get(r_key))
                 t_det = classify_terrain_detail(
                     topo, el["death_x"], el["death_y"],
@@ -1396,10 +1462,6 @@ class LocalHistory:
                 factors = classify_tactical_factors(el, postures)
                 phase = classify_death_phase(el["tick"], meta["tps"])
 
-                elim_totals[v_key] += 1
-                elim_totals["__ALL__"] += 1
-                causes_by[v_key][el["cause_tag"]] += 1
-                causes_by["__ALL__"][el["cause_tag"]] += 1
                 causes_detail_by[v_key][c_det] += 1
                 causes_detail_by["__ALL__"][c_det] += 1
                 terrains_by[v_key][el["terrain_tag"]] += 1
@@ -1440,7 +1502,7 @@ class LocalHistory:
                     "has_replay": r_key in replay_keys,
                     "v_key": v_key,
                     "victim": el["victim_name"],
-                    "killer": killer_label,
+                    "killer": killer_label, "k_key": k_key,
                     "weapon": el["weapon"],
                     "bounces": el["bounces"],
                     "x": round(el["death_x"], 1),
@@ -1452,15 +1514,11 @@ class LocalHistory:
                     "phase": phase,
                 })
 
-                if k_key:
-                    w = el["weapon"]
-                    weapons_by[k_key][w] += 1
-                    weapons_by["__ALL__"][w] += 1
-                    if w == "bullet" and el["bounces"] >= 1:
-                        weapons_by[k_key]["bank_bullet"] += 1
-                        weapons_by["__ALL__"]["bank_bullet"] += 1
-                    matrix[k_key][v_key]["total"] += 1
-                    matrix[k_key][v_key][w] += 1
+
+            for rr in round_rows:
+                rk = (rr["series_id"], rr["number"])
+                insights.add_round(rr, round_entries[rk], elims_by_round.get(rk, ()),
+                                   series_meta[rk[0]]["tps"], rk in replay_keys, is_team_query)
 
             # Compute First Blood, First Out, Multi-Kill rounds (separate first_blood_tick vs first_out_tick!)
             stat_round_keys = {
@@ -1497,12 +1555,8 @@ class LocalHistory:
                     if cnt >= 2 and k_key in board:
                         board[k_key]["multi_kill_rounds"] += 1
 
-            # Trim heatmap points to most recent 400 per key
-            hm_points_trimmed = {k: pts[-400:] for k, pts in hm_points.items()}
-
             # 4. Assemble leaderboard, radar, latency, and powerup ROI
             leaderboard = []
-            radar = {}
             latency_rows = []
             for acc in board.values():
                 key = acc["key"]
@@ -1529,7 +1583,6 @@ class LocalHistory:
                 fo_rate = round(100.0 * acc["first_outs"] / acc["first_out_eligible"], 1) if acc["first_out_eligible"] else None
                 top2_rate = round(100.0 * acc["top2_rounds"] / acc["top2_eligible"], 1) if acc["top2_eligible"] else None
                 clutch_rate = round(100.0 * acc["clutch_wins"] / acc["clutch_entries"], 1) if acc["clutch_entries"] else None
-                spk = round(acc["shots_fired"] / acc["stat_kills"], 1) if (sr_cnt and acc["stat_kills"] > 0) else None
                 avg_place = (
                     round(acc["resolved_place_sum"] / acc["resolved_place_n"], 2)
                     if acc["resolved_place_n"] > 0
@@ -1558,6 +1611,7 @@ class LocalHistory:
                     "tier": os_r["tier"],
                     "kills": acc["kills"],
                     "deaths": acc["deaths"],
+                    "kills_avg": round(acc["kills"] / r_cnt, 2),
                     "kd": round(kd, 2),
                     "self_kills": acc["self_kills"] if sr_cnt else None,
                     "friendly_kills": acc["friendly_kills"] if sr_cnt else None,
@@ -1576,7 +1630,7 @@ class LocalHistory:
                     "avg_survival_s": round(acc["survival_sec_sum"] / sr_cnt, 1) if sr_cnt else None,
                     "avg_survival_pct": round(acc["survival_pct_sum"] / sr_cnt, 1) if sr_cnt else None,
                     "shots_fired": acc["shots_fired"] if sr_cnt else None,
-                    "shots_per_kill": spk,
+                    **insights.metrics(key, acc),
                     "avg_ammo": avg_ammo,
                     "zero_ammo_pct": zero_ammo_pct,
                     "dead_end_pct": dead_end_pct,
@@ -1586,8 +1640,8 @@ class LocalHistory:
                     "avg_speed": avg_spd,
                     "reverse_pct": rev_pct,
                     "turn_pct": turn_pct,
-                    "item_hold_avg_s": round(acc["item_hold_ticks"] / (60.0 * sr_cnt), 1) if sr_cnt else None,
-                    "shield_active_avg_s": round(acc["shield_active_ticks"] / (60.0 * sr_cnt), 1) if sr_cnt else None,
+                    "item_hold_avg_s": round(acc["item_hold_s"] / sr_cnt, 1) if sr_cnt else None,
+                    "shield_active_avg_s": round(acc["shield_active_s"] / sr_cnt, 1) if sr_cnt else None,
                     "decisions": acc["decisions"],
                     "latency_avg_ms": lat_avg,
                     "latency_p95_ms": lat_p95,
@@ -1597,15 +1651,6 @@ class LocalHistory:
                 }
                 leaderboard.append(row_out)
 
-                if sr_cnt > 0:
-                    radar[key] = {
-                        "mobility": round(min(100.0, (avg_spd or 0.0) / 205.0 * 100.0), 1),
-                        "kiting": round(min(100.0, (rev_pct or 0.0) * 2.2), 1),
-                        "ammo_discipline": round(min(100.0, (avg_ammo or 0.0) / 8.0 * 100.0), 1),
-                        "map_safety": round(max(0.0, 100.0 - (dead_end_pct or 0.0) * 3.0), 1),
-                        "item_control": round(min(100.0, (acc["boxes_picked"] / sr_cnt) * 65.0), 1),
-                        "aggression": round(min(100.0, (acc["kills"] / r_cnt) * 55.0 + (fb_rate or 0.0) * 0.6), 1),
-                    }
                 latency_rows.append({
                     "key": key, "name": acc["name"], "sha8": acc["sha8"], "color": acc["color"],
                     "decisions": acc["decisions"], "avg_ms": lat_avg,
@@ -1613,6 +1658,7 @@ class LocalHistory:
                     "timeouts": acc["timeouts"], "forfeits": acc["forfeits"],
                 })
 
+            radar = styles(leaderboard)
             leaderboard.sort(key=lambda r: (-r["elo"], -r["win_rate"], -r["kills"]))
             latency_rows.sort(key=lambda r: (r["avg_ms"] is None, r["avg_ms"] if r["avg_ms"] is not None else 9999))
 
@@ -1627,11 +1673,15 @@ class LocalHistory:
                     blocks = slot["blocks"]
                     eff = blocks if kind == "shield" else kills
                     items_fmt[kind] = {
+                        **{name: slot.get(name, 0) for name in ("tracked", "multi", "manual", "wall", "expired", "delay")},
+                        "effective": slot.get("effective"),
+                        "yield": round(eff / used, 2) if used else None,
                         "picked": picked,
                         "used": used,
                         "kills": kills,
                         "blocks": blocks,
                         "use_rate_pct": round(100.0 * used / picked, 1) if picked else None,
+                        # Legacy API consumers use this as a yield per 100 uses.
                         "effect_rate_pct": round(100.0 * eff / used, 1) if used else None,
                     }
                 wb_r, nb_r = roi["with_box_rounds"], roi["no_box_rounds"]
@@ -1831,6 +1881,8 @@ class LocalHistory:
                     "mode": mode or "",
                     "group_by": group_by,
                     "scope": scope,
+                    "environments": sorted(environments), "environment": environment, "items": items,
+                    "date_from": date_from, "date_to": date_to,
                     "rulesets": rulesets,
                     "modes": modes,
                 },
@@ -1862,6 +1914,7 @@ class LocalHistory:
                 "colors": {acc["key"]: acc["color"] for acc in board.values() if acc["color"]},
                 "elo_history": elo_history,
                 "radar": radar,
+                "insights": insights.export(),
                 "powerup_roi": roi_out,
                 "latency": latency_rows,
                 "heatmap": {
@@ -1870,7 +1923,7 @@ class LocalHistory:
                     "width": hm_cols * CELL_SIZE,
                     "height": hm_rows * CELL_SIZE,
                     "grids": {k: g for k, g in hm_grids.items()},
-                    "points": hm_points_trimmed,
+                    "points": {k: list(pts) for k, pts in hm_points.items()},
                 },
                 "causes": {k: dict(v) for k, v in causes_by.items()},
                 "causes_detail": {k: dict(v) for k, v in causes_detail_by.items()},
@@ -1880,8 +1933,8 @@ class LocalHistory:
                 "tactical_factors": {k: dict(v) for k, v in factors_by.items()},
                 "death_phases": {k: dict(v) for k, v in phases_by.items()},
                 "elim_totals": dict(elim_totals),
-                "elim_samples": elim_samples[-2500:],
-                "elim_samples_truncated": len(elim_samples) > 2500,
+                "elim_samples": list(elim_samples),
+                "elim_samples_truncated": not compact and elim_totals["__ALL__"] > len(elim_samples),
                 "weapons": {k: dict(v) for k, v in weapons_by.items()},
                 "matrix": {
                     k: {vk: dict(vv) for vk, vv in v.items()}

@@ -1,5 +1,6 @@
+import {renderRadar, renderItems, renderClips, table, replayLink} from "/insight_views.js";
 import {
-  ITEM_NAMES, colorForKey, distinguishVersions, el, fmtDuration, fmtOpt, setupAnalyticsFilters, teamDot,
+  colorForKey, distinguishVersions, el, fmtDuration, fmtOpt, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
@@ -15,14 +16,6 @@ const drillClearBtn = document.querySelector("#drill-clear");
 
 let drill = null; // {dim: 'cause'|'terrain'|'posture'|'factor'|'phase', key, label}
 
-const RADAR_AXES = [
-  ["mobility", "机动速率"],
-  ["kiting", "倒车拉扯"],
-  ["ammo_discipline", "弹药纪律"],
-  ["map_safety", "地形风控"],
-  ["item_control", "道具掌控"],
-  ["aggression", "进攻压制"],
-];
 const PHASE_ORDER = ["early", "mid", "late"];
 const DIM_TITLES = {
   cause: "细分死因",
@@ -293,6 +286,25 @@ function renderHeatmap(target) {
     titleEl.textContent = "阵亡空间热点分布";
   }
 
+  const mode = document.querySelector("#heat-mode");
+  mode.disabled = !!drill;
+  const regions = document.querySelector("#regions");
+  regions.replaceChildren();
+  if (!drill && mode.value !== "count") {
+    const cells = data.insights.cells[target] || {};
+    const deaths = data.insights.losses[target] || {};
+    const risk = mode.value === "risk";
+    grid = grid.map((_, i) => {
+      const seconds = cells[i] || 0;
+      return risk ? seconds >= 10 ? 60 * (deaths[i] || 0) / seconds : null : seconds || null;
+    });
+    pts = [];
+    titleEl.textContent = risk ? "每分钟阵亡次数" : "累计停留秒数";
+    const zones = Object.entries(data.insights.regions[target] || {}).sort((a, b) => b[1].seconds - a[1].seconds);
+    if (zones.length) regions.append(table(["地形", "停留秒数", "阵亡", "每分钟"],
+      zones.map(([k, v]) => [data.labels.terrain_detail[k] || k, v.seconds.toFixed(1), v.deaths || 0,
+        v.seconds >= 10 ? (60 * (v.deaths || 0) / v.seconds).toFixed(2) : null])));
+  }
   const maxCell = Math.max(0, ...grid);
   const total = grid.reduce((a, b) => a + b, 0);
 
@@ -317,12 +329,12 @@ function renderHeatmap(target) {
       ctx.strokeStyle = "#deddd4";
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, cw, ch);
-      if (val > 0) {
+      if (val > 0 || val === 0 && !drill && mode.value === "risk") {
         ctx.fillStyle = val / Math.max(1, maxCell) > 0.55 ? "#fff" : "#3a3f47";
         ctx.font = "bold 11px system-ui";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(val), x + cw / 2, y + ch / 2);
+        ctx.fillText(val.toFixed(!drill && mode.value !== "count" ? 1 : 0), x + cw / 2, y + ch / 2);
       }
     }
   }
@@ -336,8 +348,14 @@ function renderHeatmap(target) {
       ctx.fill();
     }
   }
+  if (!drill && mode.value !== "count") {
+    note.textContent = regions.childElementCount
+      ? "仅含记录停留时间的对局。风险按每分钟阵亡次数计算，停留不足 10 秒留空。地图按坐标叠加，各局墙体不同。"
+      : "暂无停留记录，旧局仅可查看阵亡次数。";
+    return;
+  }
   note.textContent = total
-    ? `共 ${total} 次阵亡坐标（格子数字为该区阵亡次数，最深红色为最高危区域）`
+    ? `共 ${total} 次阵亡坐标（格子数字为该区阵亡次数，深色表示阵亡集中）`
     : "当前筛选条件下暂无空间阵亡坐标。";
 }
 
@@ -345,220 +363,107 @@ function minInt(a, b) {
   return a < b ? a : b;
 }
 
-function renderRadar(target, compareKey) {
-  const wrap = document.querySelector("#radar-wrap");
-  const legend = document.querySelector("#radar-legend");
-  const styleBox = document.querySelector("#style-metrics");
-  wrap.replaceChildren();
-  legend.replaceChildren();
-  styleBox.replaceChildren();
-
-  const radarMap = data.radar || {};
-  const lb = data.leaderboard || [];
-  let primaryKey = target;
-  if (primaryKey === "__ALL__") {
-    primaryKey = lb.find(r => radarMap[r.key])?.key || "";
+function showPair(a, b) {
+  const box = document.querySelector("#pair-detail");
+  const pair = data.standings?.pairs[a]?.[b];
+  const reverse = data.standings?.pairs[b]?.[a];
+  const parts = (x, y) => Object.entries(data.matrix[x]?.[y] || {})
+    .filter(([w]) => w !== "total").map(([w, n]) => (data.labels.weapon[w] || w) + " " + n).join(" · ") || "0";
+  box.replaceChildren(el("h3", a + " × " + b));
+  if (pair) box.append(el("p", "同场 " + pair.rounds + " 局 · 夺冠 " + pair.wins + " 比 " + reverse.wins
+    + " · 名次领先 " + pair.ahead + " 比 " + reverse.ahead + " · 同进前二 " + pair.finals + " 局", "hint"));
+  box.append(el("p", a + " → " + b + "　" + parts(a, b)), el("p", b + " → " + a + "　" + parts(b, a)));
+  const list = el("div", "", "clip-list");
+  for (const s of data.elim_samples.filter(s => s.has_replay &&
+    (s.k_key === a && s.v_key === b || s.k_key === b && s.v_key === a)).slice(-10).reverse()) {
+    list.append(replayLink(s.sid, s.rn, s.tick, s.tps, s.k_key + " → " + s.v_key));
   }
-  const seriesKeys = [primaryKey, compareKey].filter((k, i, arr) => k && radarMap[k] && arr.indexOf(k) === i);
-  if (!seriesKeys.length) {
-    wrap.append(el("p", "暂无足够的行为统计数据生成雷达图。", "hint"));
-    return;
-  }
-
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 320 260");
-  svg.classList.add("radar-svg");
-  const cx = 160, cy = 132, R = 88;
-  const angleOf = idx => -Math.PI / 2 + (idx * Math.PI * 2) / RADAR_AXES.length;
-
-  for (const level of [0.25, 0.5, 0.75, 1.0]) {
-    const poly = document.createElementNS(NS, "polygon");
-    const pts = RADAR_AXES.map((_, i) => {
-      const a = angleOf(i);
-      return `${(cx + Math.cos(a) * R * level).toFixed(1)},${(cy + Math.sin(a) * R * level).toFixed(1)}`;
-    }).join(" ");
-    poly.setAttribute("points", pts);
-    poly.setAttribute("fill", "none");
-    poly.setAttribute("stroke", "#d8d8ce");
-    poly.setAttribute("stroke-width", "1");
-    svg.append(poly);
-  }
-
-  RADAR_AXES.forEach(([, label], i) => {
-    const a = angleOf(i);
-    const line = document.createElementNS(NS, "line");
-    line.setAttribute("x1", cx);
-    line.setAttribute("y1", cy);
-    line.setAttribute("x2", (cx + Math.cos(a) * R).toFixed(1));
-    line.setAttribute("y2", (cy + Math.sin(a) * R).toFixed(1));
-    line.setAttribute("stroke", "#e3e2d9");
-    svg.append(line);
-
-    const txt = document.createElementNS(NS, "text");
-    const lx = cx + Math.cos(a) * (R + 22);
-    const ly = cy + Math.sin(a) * (R + 18);
-    txt.setAttribute("x", lx.toFixed(1));
-    txt.setAttribute("y", ly.toFixed(1));
-    txt.setAttribute("text-anchor", "middle");
-    txt.setAttribute("dominant-baseline", "middle");
-    txt.setAttribute("font-size", "11");
-    txt.setAttribute("fill", "#4c5451");
-    txt.textContent = label;
-    svg.append(txt);
-  });
-
-  seriesKeys.forEach((key, sIdx) => {
-    const color = colorForKey(key, sIdx, data.colors);
-    const vals = radarMap[key];
-    const poly = document.createElementNS(NS, "polygon");
-    const pts = RADAR_AXES.map(([axis], i) => {
-      const a = angleOf(i);
-      const frac = Math.max(0, Math.min(1, (vals[axis] || 0) / 100));
-      return `${(cx + Math.cos(a) * R * frac).toFixed(1)},${(cy + Math.sin(a) * R * frac).toFixed(1)}`;
-    }).join(" ");
-    poly.setAttribute("points", pts);
-    poly.setAttribute("fill", color);
-    poly.setAttribute("fill-opacity", sIdx === 0 ? "0.24" : "0.14");
-    poly.setAttribute("stroke", color);
-    poly.setAttribute("stroke-width", "2.2");
-    svg.append(poly);
-
-    const item = el("span", "", "legend-item");
-    item.append(teamDot(color), el("span", key));
-    legend.append(item);
-  });
-
-  wrap.append(svg);
-
-  const mainRow = lb.find(r => r.key === seriesKeys[0]);
-  const cmpRow = seriesKeys[1] ? lb.find(r => r.key === seriesKeys[1]) : null;
-  if (mainRow && cmpRow) {
-    const table = el("table", "", "compare-table");
-    const thead = document.createElement("thead");
-    const hr = document.createElement("tr");
-    hr.append(el("th", "行为指标"), el("th", mainRow.key), el("th", cmpRow.key), el("th", "差值"));
-    thead.append(hr);
-    const tbody = document.createElement("tbody");
-    const specs = [
-      ["平均移速", r => r.avg_speed, " u/s", 1, true],
-      ["倒车拉扯", r => r.reverse_pct, "%", 1, true],
-      ["平均弹药", r => r.avg_ammo, "/8", 2, true],
-      ["空弹率", r => r.zero_ammo_pct, "%", 1, false],
-      ["死胡同占比", r => r.dead_end_pct, "%", 1, false],
-      ["场均拾箱", r => r.stat_rounds ? r.boxes_picked / r.stat_rounds : null, "", 2, true],
-    ];
-    for (const [label, getter, unit, dec, higherBetter] of specs) {
-      const a = getter(mainRow), b = getter(cmpRow);
-      const tr = document.createElement("tr");
-      let diffNode = el("span", "—", "muted");
-      if (a !== null && a !== undefined && b !== null && b !== undefined) {
-        const d = a - b;
-        const sign = d > 0 ? "+" : "";
-        const good = higherBetter ? d > 0.05 : d < -0.05;
-        const bad = higherBetter ? d < -0.05 : d > 0.05;
-        diffNode = el("span", `${sign}${d.toFixed(dec)}${unit}`,
-          good ? "delta-tag delta-down" : bad ? "delta-tag delta-up" : "muted");
-      }
-      const diffTd = document.createElement("td");
-      diffTd.append(diffNode);
-      tr.append(
-        el("td", label),
-        el("td", a !== null && a !== undefined ? `${a.toFixed(dec)}${unit}` : "—"),
-        el("td", b !== null && b !== undefined ? `${b.toFixed(dec)}${unit}` : "—"),
-        diffTd,
-      );
-      tbody.append(tr);
-    }
-    table.append(thead, tbody);
-    styleBox.append(table);
-  } else if (mainRow) {
-    styleBox.append(el(
-      "p",
-      `${mainRow.key}：均速 ${fmtOpt(mainRow.avg_speed, " u/s")} · 倒车率 ${fmtOpt(mainRow.reverse_pct, "%")} · `
-      + `均弹药 ${fmtOpt(mainRow.avg_ammo, "/8")} · 空弹率 ${fmtOpt(mainRow.zero_ammo_pct, "%")} · `
-      + `死胡同占比 ${fmtOpt(mainRow.dead_end_pct, "%")} · 均持道具 ${fmtOpt(mainRow.item_hold_avg_s, "s")}`,
-      "hint",
-    ));
-  }
+  if (data.elim_samples_truncated) box.append(el("p", "回放从最近 2500 条阵亡记录中筛选。", "hint"));
+  box.append(list);
 }
 
-function renderPowerupROI(target) {
-  const roi = (data.powerup_roi || {})[target];
-  const tbody = document.querySelector("#roi-body");
-  const compare = document.querySelector("#box-win-compare");
-  tbody.replaceChildren();
-  const hasAny = roi && Object.values(roi.items || {}).some(x => x.picked > 0 || x.used > 0 || x.kills > 0 || x.blocks > 0);
-  document.querySelector("#roi-table").hidden = !hasAny;
-  document.querySelector("#roi-empty").hidden = hasAny;
-
-  if (roi && (roi.with_box_rounds > 0 || roi.no_box_rounds > 0)) {
-    compare.textContent =
-      `捡箱局胜率 ${fmtOpt(roi.with_box_win_rate, "%")} (${roi.with_box_rounds} 局) vs 未捡箱局 ${fmtOpt(roi.no_box_win_rate, "%")} (${roi.no_box_rounds} 局)`;
-  } else {
-    compare.textContent = "";
+function renderGraph(lb) {
+  const box = document.querySelector("#duel-graph");
+  const nodes = [...lb].sort((a, b) => b.rounds - a.rounds).slice(0, 6);
+  const svg = (tag, attrs) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+  const chart = svg("svg", {viewBox: "0 0 680 320", class: "match-graph"});
+  const points = nodes.map((r, i) => {
+    const theta = i * 2 * Math.PI / nodes.length;
+    return [340 + 218 * Math.cos(theta), 160 + 130 * Math.sin(theta)];
+  });
+  for (const [i, a] of nodes.entries()) {
+    for (const [j, b] of nodes.entries()) {
+      if (i === j) continue;
+      const n = data.matrix[a.key]?.[b.key]?.total || 0;
+      const total = n + (data.matrix[b.key]?.[a.key]?.total || 0);
+      if (total < 5 || n / total < .6) continue;
+      const [x, y] = points[i], [u, v] = points[j];
+      const angle = Math.atan2(v - y, u - x);
+      const length = Math.hypot(u - x, v - y) - 18;
+      const g = svg("g", {transform: "translate(" + x + " " + y + ") rotate(" + angle * 180 / Math.PI + ")",
+        role: "button", tabindex: 0, opacity: n / total});
+      const title = svg("title", {});
+      title.textContent = a.key + " → " + b.key + "　" + n + "/" + total;
+      g.append(title, svg("line", {x1: 15, x2: length - 10, stroke: "#167252", "stroke-width": 2 + 3 * n / total}),
+        svg("path", {d: "M" + length + " 0l-16 -8v16z", fill: "#167252"}));
+      g.onclick = () => showPair(a.key, b.key);
+      g.onkeydown = e => { if (e.key === "Enter") g.onclick(); };
+      chart.append(g);
+    }
   }
-  if (!hasAny) return;
-
-  for (const kind of ["laser", "shield", "burst", "guided"]) {
-    const slot = roi.items[kind] || {picked: 0, used: 0, kills: 0, blocks: 0};
-    const effText = kind === "shield" ? `${slot.blocks} 次挡伤` : `${slot.kills} 击杀`;
-    const tr = document.createElement("tr");
-    tr.append(
-      el("td", ITEM_NAMES[kind] || kind),
-      el("td", String(slot.picked)),
-      el("td", String(slot.used)),
-      el("td", fmtOpt(slot.use_rate_pct, "%")),
-      el("td", effText),
-      el("td", fmtOpt(slot.effect_rate_pct, "%")),
-    );
-    tbody.append(tr);
+  if (!chart.childElementCount) {
+    box.append(el("p", "本组没有达到展示门槛的对阵。", "hint"));
+    return;
   }
+  nodes.forEach((r, i) => {
+    const [x, y] = points[i];
+    const label = svg("text", {x, y: y < 160 ? y - 15 : y + 24, "text-anchor": "middle"});
+    label.textContent = r.key;
+    chart.append(svg("circle", {cx: x, cy: y, r: 10, fill: r.color || "#167252"}), label);
+  });
+  box.append(chart);
 }
 
 function renderMatrixAndWeapons() {
-  const lb = data.leaderboard || [];
+  const lb = data.leaderboard;
   const keys = lb.map(r => r.key);
-  const matrixWrap = document.querySelector("#matrix-wrap");
-  matrixWrap.replaceChildren();
-  const hasMatrix = Object.keys(data.matrix || {}).length > 0 && keys.length > 0;
-  document.querySelector("#matrix-empty").hidden = hasMatrix;
-
-  if (hasMatrix) {
-    const table = el("table", "", "matrix-table");
-    const thead = document.createElement("thead");
-    const hrow = document.createElement("tr");
-    hrow.append(el("th", "击杀方 \\ 阵亡方"));
-    for (const k of keys) hrow.append(el("th", k));
-    thead.append(hrow);
-    const tbody = document.createElement("tbody");
-    for (const killer of keys) {
-      const tr = document.createElement("tr");
-      tr.append(el("th", killer));
-      for (const victim of keys) {
-        if (killer === victim) {
-          tr.append(el("td", "—", "matrix-diag"));
-          continue;
-        }
-        const cell = data.matrix[killer]?.[victim];
-        const rev = data.matrix[victim]?.[killer]?.total || 0;
-        if (!cell || !cell.total) {
-          tr.append(el("td", "0", "muted"));
-        } else {
-          const td = el("td", String(cell.total), cell.total > rev ? "matrix-hit" : "");
-          const parts = Object.entries(cell)
-            .filter(([w]) => w !== "total")
-            .map(([w, n]) => `${data.labels.weapon[w] || w}: ${n}`);
-          td.title = `${killer} → ${victim}：${cell.total} 次（对方反杀 ${rev} 次 · ${parts.join("，")}）`;
-          tr.append(td);
-        }
-      }
-      tbody.append(tr);
-    }
-    table.append(thead, tbody);
-    matrixWrap.append(table);
-  }
-
+  const select = document.querySelector("#duel-mode");
+  if (!data.standings) select.querySelector('[value="final"]').remove();
+  const count = (a, b) => {
+    const cell = data.matrix[a]?.[b] || {};
+    if (select.value === "items") return (cell.total || 0) - (cell.bullet || 0);
+    return cell[select.value] || 0;
+  };
+  select.onchange = () => {
+    // Avoid a mostly empty square matrix when many unrelated versions are selected.
+    const focus = diagTarget.value === "__ALL__" ? keys[0] : diagTarget.value;
+    const visible = keys.length > 12 ? [focus] : keys;
+    const opponents = keys.length > 12 ? keys.filter(b =>
+      data.standings?.pairs[focus]?.[b] || count(focus, b) || count(b, focus)) : keys;
+    const node = table(["行方 / 对手", ...opponents], visible.map(a => [a, ...opponents.map(b => {
+      if (a === b) return "—";
+      const pair = data.standings?.pairs[a]?.[b];
+      const final = select.value === "final";
+      const n = final ? pair?.final_wins : count(a, b);
+      const total = final ? pair?.finals : n + count(b, a);
+      if (!total) return "—";
+      const button = el("button", (100 * n / total).toFixed(0) + "% (" + total + ")", "pair-cell");
+      button.title = a + " / " + b + " · " + n + "/" + total;
+      if (total >= 5) button.classList.add(n / total >= .6 ? "ahead" : n / total <= .4 ? "behind" : "even");
+      button.onclick = () => showPair(a, b);
+      return button;
+    })]));
+    node.className = "matrix-table";
+    document.querySelector("#matrix-wrap").replaceChildren(node);
+  };
+  if (keys.length > 12) select.parentNode.after(el("p", "超过 12 个版本时仅展示主诊断对象与同场对手，默认展示榜首。", "hint"));
+  select.onchange();
+  renderGraph(lb);
+  document.querySelector("#matrix-empty").hidden = !!Object.keys(data.matrix).length;
   const wBody = document.querySelector("#weapon-body");
   wBody.replaceChildren();
   const weaponRows = keys.filter(k => data.weapons[k]);
@@ -576,10 +481,11 @@ function renderMatrixAndWeapons() {
     tr.append(
       el("td", k),
       el("td", String(total)),
-      el("td", String(bullet)),
+      el("td", String(bullet - bank)),
       el("td", String(bank)),
       el("td", String(laser)),
-      el("td", String(frag)),
+      el("td", String(w.burst || 0)),
+      el("td", String(w.frag || 0)),
       el("td", String(guided)),
     );
     wBody.append(tr);
@@ -587,13 +493,21 @@ function renderMatrixAndWeapons() {
 }
 
 function renderLatency() {
-  const rows = (data.latency || []).filter(r => r.decisions > 0 || r.forfeits > 0 || r.timeouts > 0);
+  const byKey = new Map(data.leaderboard.map(r => [r.key, r]));
+  const rows = data.latency.filter(r => r.decisions || r.forfeits || r.timeouts || byKey.get(r.key).episodes);
   const tbody = document.querySelector("#latency-body");
   tbody.replaceChildren();
   document.querySelector("#latency-table").hidden = rows.length === 0;
   document.querySelector("#latency-empty").hidden = rows.length !== 0;
 
+  const e = data.insights.engine;
+  document.querySelector("#engine-stats").textContent = e.steps
+    ? e.rounds + " 局 · 物理步平均 " + (e.physics_ms / e.steps).toFixed(3) + " ms · 实际 "
+      + (e.duration ? (e.steps / e.duration).toFixed(1) : "—") + " 步/秒（含播放等待） · 步末在场弹体峰值 " + e.peak
+      + "。最高 P99 取各局 P99 最大值。"
+    : "新增的恢复与物理耗时指标需新对局，旧局保留原有计时。";
   rows.forEach((r, idx) => {
+    const m = byKey.get(r.key);
     const tr = document.createElement("tr");
     const nameTd = document.createElement("td");
     nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), el("strong", r.key));
@@ -622,6 +536,9 @@ function renderLatency() {
       maxTd,
       el("td", String(r.timeouts)),
       el("td", String(r.forfeits)),
+      el("td", fmtOpt(m.p99_peak, " ms")), el("td", fmtOpt(m.timeout_rate)),
+      el("td", fmtOpt(m.restarts)), el("td", fmtOpt(m.idle_s)),
+      el("td", m.episodes == null ? "—" : m.resumes + "/" + m.episodes), el("td", fmtOpt(m.idle_deaths)),
     );
     tbody.append(tr);
   });
@@ -631,8 +548,9 @@ function renderTargetSections() {
   const target = diagTarget.value || "__ALL__";
   renderCausesAndTerrain(target);
   renderHeatmap(target);
-  renderRadar(target, diagCompare.value);
-  renderPowerupROI(target);
+  renderRadar(data, target, diagCompare.value);
+  renderItems(data, target);
+  renderClips(data, target);
 }
 
 const ov = data.overview;
@@ -652,8 +570,9 @@ function changeTarget() {
   else url.searchParams.delete("compare");
   history.replaceState(null, "", url);
   renderTargetSections();
+  if (data.leaderboard.length > 12) document.querySelector("#duel-mode").onchange();
 }
 diagTarget.onchange = changeTarget;
 diagCompare.onchange = changeTarget;
-hmToggle.onchange = () => renderHeatmap(diagTarget.value || "__ALL__");
+document.querySelector("#heat-mode").onchange = hmToggle.onchange = () => renderHeatmap(diagTarget.value || "__ALL__");
 drillClearBtn.onclick = () => { drill = null; renderTargetSections(); };

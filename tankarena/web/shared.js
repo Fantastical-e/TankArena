@@ -121,6 +121,9 @@ export function analyticsQuery(filters) {
   const qs = new URLSearchParams({mode: filters.mode || "all", scope: filters.scope});
   if (filters.ruleset) qs.set("ruleset", filters.ruleset);
   if (filters.group_by === "version") qs.set("group_by", "version");
+  for (const field of ["environment", "items", "date_from", "date_to"]) {
+    if (filters[field]) qs.set(field, filters[field]);
+  }
   return qs;
 }
 
@@ -153,7 +156,36 @@ export function setupAnalyticsFilters(filters) {
   scope.add(new Option("近 50 局", "50"));
   scope.add(new Option("全部历史", "all"));
   if (filters.mode !== "team") scope.add(new Option("历史按版本拆分", "version"));
+  const more = el("details", "", "more-filters");
+  const fields = el("form", "", "filter-bar");
+  const controls = {};
+  for (const [key, label] of Object.entries({
+    items: "道具", environment: "系统 / Python / 引擎指纹", date_from: "起始日 UTC", date_to: "截止日 UTC",
+  })) {
+    const wrapper = el("label", label);
+    const input = controls[key] = el(key.startsWith("date") ? "input" : "select");
+    if (key === "items") {
+      for (const [text, val] of [["全部", ""], ["开启", "on"], ["关闭", "off"]]) input.add(new Option(text, val));
+    } else if (key === "environment") {
+      input.add(new Option("全部环境", ""));
+      for (const env of new Set([...filters.environments, filters.environment].filter(Boolean))) input.add(new Option(env, env));
+    } else input.type = "date";
+    wrapper.append(input);
+    fields.append(wrapper);
+  }
+  const clear = el("button", "清除附加条件");
+  clear.type = "button";
+  clear.onclick = () => {
+    for (const input of Object.values(controls)) input.value = "";
+    fields.requestSubmit();
+  };
+  fields.append(el("button", "应用", "primary"), clear);
+  const active = Object.keys(controls).some(k => filters[k]);
+  more.open = active;
+  more.append(el("summary", "更多筛选 · 道具、运行环境与日期" + (active ? "（已应用）" : "")), fields);
+  (mode.closest(".page-heading") || mode.closest(".filter-bar")).after(more);
   function restoreFilters() {
+    for (const [k, input] of Object.entries(controls)) input.value = filters[k] || "";
     mode.value = filters.mode || "all";
     ruleset.value = filters.ruleset;
     scope.value = filters.group_by === "version" ? "version" : filters.scope;
@@ -162,10 +194,12 @@ export function setupAnalyticsFilters(filters) {
   window.addEventListener("pageshow", restoreFilters);
 
   function navigate(event) {
+    event.preventDefault();
     const newMode = mode.value;
     let sample = scope.value;
     if (event.target === mode) sample = ["ai", "human"].includes(newMode) ? "lineup" : "all";
     const qs = analyticsQuery({
+      ...Object.fromEntries(Object.entries(controls).map(([k, input]) => [k, input.value])),
       mode: newMode, ruleset: ruleset.value,
       group_by: sample === "version" ? "version" : "model",
       scope: sample === "version" ? "all" : sample,
@@ -178,6 +212,7 @@ export function setupAnalyticsFilters(filters) {
     restoreFilters();
     location.assign(location.pathname + "?" + qs);
   }
+  fields.onsubmit = navigate;
   for (const select of [mode, scope, ruleset]) select.onchange = navigate;
   for (const link of document.querySelectorAll("a[data-keep-filters]")) {
     link.search = analyticsQuery(filters);
