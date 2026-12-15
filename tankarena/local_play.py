@@ -921,6 +921,8 @@ class LocalHandler(BaseHTTPRequestHandler):
                 game = Game(plan.arena, preview_rules, range(seats), plan.item_seed, teams=teams)
                 data.update(arena=plan.arena.public(), frame=spectator_frame(game), tank=settings["tank"],
                             ammo_capacity=ammo_capacity, can_start=self.server.can_start(series))
+                if platform == "win32" and series["mode"] in ("ai", "team"):
+                    data["adaptive_playout"] = True
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 

@@ -44,6 +44,7 @@ export function createArena(canvas, initial) {
   let buffer = [], marks = [], renderTick = 0, previousTime = null, running = false;
   // Keep one extra incoming frame for spectators without delaying player controls.
   const lead = initial.summary?.ranking?.some(row => row.kind === "human") ? 2 : 4;
+  let packetMs = 1000 / 30, ticksPerMs = 0.06;
   const panel = document.querySelector("#performance-panel");
   const toggle = document.querySelector("#performance-toggle");
   let sampleStart = 0, draws = 0, lastPacket = 0, maxGap = 0;
@@ -870,7 +871,7 @@ export function createArena(canvas, initial) {
       previousTime = now;
     }
     if (latest-renderTick > 10) renderTick = latest-lead;
-    renderTick = Math.min(latest, renderTick + (now-previousTime)*0.06);
+    renderTick = Math.min(latest, renderTick + (now-previousTime)*ticksPerMs);
     previousTime = now;
     while (buffer.length > 1 && buffer[1].frame.tick <= renderTick) buffer.shift();
     const current = buffer[0].frame;
@@ -899,6 +900,8 @@ export function createArena(canvas, initial) {
       renderTick = frame.tick;
       buffer = [{frame, events:[]}];
       previousTime = null;
+      packetMs = 1000 / 30;
+      ticksPerMs = 0.06;
       sampleStart = lastPacket = performance.now();
       draws = maxGap = 0;
       if (panel) panel.textContent = "正在测量…";
@@ -907,6 +910,14 @@ export function createArena(canvas, initial) {
     },
     update(frame, events) {
       const now = performance.now();
+      if (initial.adaptive_playout && buffer.at(-1)?.frame.tick > 0) {
+        // Each packet covers two ticks. Follow the measured cadence when AI
+        // decisions run long, correcting drift toward the existing buffer lead.
+        packetMs += (Math.min(100, now - lastPacket) - packetMs) / 5;
+        const drift = frame.tick - renderTick - lead;
+        ticksPerMs = packetMs <= 35 && Math.abs(drift) < 1.5 ? 0.06
+          : Math.min(0.066, (2 / packetMs) * Math.max(0.65, 1 + drift * 0.12));
+      }
       maxGap = Math.max(maxGap, now - lastPacket);
       lastPacket = now;
       buffer.push({frame, events});
