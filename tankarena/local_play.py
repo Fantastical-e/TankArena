@@ -666,6 +666,8 @@ class LocalServer(ThreadingHTTPServer):
 
     def delete_series(self, series_id):
         with self.match_lock:
+            if self.sync_lock.locked():
+                raise RuntimeError("正在同步，请稍后再删除。")
             if self.active is not None and self.active.series_id == series_id and not self.active.stopped.is_set():
                 raise RuntimeError("该场比赛正在进行中，请先停止或结算后再删除。")
             return self.history.delete_series(series_id)
@@ -731,9 +733,11 @@ class LocalHandler(BaseHTTPRequestHandler):
             ruleset = query.get("ruleset", [""])[0] or None
             mode = query.get("mode", [""])[0] or None
             status = query.get("status", [""])[0] or None
-            self.send_json(self.server.history.list_series_page(
+            data = self.server.history.list_series_page(
                 page=page, page_size=page_size, ruleset=ruleset, mode=mode, status=status
-            ))
+            )
+            data["sync"] = self.server.history.sync_status()
+            self.send_json(data)
         elif url.path == "/api/replay":
             round_num = _parse_int(query.get("round", ["0"])[0], 0)
             if not series_id or round_num < 1:
@@ -825,6 +829,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 page=page_no, page_size=15, ruleset=ruleset, mode=mode, status=status
             )
             data["sync_enabled"] = self.server.trusted_local
+            data["sync"] = self.server.history.sync_status()
         elif route == "/replay":
             series = self.server.history.lookup(series_id)
             if series is None:

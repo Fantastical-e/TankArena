@@ -158,6 +158,12 @@ CREATE INDEX IF NOT EXISTS idx_round_stats_bot ON round_stats(bot_name);
 CREATE INDEX IF NOT EXISTS idx_eliminations_victim ON eliminations(victim_name);
 CREATE INDEX IF NOT EXISTS idx_eliminations_killer ON eliminations(killer_name);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind);
+CREATE TABLE IF NOT EXISTS sync_known (
+    sid TEXT PRIMARY KEY REFERENCES series(id) ON DELETE CASCADE, fingerprint TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sync_deleted (sid TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS sync_status (id INTEGER PRIMARY KEY CHECK(id=1), synced_at TEXT, revision TEXT);
+
 """
 
 _ROUND_STATS_MIGRATIONS = (
@@ -279,6 +285,13 @@ class LocalHistory:
             init_db.execute("PRAGMA synchronous = NORMAL")
             init_db.execute("PRAGMA foreign_keys = ON")
             init_db.executescript(SCHEMA)
+            # Invalidate only a changed series, including edits by older app versions.
+            for table in ("series", "rounds", "entrants", "events", "eliminations", "round_stats", "replays"):
+                key = "id" if table == "series" else "series_id"
+                for operation, source in (("INSERT", "NEW"), ("UPDATE", "OLD"), ("DELETE", "OLD")):
+                    init_db.execute(f"""CREATE TRIGGER IF NOT EXISTS sync_{table}_{operation}
+                        AFTER {operation} ON {table} BEGIN
+                        DELETE FROM sync_known WHERE sid={source}.{key}; END""")
             ent_cols = {row[1] for row in init_db.execute("PRAGMA table_info(entrants)")}
             if "deaths" not in ent_cols:
                 init_db.execute("ALTER TABLE entrants ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0")
@@ -553,15 +566,27 @@ class LocalHistory:
         with self.connection() as db:
             db.execute("UPDATE series SET settled_at = ? WHERE id = ? AND settled_at IS NULL", (now(), series_id))
 
+    @staticmethod
+    def remove_series(db, series_id):
+        for tbl in ("replays", "eliminations", "round_stats", "events", "entrants", "rounds"):
+            db.execute(f"DELETE FROM {tbl} WHERE series_id = ?", (series_id,))
+        db.execute("DELETE FROM series WHERE id = ?", (series_id,))
+
+    def sync_status(self):
+        with self.connection() as db:
+            row = db.execute("SELECT synced_at FROM sync_status WHERE id=1").fetchone()
+            pending = db.execute("SELECT COUNT(*) FROM sync_deleted").fetchone()[0]
+            return {"synced_at": row[0] if row else None, "pending": pending}
+
     def delete_series(self, series_id):
         """Permanently delete a series and all its rounds, entrants, events, stats, eliminations, and replays."""
         with self.connection() as db:
             row = db.execute("SELECT id FROM series WHERE id = ?", (series_id,)).fetchone()
             if row is None:
                 return False
-            for tbl in ("replays", "eliminations", "round_stats", "events", "entrants", "rounds"):
-                db.execute(f"DELETE FROM {tbl} WHERE series_id = ?", (series_id,))
-            db.execute("DELETE FROM series WHERE id = ?", (series_id,))
+            if db.execute("SELECT 1 FROM rounds WHERE series_id=? LIMIT 1", (series_id,)).fetchone():
+                db.execute("INSERT OR IGNORE INTO sync_deleted VALUES (?)", (series_id,))
+            self.remove_series(db, series_id)
             return True
 
     def _format_series_row(self, row):

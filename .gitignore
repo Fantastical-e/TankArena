@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 .playwright-mcp/
 out/
+
+.DS_Store

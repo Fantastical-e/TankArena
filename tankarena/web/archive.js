@@ -108,7 +108,7 @@ function renderTable() {
     const delBtn = el("button", "删除", "button small");
     delBtn.type = "button";
     delBtn.onclick = async () => {
-      if (!confirm(`确定永久删除这场「${mode}」（${m.completed_rounds} 局）的记录吗？删除后将同步更新天梯统计且无法恢复。`)) {
+      if (!confirm(`确定永久删除这场「${mode}」（${m.completed_rounds} 局）的记录吗？下次手动同步时，GitHub 和其他电脑也将删除整场比赛，包括其他电脑追加的局。`)) {
         return;
       }
       delBtn.disabled = true;
@@ -121,7 +121,7 @@ function renderTable() {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw Error(body.error || "删除失败");
         compactToast.className = "status-toast";
-        compactToast.textContent = "已删除该场比赛记录。";
+        compactToast.textContent = "本机已删除。下次手动同步时将同步删除。";
         compactToast.hidden = false;
         await loadPage(state.page);
       } catch (err) {
@@ -160,6 +160,7 @@ async function loadPage(pageNo) {
     const res = await fetch("/api/archive?" + qs.toString());
     if (!res.ok) return;
     state = await res.json();
+    showSyncStatus();
     renderDbStats(state.db_stats);
     renderTable();
   } catch {
@@ -169,8 +170,13 @@ async function loadPage(pageNo) {
 
 const syncBtn = document.querySelector("#sync-btn");
 syncBtn.hidden = document.querySelector("#sync-hint").hidden = !state.sync_enabled;
+function showSyncStatus() {
+  const {synced_at, pending} = state.sync || {};
+  const last = synced_at ? `上次同步 ${fmtDate(synced_at)}` : "尚未同步";
+  document.querySelector("#sync-status").textContent = pending ? `${last} · 待同步删除 ${pending} 场` : last;
+}
+showSyncStatus();
 syncBtn.onclick = async () => {
-  if (!confirm("将本机战绩和回放公开到 GitHub 的 Fantastical-e/TankArena（records 分支），并导入其他电脑的战绩。继续同步？")) return;
   syncBtn.disabled = true;
   syncBtn.textContent = "正在同步…";
   compactToast.hidden = true;
@@ -179,7 +185,9 @@ syncBtn.onclick = async () => {
     const body = await res.json();
     if (!res.ok) throw new Error(body.error);
     compactToast.className = "status-toast";
-    compactToast.textContent = `已上传 ${body.uploaded} 局，下载 ${body.downloaded} 局，本机共 ${body.rounds} 局。同步前备份位于 sync-backups/${body.backup}`;
+    const delta = body.unchanged ? "已是最新" :
+      `上传 ${body.uploaded} 局，下载 ${body.downloaded} 局，云端删除 ${body.published} 场，本机删除 ${body.removed} 场`;
+    compactToast.textContent = `${delta}。本机与 GitHub 各有 ${body.rounds} 局。`;
     await loadPage(1);
   } catch (err) {
     compactToast.className = "status-toast error";
