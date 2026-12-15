@@ -256,7 +256,7 @@ def add_friendly_kills(counts, events, teams=None):
 
 def add_deaths(counts, events):
     for event in events:
-        if event["kind"] in ("eliminated", "forfeit"):
+        if event["kind"] == "eliminated":
             seat = event.get("seat")
             if seat is not None and 0 <= seat < len(counts):
                 counts[seat] = 1
@@ -295,7 +295,7 @@ class LocalHistory:
             ent_cols = {row[1] for row in init_db.execute("PRAGMA table_info(entrants)")}
             if "deaths" not in ent_cols:
                 init_db.execute("ALTER TABLE entrants ADD COLUMN deaths INTEGER NOT NULL DEFAULT 0")
-                init_db.execute("UPDATE entrants SET deaths = CASE WHEN state != 'alive' THEN 1 ELSE 0 END")
+                init_db.execute("UPDATE entrants SET deaths = CASE WHEN state = 'eliminated' THEN 1 ELSE 0 END")
             el_cols = {row[1] for row in init_db.execute("PRAGMA table_info(eliminations)")}
             if "is_friendly_fire" not in el_cols:
                 init_db.execute("ALTER TABLE eliminations ADD COLUMN is_friendly_fire INTEGER NOT NULL DEFAULT 0")
@@ -383,7 +383,7 @@ class LocalHistory:
         with self.connection() as db:
             series_count = db.execute("SELECT COUNT(*) FROM series").fetchone()[0]
             round_count = db.execute("SELECT COUNT(*) FROM rounds").fetchone()[0]
-            elim_count = db.execute("SELECT COUNT(*) FROM eliminations").fetchone()[0]
+            elim_count = db.execute("SELECT COUNT(*) FROM eliminations WHERE weapon != 'forfeit'").fetchone()[0]
             event_count = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
             placeholders = ",".join("?" for _ in NOISE_EVENT_KINDS)
             noise_count = db.execute(
@@ -455,8 +455,8 @@ class LocalHistory:
     def save_round(self, series_id, plan, record, events, kills, deaths=None,
                    eliminations=None, round_stats=None, replay=None):
         result = record["result"]
-        if deaths is None:
-            deaths = [0 if st == "alive" else 1 for st in result["states"]]
+        # Older callers counted all exits, including technical forfeits.
+        deaths = [int(st == "eliminated") for st in result["states"]]
         if replay is None and isinstance(record, dict):
             replay = record.get("replay")
         with self.connection() as db:
@@ -783,14 +783,14 @@ class LocalHistory:
                 }
             totals = [
                 dict(
-                    entry, seat=seat, score=0, kills=0, deaths=0, self_kills=0, friendly_kills=0,
+                    entry, seat=seat, score=0, kills=0, deaths=0, forfeits=0, self_kills=0, friendly_kills=0,
                     sha8=roster_sha8(entry), _stat_n=0, _place_sum=0, _surv_sum=0.0,
                     _boxes=0, _shots=0, _lat_sum=0.0, _lat_n=0, _first_outs=0,
                 )
                 for seat, entry in enumerate(series["roster"])
             ]
             for row in db.execute(
-                """SELECT round_number, seat, score, kills, deaths, state, forfeit FROM entrants
+                """SELECT round_number, seat, score, kills, (state = 'eliminated') AS deaths, state, forfeit FROM entrants
                    WHERE series_id = ? ORDER BY round_number, seat""", (series_id,)
             ):
                 entry = dict(row)
@@ -798,6 +798,7 @@ class LocalHistory:
                 totals[entry["seat"]]["score"] += entry["score"]
                 totals[entry["seat"]]["kills"] += entry["kills"]
                 totals[entry["seat"]]["deaths"] += entry["deaths"]
+                totals[entry["seat"]]["forfeits"] += int(entry["state"] == "forfeit")
 
             for row in db.execute(
                 """SELECT round_number, seat, bot_name, bot_sha, placement, survival_ticks,
@@ -1063,7 +1064,7 @@ class LocalHistory:
 
             # 1. Load entrants LEFT JOIN round_stats
             ent_rows = db.execute(
-                f"""SELECT e.series_id, e.round_number, e.seat, e.score, e.kills, e.deaths, e.state, e.forfeit,
+                f"""SELECT e.series_id, e.round_number, e.seat, e.score, e.kills, (e.state = 'eliminated') AS deaths, e.state, e.forfeit,
                            rs.bot_name, rs.bot_sha, rs.placement, rs.survival_ticks,
                            rs.shots_fired, rs.self_kills, rs.friendly_kills, rs.boxes_picked, rs.items_used,
                            rs.shield_blocks, rs.zero_ammo_ticks, rs.ammo_sum, rs.dead_end_ticks,
@@ -1376,6 +1377,9 @@ class LocalHistory:
                     k_key = make_key(k_disp, el["killer_sha"] or roster_sha8(k_entry))
                 r_key = (el["series_id"], el["round_number"])
                 elims_by_round[r_key].append((el, v_key, k_key))
+                # Keep administrative exits for placement and team headcounts only.
+                if el["weapon"] == "forfeit":
+                    continue
 
                 topo = cached_terrain_topology(round_arena_json.get(r_key))
                 t_det = classify_terrain_detail(
@@ -1839,7 +1843,7 @@ class LocalHistory:
                         m["lineup"] is None for m in series_meta.values()
                     ),
                     "last_played": round_rows[-1]["completed_at"] if round_rows else None,
-                    "elimination_count": len(elim_rows),
+                    "elimination_count": elim_totals["__ALL__"],
                     "replay_count": replay_count,
                     "top_elo_name": top_elo["key"] if top_elo else None,
                     "top_elo_rating": top_elo["elo"] if top_elo else None,

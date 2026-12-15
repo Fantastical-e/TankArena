@@ -1,9 +1,11 @@
 """Continuous wall queries shared by the referee and public SDK."""
 
 from dataclasses import dataclass
-from math import hypot, sqrt
+from math import floor, hypot, sqrt
 
 EPS = 1e-8
+_TILE_SIZE = 80
+_TILE_MARGIN = 24
 
 
 @dataclass(frozen=True)
@@ -23,19 +25,37 @@ class Walls:
             for x1, y1, x2, y2 in segments
         ]
 
+        # A short sweep stays in the starting tile plus its 24-unit margin.
+        # Store in original order to preserve contact ties at wall intersections.
+        self._tiles = {}
+        if len(self.rectangles) > 12:
+            for rect in self.rectangles:
+                left, top, right, bottom = rect
+                x0 = floor((left - _TILE_MARGIN) / _TILE_SIZE)
+                x1 = floor((right + _TILE_MARGIN) / _TILE_SIZE)
+                y0 = floor((top - _TILE_MARGIN) / _TILE_SIZE)
+                y1 = floor((bottom + _TILE_MARGIN) / _TILE_SIZE)
+                for i in range(x0, x1 + 1):
+                    for j in range(y0, y1 + 1):
+                        self._tiles.setdefault((i, j), []).append(rect)
+
     def sweep(self, x, y, dx, dy, radius=0):
         """Find the first contact of a point or disk and its outward wall normals."""
         if dx * dx + dy * dy <= EPS * EPS:
             return None
         best = float("inf")
         normals = []
-        min_x, max_x = sorted((x, x + dx))
-        min_y, max_y = sorted((y, y + dy))
-        for left, top, right, bottom in self.rectangles:
+        rectangles = self.rectangles
+        margin = radius + EPS
+        if self._tiles and abs(dx) + margin <= _TILE_MARGIN and abs(dy) + margin <= _TILE_MARGIN:
+            rectangles = self._tiles.get((floor(x / _TILE_SIZE), floor(y / _TILE_SIZE)), ())
+        min_x, max_x = (x, x + dx) if dx >= 0 else (x + dx, x)
+        min_y, max_y = (y, y + dy) if dy >= 0 else (y + dy, y)
+        for rect in rectangles:
+            left, top, right, bottom = rect
             if (min_x > right + radius + EPS or max_x < left - radius - EPS
                     or min_y > bottom + radius + EPS or max_y < top - radius - EPS):
                 continue
-            rect = (left, top, right, bottom)
             candidates = (disk_contacts(x, y, dx, dy, radius, rect) if radius
                           else point_contacts(x, y, dx, dy, rect))
             for fraction, normal in candidates:
@@ -136,7 +156,17 @@ def sweep_circle(x, y, dx, dy, cx, cy, radius, *, overlap=True):
     if a <= EPS * EPS or b >= 0:
         return None
     disc = b * b - a * c
-    if disc < 0:
+    # Near tangency, b² - ac loses precision. Re-evaluate the perpendicular
+    # distance and clamp only roundoff at the scale of the input products.
+    if abs(disc) <= 1e-12 * (b*b + a*(ox*ox + oy*oy + radius*radius)):
+        cross = ox*dy - oy*dx
+        limit = radius * sqrt(a)
+        gap = limit - abs(cross)
+        tol = 2e-15 * (limit + abs(ox*dy) + abs(oy*dx))
+        if gap < -tol:
+            return None
+        disc = 0.0 if gap <= tol else gap * (limit + abs(cross))
+    elif disc < 0:
         return None
     t = c / (-b + sqrt(disc))
     return max(0.0, min(1.0, t)) if -EPS <= t <= 1 + EPS else None

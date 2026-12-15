@@ -20,8 +20,16 @@ function sweepCircle(x, y, dx, dy, cx, cy, radius) {
   const a = dx * dx + dy * dy;
   if (c <= EPS) return (b < -EPS || c < -EPS || a <= EPS * EPS) ? 0 : null;
   if (a <= EPS * EPS || b >= 0) return null;
-  const disc = b * b - a * c;
-  if (disc < 0) return null;
+  // Match the referee's near-tangent fallback in tankarena_geometry.py.
+  let disc = b * b - a * c;
+  if (Math.abs(disc) <= 1e-12 * (b*b + a*(ox*ox + oy*oy + radius*radius))) {
+    const cross = Math.abs(ox*dy - oy*dx);
+    const limit = radius * Math.sqrt(a);
+    const gap = limit - cross;
+    const tol = 2e-15 * (limit + Math.abs(ox*dy) + Math.abs(oy*dx));
+    if (gap < -tol) return null;
+    disc = gap <= tol ? 0 : gap * (limit + cross);
+  } else if (disc < 0) return null;
   const t = c / (-b + Math.sqrt(disc));
   return (t >= -EPS && t <= 1 + EPS) ? Math.max(0, Math.min(1, t)) : null;
 }

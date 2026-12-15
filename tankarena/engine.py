@@ -1,5 +1,5 @@
 from collections import deque
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from fractions import Fraction
 from itertools import count
 from math import atan2, cos, hypot, sin, tau
@@ -72,6 +72,7 @@ class Trace:
     bounces: int
     hits: list
     expired: bool
+    contact_time: float = 0.0
 
 
 class Game:
@@ -111,6 +112,9 @@ class Game:
         self.events = []
         self.hits = {}
         self.ids = count()
+        self.forfeits = {}
+        self.standby = {}
+        self.outcomes = []
         self.reason = None
         self.buffer_until = None
         self.scores = {tank.id: Fraction(0) for tank in self.tanks}
@@ -120,7 +124,10 @@ class Game:
         self.next_box = rules.powerups.box_interval_ticks
 
     def emit(self, kind, **data):
-        self.events.append({"tick": self.tick, "kind": kind, **data})
+        event = {"tick": self.tick, "kind": kind, **data}
+        self.events.append(event)
+        if kind in ("eliminated", "forfeit", "shield_blocked"):
+            self.outcomes.append(event)
 
     def alive(self):
         return [tank for tank in self.tanks if tank.state == "alive"]
@@ -146,7 +153,8 @@ class Game:
                             regen_ticks=regen_ticks, reload_ticks=reload_ticks,
                             fire_latched=tank.fire_latched)
             tanks.append(data)
-        projectiles = [asdict(shot) for shot in self.projectiles]
+        # Projectile fields are scalar. Each observation still owns its dictionaries.
+        projectiles = [vars(shot).copy() for shot in self.projectiles]
         return {
             "type": "observation", "tick": self.tick,
             "time_left_ticks": max(0, self.rules.round_limit_ticks - self.tick),
@@ -170,6 +178,7 @@ class Game:
             tank = self.tanks[seat]
             if tank.state == "alive":
                 self.remove_tank(tank, "forfeit")
+                self.forfeits[seat] = reason
                 self.emit("forfeit", seat=seat, reason=reason)
         self.clear_inactive()
         tanks = self.alive()
@@ -177,6 +186,7 @@ class Game:
         if tanks:
             paths = self.move(tanks, actions)
             if self.rules.powerups_enabled:
+                self.expire_boxes()
                 can_spawn = (
                     len({self.teams[t.id] for t in tanks}) > 1
                     if self.teams is not None else len(tanks) > 1
@@ -195,6 +205,11 @@ class Game:
         active_burst = {shot.owner_id for shot in self.projectiles if shot.kind == "burst"}
         for tank in tanks:
             hits = self.hits.get(tank.id, [])
+            # Resolve a shield by actual time of contact, even across bounces.
+            # Exact ties use projectile ID, then owner for instantaneous lasers.
+            if hits:
+                hits.sort(key=lambda pair: pair[0])
+                hits = [hit for _, hit in hits]
             shield_pierced = False
             if hits and tank.shield_until > self.tick:
                 tank.shield_until = 0
@@ -232,7 +247,8 @@ class Game:
             alive_teams = {self.teams[seat] for seat in remaining}
             if len(alive_teams) == 1:
                 win_team = next(iter(alive_teams))
-                scoring = [seat for seat, tm in enumerate(self.teams) if tm == win_team]
+                scoring = [seat for seat, tm in enumerate(self.teams)
+                           if tm == win_team and seat not in self.forfeits]
                 if self.buffer_until is None:
                     if self.rules.finish_buffer_ticks <= 0 or self.tick >= self.rules.round_limit_ticks:
                         self.finish("team_victory", scoring)
@@ -320,7 +336,9 @@ class Game:
         speed = rules.guided_speed
         return angle, cos(angle) * speed, sin(angle) * speed
 
-    def spawn_box(self, tanks):
+    def expire_boxes(self):
+        if not self.boxes:
+            return
         retained = []
         for box in self.boxes:
             if box.expire_at <= self.tick:
@@ -328,6 +346,8 @@ class Game:
             else:
                 retained.append(box)
         self.boxes = retained
+
+    def spawn_box(self, tanks):
         if self.tick < self.next_box:
             return
         rules = self.rules.powerups
@@ -529,16 +549,18 @@ class Game:
         self.emit("laser", seat=tank.id, points=corners)
         return True
 
-    def mark_hits(self, targets, owner, kind, bounces=0):
+    def mark_hits(self, targets, owner, kind, bounces=0, contact_time=0.0, shot_id=-1):
         for seat in targets:
             self.hits.setdefault(seat, []).append(
-                {"owner_id": owner, "projectile": kind, "bounces": bounces}
+                ((contact_time, shot_id, owner), {"owner_id": owner, "projectile": kind, "bounces": bounces})
             )
 
     def trace(self, x, y, vx, vy, time, radius, bounces, max_bounces, owner, tanks, on_bounce,
               *, owner_safe=False, hit_owner_direct=False):
         hits = []
         expired = False
+        duration = time
+        contact_time = 0.0
         while time > EPS:
             dx, dy = vx * time, vy * time
             wall = self.walls.sweep(x, y, dx, dy, radius)
@@ -556,6 +578,7 @@ class Game:
                 elif abs(hit_time - hit) <= EPS:
                     hits.append(tank.id)
             if hits:
+                contact_time = duration - time + time * hit_time
                 x += dx * hit_time
                 y += dy * hit_time
                 break
@@ -572,7 +595,7 @@ class Game:
             on_bounce(x, y)
             vx, vy = reflect_velocity(vx, vy, wall.normals)
             time *= 1 - wall_time
-        return Trace(x, y, vx, vy, bounces, hits, expired)
+        return Trace(x, y, vx, vy, bounces, hits, expired, contact_time)
 
     def advance_projectiles(self, tanks, actions):
         rules = self.rules.bullet
@@ -603,7 +626,8 @@ class Game:
                                 shot.owner_id, tanks, bounce,
                                 owner_safe=guided, hit_owner_direct=is_frag)
             if result.hits or result.expired or shot.life_ticks == 1:
-                self.mark_hits(result.hits, shot.owner_id, shot.kind, result.bounces)
+                self.mark_hits(result.hits, shot.owner_id, shot.kind, result.bounces,
+                               result.contact_time, shot.id)
                 cause = (
                     "hit" if result.hits
                     else "wall" if guided and result.expired

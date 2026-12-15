@@ -1,6 +1,6 @@
 import {createArena} from "/arena.js";
 import {audio, mountAudioControl} from "/audio.js";
-import {ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration} from "/shared.js";
+import {forfeitLabel, standbyLabel, ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration} from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
 const canvas = document.querySelector("canvas");
@@ -147,7 +147,12 @@ function syncCards(entry) {
   cards.forEach((c, seat) => {
     const vehicle = frame.tanks.find(t => t.id === seat);
     const alive = Boolean(vehicle);
-    c.state.textContent = alive ? "存活" : "已出局";
+    const reason = frame.forfeits?.[seat];
+    const standby = frame.standby?.[seat];
+    c.state.textContent = alive ? (standby ? standbyLabel(standby) : "存活")
+      : reason ? forfeitLabel(reason) : "淘汰";
+    c.card.classList.toggle("standby", Boolean(standby));
+    c.card.classList.toggle("forfeited", Boolean(reason));
     c.card.classList.toggle("eliminated", !alive);
     c.kills.textContent = String(entry.kills[seat] || 0);
     c.deaths.textContent = String(entry.deaths[seat] || 0);
@@ -227,18 +232,19 @@ function buildMarkersAndFeed() {
       feedCls = "feed-item feed-kill";
       const rich = elimMeta.get(`${ev.tick}:${ev.seat}`);
       if (rich) {
-        const killer = rich.is_self_kill ? "自杀" : (rich.killer_name || "多人合击");
-        headline = `${killer} 击杀 ${rich.victim_name}`;
+        headline = rich.is_self_kill ? `${who} 自伤出局`
+          : rich.is_friendly_fire ? `${rich.killer_name} 误伤队友 ${who}`
+          : rich.killer_name ? `${rich.killer_name} 击杀 ${who}` : `${who} 遭多人合击`;
         sub = `${labels.weapon[rich.weapon] || rich.weapon} · ${labels.cause[rich.cause_tag] || rich.cause_tag} · ${labels.terrain[rich.terrain_tag] || rich.terrain_tag}`;
       } else {
         headline = `${who} 被淘汰`;
         sub = "点击跳至阵亡前 4 秒";
       }
     } else if (ev.kind === "forfeit") {
-      dotCls = "scrubber-dot dot-kill";
-      feedCls = "feed-item feed-kill";
-      headline = `${who} 判负出局`;
-      sub = ev.reason || "裁判判负";
+      dotCls = "scrubber-dot dot-forfeit";
+      feedCls = "feed-item feed-forfeit";
+      headline = `${who} ${forfeitLabel(ev.reason)}`;
+      sub = "技术判负，不计击杀和阵亡";
     } else if (ev.kind === "box_spawned") {
       dotCls = "scrubber-dot dot-item";
       feedCls = "feed-item feed-box";
@@ -342,10 +348,10 @@ async function loadRound(roundNumber, startTick = 0) {
       + `动作流占用 ${fmtBytes(replayData.replay_bytes)}${ratio}`;
     if (replayData.verified) {
       verifyBadge.className = "pill pill-win";
-      verifyBadge.textContent = "✓ 物理无损校验通过";
+      verifyBadge.textContent = replayData.verification_scope === "outcomes" ? "✓ 终局与判定校验通过" : "✓ 旧版终局状态校验通过";
     } else {
       verifyBadge.className = "pill pill-warn";
-      verifyBadge.textContent = "⚠ 引擎版本差异（校验未对齐）";
+      verifyBadge.textContent = "⚠ 回放与原始记录未通过校验";
     }
 
     renderTick(startTick);

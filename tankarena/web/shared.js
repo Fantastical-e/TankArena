@@ -31,7 +31,7 @@ export const ITEM_NAMES = {
 export const REASONS = {
   last_survivor: "决出胜者",
   team_victory: "阵营获胜",
-  timeout: "时间到",
+  timeout: "时间到 · 无人得分",
   mutual_elimination: "同归于尽",
   all_forfeit: "全部判负",
   practice_eliminated: "玩家出局",
@@ -94,9 +94,27 @@ export function modeLabel(mode, practice = false) {
   return "AI 对战";
 }
 
+const FORFEIT_REASONS = {
+  timeout: "响应超时", invalid_ready: "初始化响应无效",
+  invalid_action: "动作无效", process_exit: "策略进程中断",
+};
+
+export function forfeitLabel(reason) {
+  return "判负" + (reason ? " · " + (FORFEIT_REASONS[reason] || reason) : "");
+}
+
+export function standbyLabel(state) {
+  return state === "restarting" ? "待机 · 正在重启" : "待机 · 响应超时";
+}
+
+export function seatResult(entry) {
+  return entry.state === "forfeit" ? forfeitLabel(entry.forfeit) : STATES[entry.state] || entry.state;
+}
+
 export function deathOrderLabel(order, state = "eliminated") {
-  if (!order || state === "alive") return "存活";
-  return `第 ${order} 阵亡`;
+  if (state === "alive") return "存活";
+  const label = state === "forfeit" ? "判负" : "阵亡";
+  return order ? `#${order} ${label}` : label;
 }
 
 export function analyticsQuery(filters) {

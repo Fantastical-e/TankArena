@@ -41,12 +41,13 @@
       <h2 id="rank-heading">本场综合积分与表现</h2>
       <span class="hint" id="rank-meta"></span>
     </div>
+    <p class="hint">判负计入出局顺序，不计入阵亡、击杀或 K/D。时间到仍存活的车辆保留存活状态。</p>
     <div class="table-scroll">
       <table>
         <thead><tr>
           <th>排名</th><th>坦克</th><th>积分</th><th>胜率</th>
-          <th>场均名次</th><th>场均存活</th><th>击杀</th><th>死亡</th>
-          <th>K/D</th><th>自杀</th><th>首死</th><th>抢箱</th><th>响应均值</th>
+          <th>场均名次</th><th>场均存活</th><th>击杀</th><th>阵亡</th><th>判负</th>
+          <th>K/D</th><th>自杀</th><th>首出局</th><th>抢箱</th><th>响应均值</th>
         </tr></thead>
         <tbody id="ranking"></tbody>
       </table>
@@ -63,7 +64,7 @@
 
   <section class="result-block" aria-labelledby="round-heading">
     <div class="block-head">
-      <h2 id="round-heading">逐局详细复盘（存活时间轴 · 死亡顺序 · 阵亡归因）</h2>
+      <h2 id="round-heading">逐局详细复盘（存活时间轴 · 出局顺序 · 阵亡归因）</h2>
       <div class="actions">
         <label class="inline-filter">排序 <select id="round-order">
           <option value="desc">最新局在前</option>

@@ -39,19 +39,28 @@ def decode_action(code):
     return _ACTION_TABLE[code]
 
 
-def compute_final_hash(game):
-    """Compute a compact 8-byte (16 hex char) state digest for replay verification."""
+def compute_final_hash(game, *, legacy=False):
+    """Verify final state and outcomes, or just final poses for older recordings."""
     parts = [str(game.tick), str(game.reason or "")]
     for tank in game.tanks:
         parts.append(f"{tank.state}:{tank.x:.3f}:{tank.y:.3f}:{tank.angle:.4f}")
-    return sha256("|".join(parts).encode("ascii")).hexdigest()[:16]
+    if legacy:
+        return sha256("|".join(parts).encode("ascii")).hexdigest()[:16]
+    # Keep the action codec unchanged. A prefix distinguishes old pose-only hashes.
+    parts.append(dumps(game.outcomes, sort_keys=True, separators=(",", ":")))
+    parts.extend(str(game.scores[t.id]) for t in game.tanks)
+    return "outcomes-" + sha256("|".join(parts).encode("ascii")).hexdigest()[:32]
 
 
-def pack_replay(action_bufs, forfeits_by_tick, game):
+def pack_replay(action_bufs, forfeits_by_tick, game, standby_changes=()):
     """Compress seat-major action bytearrays and forfeit ticks into a DB-ready dict."""
     seat_count = len(action_bufs)
     header = struct.pack(f"<H{seat_count}I", seat_count, *(len(buf) for buf in action_bufs))
     raw = header + b"".join(action_bufs)
+    # Older readers stop after the seat buffers. Append optional spectator
+    # metadata without changing the physical action stream or its lengths.
+    if standby_changes:
+        raw += dumps(standby_changes, separators=(",", ":")).encode("ascii")
     blob = zlib.compress(raw, level=6)
     forfeits_clean = {
         str(tick): {str(seat): reason for seat, reason in sorted(fmap.items())}
@@ -70,7 +79,7 @@ def pack_replay(action_bufs, forfeits_by_tick, game):
     }
 
 
-def unpack_replay(action_blob, forfeits_json="{}"):
+def unpack_replay(action_blob, forfeits_json="{}", *, standby_changes=None):
     """Decompress a stored action_blob and forfeits_json back to seat byte slices."""
     raw = zlib.decompress(action_blob)
     (seat_count,) = struct.unpack_from("<H", raw, 0)
@@ -80,6 +89,9 @@ def unpack_replay(action_blob, forfeits_json="{}"):
     for length in lengths:
         seat_bufs.append(raw[offset:offset + length])
         offset += length
+    if standby_changes is not None and offset < len(raw):
+        for tick, states in loads(raw[offset:]):
+            standby_changes[tick] = {int(s): state for s, state in states.items()}
     raw_forfeits = loads(forfeits_json) if forfeits_json else {}
     forfeits_by_tick = {
         int(tick): {int(seat): reason for seat, reason in fmap.items()}
@@ -201,6 +213,8 @@ def _compact_frame(game):
     ]
     return {
         "tick": game.tick,
+        "forfeits": dict(game.forfeits),
+        "standby": {t.id: game.standby[t.id] for t in game.alive() if t.id in game.standby},
         "time_left_ticks": max(0, game.rules.round_limit_ticks - game.tick),
         "tanks": tanks,
         "projectiles": projectiles,
@@ -232,8 +246,9 @@ def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_e
     """Deterministically step the authoritative Game engine to rebuild full playback frames."""
     arena = arena_from_dict(arena_dict)
     rules = rules_from_dict(rules_dict)
+    standby_changes = {}
     seat_bufs, forfeits_by_tick = unpack_replay(
-        replay_row["action_blob"], replay_row.get("forfeits_json", "{}")
+        replay_row["action_blob"], replay_row.get("forfeits_json", "{}"), standby_changes=standby_changes
     )
     seat_count = len(seat_bufs)
     game = Game(arena, rules, range(seat_count), int(item_seed), teams=teams)
@@ -252,6 +267,8 @@ def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_e
     max_ticks = max(int(replay_row["ticks"]), rules.round_limit_ticks)
     while game.reason is None and game.tick < max_ticks:
         tick = game.tick
+        if tick in standby_changes:
+            game.standby = standby_changes[tick]
         actions = {}
         for seat in range(seat_count):
             buf = seat_bufs[seat]
@@ -268,8 +285,6 @@ def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_e
                     attacker = next(iter(attackers))
                     if attacker != seat and (teams is None or teams[attacker] != teams[seat]):
                         kills[attacker] += 1
-            elif kind == "forfeit":
-                deaths[ev["seat"]] = 1
             if kind in _TRACE_KINDS or kind in _KEY_KINDS:
                 rounded = _round_event(ev, game)
                 if kind in _TRACE_KINDS:
@@ -286,9 +301,11 @@ def reconstruct_round(arena_dict, rules_dict, item_seed, replay_row, *, sample_e
             })
             pending_traces = []
 
-    actual_hash = compute_final_hash(game)
     expected_hash = replay_row.get("final_hash") or ""
+    legacy = not expected_hash.startswith("outcomes-")
+    actual_hash = compute_final_hash(game, legacy=legacy)
     return {
+        "verification_scope": "pose" if legacy else "outcomes",
         "verified": bool(expected_hash) and actual_hash == expected_hash,
         "expected_hash": expected_hash,
         "actual_hash": actual_hash,

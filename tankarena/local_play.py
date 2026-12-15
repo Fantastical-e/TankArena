@@ -101,6 +101,8 @@ def current_version(series):
 
 def spectator_frame(game, player_seat=None):
     frame = game.snapshot(-1)
+    frame["forfeits"] = dict(game.forfeits)
+    frame["standby"] = dict(game.standby)
     frame["ammo"] = [tank.ammo if tank.state == "alive" else None for tank in game.tanks]
     frame["items"] = [
         {"kind": tank.item, "charges": tank.item_charges} if tank.state == "alive" and tank.item else None
@@ -240,6 +242,8 @@ class LocalRound:
         latencies = [[] for _ in range(n_seats)]
         action_bufs = [bytearray() for _ in range(n_seats)]
         forfeits_by_tick = {}
+        standby_changes = []
+        previous_standby = {}
         elim_tick = [None] * n_seats
         prev_box_cells = []
         final_frame = None
@@ -252,6 +256,10 @@ class LocalRound:
                 latencies[seat].append(latency_ms)
 
         def on_step(game, held, forfeits):
+            nonlocal previous_standby
+            if game.standby != previous_standby:
+                previous_standby = dict(game.standby)
+                standby_changes.append((game.tick, previous_standby))
             if forfeits:
                 forfeits_by_tick[game.tick] = dict(forfeits)
             for tank in game.tanks:
@@ -316,7 +324,7 @@ class LocalRound:
                             st["distance_moved"] += ev_spd * inv_tps
                     if tank.item is not None or (tank.id in same_tick_elim and same_tick_elim[tank.id].get("item")):
                         st["item_hold_ticks"] += 1
-                    if tank.shield_until > game.tick:
+                    if tank.shield_until >= game.tick:
                         st["shield_active_ticks"] += 1
 
             for event in game.events:
@@ -343,6 +351,7 @@ class LocalRound:
                     traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind == "shield_blocked":
                     seat = event["seat"]
+                    stats[seat]["shield_active_ticks"] += 1
                     stats[seat]["shield_blocks"] += 1
                     powerups[seat]["shield"]["b"] += 1
                     tank = game.tanks[seat]
@@ -530,7 +539,7 @@ class LocalRound:
             }
 
         if last_game is not None:
-            record["replay"] = pack_replay(action_bufs, forfeits_by_tick, last_game)
+            record["replay"] = pack_replay(action_bufs, forfeits_by_tick, last_game, standby_changes)
 
         summary = save(self, record, events, kills, deaths, eliminations, stats)
         send("round_end", frame=final_frame, summary=summary, events=traces)

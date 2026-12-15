@@ -158,11 +158,12 @@
   <section class="result-block" aria-labelledby="latency-heading">
     <div class="block-head">
       <h2 id="latency-heading">AI 决策耗时与稳定性监控</h2>
-      <span class="hint">单帧裁判超时上限 50 ms · 超过 35 ms 标红预警</span>
+      <span class="hint">每次决策限时 50 ms · 超时待机，进程退出后自动重启</span>
     </div>
+    <p class="hint">耗时仅统计收到并记录用时的响应。超时单独计数，待机期间仍可被击中。收到有效动作后恢复控制。握手协议错误或连续 3 次非法动作仍会判负。</p>
     <div class="table-scroll">
       <table id="latency-table">
-        <thead><tr><th>坦克</th><th>决策总次数</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>单帧超时</th><th>累计判负</th></tr></thead>
+        <thead><tr><th>坦克</th><th>计时样本</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>决策超时</th><th>累计判负</th></tr></thead>
         <tbody id="latency-body"></tbody>
       </table>
     </div>

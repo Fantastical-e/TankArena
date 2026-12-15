@@ -1,5 +1,5 @@
 import {
-  ITEM_NAMES, MODEL_COLORS, REASONS, STATES, deathOrderLabel, el, fmtBytes, fmtDuration,
+  seatResult, forfeitLabel, ITEM_NAMES, MODEL_COLORS, REASONS, STATES, deathOrderLabel, el, fmtBytes, fmtDuration,
   fmtOpt, modeLabel, teamDot,
 } from "/shared.js";
 
@@ -74,6 +74,7 @@ for (const row of summary.ranking) {
     el("td", fmtOpt(row.avg_survival_s, "s")),
     el("td", String(row.kills)),
     el("td", String(deaths)),
+    el("td", String(row.forfeits ?? 0)),
     el("td", kd),
     el("td", String(row.self_kills ?? 0)),
     el("td", fmtOpt(row.first_outs)),
@@ -123,10 +124,13 @@ function renderRoundMatrix() {
       } else {
         const won = ent.score === 1;
         const place = st ? st.placement : (won ? 1 : (ent.state === "alive" ? 1 : summary.ranking.length));
-        const cls = won ? "rm-cell rm-win" : place === 2 ? "rm-cell rm-top2" : "rm-cell rm-out";
+        const cls = ent.state === "forfeit" ? "rm-cell rm-forfeit" : won ? "rm-cell rm-win" : place === 2 ? "rm-cell rm-top2" : "rm-cell rm-out";
         const box = el("div", "", cls);
         box.append(el("span", won ? "#1 胜" : `#${place}`));
-        if (st) {
+        if (ent.state === "forfeit") {
+          box.append(el("small", "判负"));
+          box.title = seatResult(ent);
+        } else if (st) {
           box.append(el("small", `${st.survival_s}s`));
         } else {
           box.append(el("small", STATES[ent.state] || ent.state));
@@ -162,7 +166,7 @@ function fmtSemanticEvent(ev) {
     case "laser": return {text: `${t} ${who} 发射激光`, cls: "sem-chip"};
     case "burst_exploded": return {text: `${t} ${who} 爆裂引爆`, cls: "sem-chip"};
     case "eliminated": return {text: `${t} ${who} 阵亡`, cls: "sem-chip sem-kill"};
-    case "forfeit": return {text: `${t} ${who} 判负`, cls: "sem-chip sem-kill"};
+    case "forfeit": return {text: `${t} ${who} ${forfeitLabel(ev.reason)}`, cls: "sem-chip sem-forfeit"};
     default: return null;
   }
 }
@@ -198,11 +202,20 @@ function buildRoundCard(round, openByDefault) {
 
   const body = el("div", "", "round-body");
 
-  // A. Visual Survival Timeline & Death Order
+  const penalties = round.entrants.filter(e => e.state === "forfeit");
+  if (penalties.length) {
+    const notice = el("aside", "", "forfeit-note");
+    notice.append(el("strong", "技术判负"));
+    for (const e of penalties) notice.append(el("span", names[e.seat] + " · " + seatResult(e)));
+    notice.append(el("small", "当前规则下，握手协议错误或连续 3 次非法动作会判负。旧局保留当时的判负记录。"));
+    body.append(notice);
+  }
+
+  // A. Visual Survival Timeline & Exit Order
   const statsList = round.stats || [];
   if (statsList.length) {
     const tlWrap = el("div");
-    tlWrap.append(el("h3", "存活时间轴与死亡顺序", "sub-heading"));
+    tlWrap.append(el("h3", "存活时间轴与出局顺序", "sub-heading"));
     const tl = el("div", "", "timeline-list");
     const sortedForTl = [...statsList].sort((a, b) => a.placement - b.placement || b.survival_ticks - a.survival_ticks);
     for (const st of sortedForTl) {
@@ -240,7 +253,7 @@ function buildRoundCard(round, openByDefault) {
   const hrow = document.createElement("tr");
   const hasStats = statsList.length > 0;
   const cols = hasStats
-    ? ["名次", "坦克", "死亡顺序", "存活时间", "击杀", "开火", "移距 / 均速", "倒车%", "拾箱 / 用道具", "耗时 (均/P95)", "结果"]
+    ? ["名次", "坦克", "出局顺序", "存活时间", "击杀", "开火", "移距 / 均速", "倒车%", "拾箱 / 用道具", "耗时 (均/P95)", "结果"]
     : ["坦克", "积分", "击杀", "死亡", "结果"];
   hrow.append(...cols.map(c => el("th", c)));
   thead.append(hrow);
@@ -278,7 +291,7 @@ function buildRoundCard(round, openByDefault) {
         el("td", st ? fmtOpt(st.reverse_pct, "%") : "—"),
         el("td", st ? `${st.boxes_picked} / ${st.items_used}` : "—"),
         el("td", latText),
-        el("td", (STATES[ent.state] || ent.state) + (ent.forfeit ? ` · ${ent.forfeit}` : "") + (ent.score ? " (+1)" : "")),
+        el("td", seatResult(ent) + (ent.score ? " (+1)" : "")),
       );
       tbody.append(tr);
     }
@@ -291,8 +304,8 @@ function buildRoundCard(round, openByDefault) {
         nameTd,
         el("td", String(ent.score)),
         el("td", String(ent.kills)),
-        el("td", String(ent.deaths ?? (ent.state === "alive" ? 0 : 1))),
-        el("td", (STATES[ent.state] || ent.state) + (ent.forfeit ? " · " + ent.forfeit : "")),
+        el("td", String(ent.deaths ?? (ent.state === "eliminated" ? 1 : 0))),
+        el("td", seatResult(ent)),
       );
       tbody.append(tr);
     }
@@ -313,7 +326,8 @@ function buildRoundCard(round, openByDefault) {
   }
 
   // D. Eliminations Table with Jump-to-(Death-4s) Replay Links
-  if (round.eliminations && round.eliminations.length) {
+  const combat = (round.eliminations || []).filter(ev => ev.weapon !== "forfeit");
+  if (combat.length) {
     const elimWrap = el("div");
     elimWrap.append(el("h3", "本局阵亡归因", "sub-heading"));
     const scroll = el("div", "", "table-scroll");
@@ -326,13 +340,13 @@ function buildRoundCard(round, openByDefault) {
     ehead.append(ehrow);
     const ebody = document.createElement("tbody");
 
-    for (const ev of round.eliminations) {
+    for (const ev of combat) {
       const tr = document.createElement("tr");
       const killer = ev.is_self_kill
         ? "自杀"
         : (ev.is_friendly_fire && ev.killer_name
           ? `队友误伤 (${ev.killer_name})`
-          : (ev.killer_name || (ev.weapon === "forfeit" ? "裁判" : "多人合击")));
+          : (ev.killer_name || "多人合击"));
       const wLabel = (labels.weapon[ev.weapon] || ev.weapon)
         + (ev.bounces > 0 ? ` (${ev.bounces}跳)` : "")
         + (ev.shooter_dist ? ` · ${Math.round(ev.shooter_dist)}u` : "");

@@ -158,6 +158,13 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:1128/648;outline:none}
 .player-badge{padding:1px 4px;border-radius:4px;color:var(--accent);background:#e6f0e7;font-size:10px;font-weight:700}
 .team-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 8px;margin-top:8px}
 .team .tank-icon{grid-area:1/1;justify-self:center;width:100%;max-width:55px;aspect-ratio:62/72}
+.team.standby .team-state{color:#176683;font-weight:700}
+.team.forfeited .team-state{color:#92500a;font-weight:700}
+.forfeit-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 16px;border-left:3px solid #c27b1e;border-radius:6px;background:#fff6e5;color:#80470a}
+.forfeit-note small{flex-basis:100%;line-height:1.6}
+.sem-chip.sem-forfeit,.rm-cell.rm-forfeit{color:#80470a;background:#fff6e5;border-color:#eac991}
+.scrubber-dot.dot-forfeit{background:#c27b1e;box-shadow:0 0 0 2px white}
+.feed-item.feed-forfeit{border-left:3px solid #c27b1e}
 .team.eliminated .tank-icon{opacity:.35;filter:saturate(.6)}
 .metrics{grid-area:2/1/3/3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .metrics span{font-size:11px;color:var(--muted);white-space:nowrap}

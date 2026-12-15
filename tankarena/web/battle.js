@@ -1,3 +1,4 @@
+import {forfeitLabel, seatResult, standbyLabel, REASONS} from "/shared.js";
 import {createArena} from "/arena.js";
 import {audio, mountAudioControl} from "/audio.js";
 
@@ -12,7 +13,7 @@ const fullscreen = document.querySelector("#fullscreen");
 const keys = new Set();
 const driverKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyJ",
                             "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-const labels = {alive:"存活", eliminated:"已淘汰", forfeit:"判负"};
+let renderedSummary;
 let summary = initial.summary;
 const roster = [...summary.ranking].sort((a,b) => a.seat-b.seat);
 const isTeamMode = summary.mode === "team";
@@ -150,19 +151,26 @@ if (isTeamMode && teamBoardEl) {
 
 function scoreboard(frame, liveKills = [], finished = false, liveDeaths = [], liveFF = []) {
   const final = summary.rounds.at(-1)?.entrants;
-  const state = frame && !finished
-    ? names.map((_,seat) => frame.tanks.some(tank => tank.id === seat)
-      ? (roster[seat].controller === "stationary" ? "暂停" : "存活") : "已出局")
-    : names.map((_,seat) => final ? labels[final.find(row => row.seat === seat).state] : "待开局");
+  const state = names.map((_, seat) => {
+    if (!frame || finished) return final ? seatResult(final.find(row => row.seat === seat)) : "待开局";
+    if (frame.forfeits?.[seat]) return forfeitLabel(frame.forfeits[seat]);
+    if (!frame.tanks.some(tank => tank.id === seat)) return "淘汰";
+    if (frame.standby?.[seat]) return standbyLabel(frame.standby[seat]);
+    return roster[seat].controller === "stationary" ? "暂停" : "存活";
+  });
   const ammo = frame?.ammo || names.map(() => final ? null : initial.ammo_capacity);
-  const signature = JSON.stringify([summary.ranking, summary.team_summary, state, ammo, liveKills, liveDeaths, liveFF]);
-  if (signature !== lastScoreboard) {
+  const signature = JSON.stringify([state, ammo, liveKills, liveDeaths, liveFF]);
+  if (summary !== renderedSummary || signature !== lastScoreboard) {
+    renderedSummary = summary;
     lastScoreboard = signature;
     for (const row of summary.ranking) {
       const {card, state:label, score, kills, deaths, ammoLabel, cells} = cards[row.seat];
       const remaining = ammo[row.seat];
       label.textContent = state[row.seat];
-      card.classList.toggle("eliminated", ["淘汰", "已淘汰", "判负", "已出局"].includes(state[row.seat]));
+      const forfeited = state[row.seat].startsWith("判负");
+      card.classList.toggle("forfeited", forfeited);
+      card.classList.toggle("standby", state[row.seat].startsWith("待机"));
+      card.classList.toggle("eliminated", forfeited || state[row.seat] === "淘汰");
       score.textContent = isTeamMode
         ? (row.friendly_kills || 0) + (liveFF[row.seat] || 0)
         : row.score;
@@ -201,6 +209,10 @@ function scoreboard(frame, liveKills = [], finished = false, liveDeaths = [], li
 }
 function showPlayerItem(frame) {
   const tps = summary.ticks_per_second || 60;
+  const active = new Map();
+  for (const shot of frame?.projectiles || []) {
+    if (shot.kind === "guided" || shot.kind === "burst") active.set(shot.owner_id, shot.kind);
+  }
   for (const row of roster) {
     const {heldItem} = cards[row.seat];
     if (!heldItem) continue;
@@ -216,10 +228,10 @@ function showPlayerItem(frame) {
         : "";
       parts.push(initial.items[item.kind] + " ×" + item.charges + hint);
     }
-    if (frame?.projectiles?.some(shot => shot.kind === "guided" && shot.owner_id === row.seat)) {
+    if (active.get(row.seat) === "guided") {
       parts.push("手控弹飞行中");
     }
-    if (frame?.projectiles?.some(shot => shot.kind === "burst" && shot.owner_id === row.seat)) {
+    if (active.get(row.seat) === "burst") {
       parts.push(row.kind === "human" ? "爆裂弹飞行中 (按J引爆)" : "爆裂弹飞行中");
     }
     const label = parts.join(" · ");
@@ -369,7 +381,7 @@ function startRound() {
       const winner = finished.entrants.find(row => row.score === 1);
       audio.playRoundEnd(Boolean(winner));
       audio.setScene("menu", 1.4);
-      let outcome = "无人得分";
+      let outcome = REASONS[finished.reason] || "无人得分";
       if (isTeamMode && finished.winner_team) {
         outcome = (finished.winner_team === "red" ? "红队" : "蓝队") + "获胜 · 得 1 分";
       } else if (winner) {

@@ -45,12 +45,15 @@ class Request:
 
 
 class BotProcess:
-    def __init__(self, command, *, container=None):
+    def __init__(self, command, *, container=None, relaunch=None):
+        self.relaunch = relaunch
+        self.closed = False
         self.container = container
         self.process = Popen(command, stdin=PIPE, stdout=PIPE, stderr=DEVNULL, bufsize=0)
         self.inbox = Queue(maxsize=1)
         self.outbox = Queue(maxsize=12)
         self.broken = Event()
+        self.output_seen = Event()
         self.last_latency_ms = None
         self.reader = Thread(target=self.read_output, daemon=True)
         self.writer = Thread(target=self.write_input, daemon=True)
@@ -65,6 +68,7 @@ class BotProcess:
                     if not line or len(line) > MAX_ACTION_BYTES or not line.endswith(b"\n"):
                         return
                     self.outbox.put_nowait((monotonic(), line))
+                    self.output_seen.set()
         except (OSError, Full, ValueError):
             return
         finally:
@@ -96,6 +100,7 @@ class BotProcess:
             return None
         payload = json.dumps(message, separators=(",", ":"), allow_nan=False).encode("utf-8") + b"\n"
         request = Request(payload)
+        self.output_seen.clear()
         try:
             self.inbox.put_nowait(request)
         except Full:
@@ -148,6 +153,9 @@ class BotProcess:
         return "process_exit"
 
     def close(self):
+        if self.closed:
+            return
+        self.closed = True
         self.broken.set()
         try:
             self.inbox.put_nowait(None)
@@ -173,7 +181,8 @@ def trusted_bot(script):
     if not script.is_file():
         raise ValueError(f"missing strategy file: {script}")
     return BotProcess([sys.executable, "-I", "-B", "-u", "-c", LAUNCH,
-                       str(SDK.parent), str(script.parent), str(script)])
+                       str(SDK.parent), str(script.parent), str(script)],
+                      relaunch=lambda: trusted_bot(script))
 
 
 def require_isolation(image):
@@ -243,4 +252,4 @@ def isolated_bot(script, image):
         "--entrypoint", "python", image,
         "-I", "-B", "-u", "-c", LAUNCH, "/", "/strategy", f"/strategy/{script.name}",
     ]
-    return BotProcess(command, container=container)
+    return BotProcess(command, container=container, relaunch=lambda: isolated_bot(script, image))

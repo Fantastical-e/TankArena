@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from threading import Event, Thread
+from time import monotonic, sleep
 import json
 import os
 
@@ -11,11 +13,12 @@ from .engine import Game
 from .maps import PLAYER_COUNTS, ArenaMap, derive_seed, next_map
 from .protocol import Action, IDLE
 from .rules import PROTOCOL, RULESET
-from .runner import isolated_bot, require_isolation, stage_strategy, trusted_bot
+from .runner import BotProcess, isolated_bot, require_isolation, stage_strategy, trusted_bot
 
 BOOT_TIMEOUT = 2.0
 DECISION_TIMEOUT = 0.05
-FAILURE_LIMIT = 3
+INVALID_ACTION_LIMIT = 3
+SILENT_RETRY_LIMIT = 3
 
 
 @dataclass(frozen=True)
@@ -57,12 +60,92 @@ def ready(bot, request, timeout):
 
 def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None,
                on_step=None, on_decision=None, teams=None):
+    with ExitStack() as cleanup:
+        recovery = {}
+        for seat, bot in enumerate(bots):
+            if isinstance(bot, BotProcess) and bot.relaunch is not None:
+                recovery[seat] = Recovery(bot)
+                cleanup.callback(recovery[seat].close)
+        return _play_round(plan, rules, list(bots), timeout, observe, on_step, on_decision, teams, recovery)
+
+
+class Recovery:
+    """Own replacement processes until the round ends. The original is caller-owned."""
+
+    def __init__(self, bot):
+        self.bot = bot
+        self.launch = bot.relaunch
+        self.thread = None
+        self.done = Event()
+        self.attempt = 0
+        self.retry_at = 0.0
+        self.error = None
+        self.exception = None
+
+    def _restart(self, init):
+        try:
+            self.bot.close()
+            try:
+                self.bot = self.launch()
+            except OSError:
+                # A temporary launch failure leaves the seat idle for another retry.
+                self.error = "process_exit"
+                return
+            self.error = ready(self.bot, self.bot.send(init), BOOT_TIMEOUT)
+        except Exception as exc:
+            self.exception = exc
+        finally:
+            self.done.set()
+
+    def poll(self, init):
+        if self.thread is None and monotonic() >= self.retry_at:
+            self.attempt += 1
+            self.done.clear()
+            self.thread = Thread(target=self._restart, args=(init,), daemon=True)
+            self.thread.start()
+        if self.thread is None or not self.done.is_set():
+            return None, None
+        self.thread.join()
+        self.thread = None
+        if self.exception:
+            raise self.exception
+        if self.error in ("timeout", "process_exit"):
+            self.backoff()
+            return None, None
+        return self.bot, self.error
+
+    def backoff(self):
+        # A crash loop must not launch a new interpreter every physics tick.
+        self.retry_at = monotonic() + min(5.0, 0.25 * 2 ** min(self.attempt, 5))
+
+    def close(self):
+        if self.thread is not None:
+            self.thread.join()
+        if self.attempt:
+            self.bot.close()
+
+
+def _play_round(plan, rules, bots, timeout, observe, on_step, on_decision, teams, recovery):
     game = Game(plan.arena, rules, range(len(bots)), plan.item_seed, teams=teams)
     failures = [0] * len(bots)
+    unanswered = [0] * len(bots)
+    probe_at = [0] * len(bots)
+    initial = []
+    restarting = set()
+    standby = game.standby
+    held = {}
+
+    def offline(seat):
+        held[seat] = IDLE
+        failures[seat] = unanswered[seat] = 0
+        restarting.add(seat)
+        standby[seat] = "restarting"
+        if seat in recovery and recovery[seat].attempt:
+            recovery[seat].backoff()
+
     due_at = [0] * len(bots)
     penalties = {}
     pending = {}
-    held = {}
     initial_requests = []
     team_list = list(teams) if teams is not None else None
     for seat, bot in enumerate(bots):
@@ -73,23 +156,50 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None,
         if team_list is not None:
             init_msg["self_team"] = team_list[seat]
             init_msg["teams"] = team_list
+        initial.append(init_msg)
         initial_requests.append(bot.send(init_msg))
     for seat, bot in enumerate(bots):
         error = ready(bot, initial_requests[seat], BOOT_TIMEOUT)
-        if error is not None:
+        if error in ("timeout", "process_exit"):
+            offline(seat)
+        elif error is not None:
             pending[seat] = error
     if observe is not None:
         observe(game)
     while game.reason is None:
+        started = monotonic()
         forfeits, pending = pending, {}
         requests = {}
         for tank in game.alive():
             seat = tank.id
             if seat in forfeits:
                 continue
+            if seat in restarting:
+                if seat not in recovery:
+                    continue
+                replacement, error = recovery[seat].poll(initial[seat])
+                if replacement is None:
+                    continue
+                bots[seat] = replacement
+                restarting.remove(seat)
+                if error is not None:
+                    forfeits[seat] = error
+                    continue
+                due_at[seat] = game.tick
             if bots[seat].disconnected:
-                forfeits[seat] = bots[seat].failure()
-            elif game.tick == due_at[seat]:
+                error = bots[seat].failure()
+                if error == "process_exit":
+                    offline(seat)
+                else:
+                    forfeits[seat] = error
+            elif game.tick >= due_at[seat]:
+                # Don't fill a hung process's pipe with stale frames. Poll for
+                # output each tick and probe once per second if it stays silent.
+                if isinstance(bots[seat], BotProcess):
+                    if bots[seat].output_seen.is_set():
+                        unanswered[seat] = 0
+                    if unanswered[seat] >= SILENT_RETRY_LIMIT and game.tick < probe_at[seat]:
+                        continue
                 requests[seat] = bots[seat].send(game.snapshot(seat))
         for seat, request in requests.items():
             message, error = bots[seat].receive(request, timeout, game.tick)
@@ -99,22 +209,42 @@ def play_round(plan, rules, bots, timeout=DECISION_TIMEOUT, *, observe=None,
                     action = Action.parse(message, game.tick, rules.round_limit_ticks - game.tick)
                 except ValueError:
                     error = "invalid_action"
-            failures[seat] = failures[seat] + 1 if error else 0
+            failures[seat] = failures[seat] + 1 if error == "invalid_action" else 0
             if on_decision is not None:
                 on_decision(seat, game.tick, getattr(bots[seat], "last_latency_ms", None), error)
-            if error == "process_exit" or failures[seat] >= FAILURE_LIMIT:
+            if error == "process_exit":
+                offline(seat)
+                continue
+            if failures[seat] >= INVALID_ACTION_LIMIT:
                 forfeits[seat] = error
+                continue
+            if error == "timeout":
+                unanswered[seat] += 1
+                probe_at[seat] = game.tick + rules.ticks_per_second
+                standby[seat] = "timeout"
             else:
-                held[seat] = action
-                due_at[seat] = game.tick + action.hold_ticks
+                unanswered[seat] = 0
+                standby.pop(seat, None)
+            held[seat] = action
+            due_at[seat] = game.tick + action.hold_ticks
         penalties.update(forfeits)
         if on_step is not None:
             on_step(game, held, forfeits)
         game.step(held, forfeits)
+        for seat in tuple(standby):
+            if game.tanks[seat].state != "alive":
+                standby.pop(seat)
         if observe is not None:
             observe(game)
+        # Leave real time for recovery even in accelerated command-line matches.
+        if not game.reason and any(s in recovery for s in standby):
+            remaining = 1 / rules.ticks_per_second - (monotonic() - started)
+            if remaining > 0:
+                sleep(remaining)
     ending = []
     for seat, bot in enumerate(bots):
+        if seat in restarting:
+            continue
         score = game.scores[seat]
         ending.append(bot.send({
             "type": "end", "tick": game.tick, "reason": game.reason,
