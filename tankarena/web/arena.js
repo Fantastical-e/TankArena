@@ -34,6 +34,15 @@ export function createArena(canvas, initial) {
   const scale = Math.min(2, Math.max(1, devicePixelRatio));
   let {names} = initial;
   let buffer = [], marks = [], renderTick = 0, previousTime = null, running = false;
+  // Keep one extra incoming frame for spectators without delaying player controls.
+  const lead = initial.summary?.ranking?.some(row => row.kind === "human") ? 2 : 4;
+  const panel = document.querySelector("#performance-panel");
+  const toggle = document.querySelector("#performance-toggle");
+  let sampleStart = 0, draws = 0, lastPacket = 0, maxGap = 0;
+  if (toggle && panel) toggle.onclick = () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute("aria-pressed", String(!panel.hidden));
+  };
   let wallRects = [], arenaDiag = 1300;
   const effectTicks = {
     bounce: 10,
@@ -849,16 +858,25 @@ export function createArena(canvas, initial) {
     if (!running || !buffer.length) return;
     const latest = buffer.at(-1).frame.tick;
     if (previousTime === null) {
-      if (latest-renderTick < 2) return;
+      if (latest-renderTick < lead) return;
       previousTime = now;
     }
-    if (latest-renderTick > 10) renderTick = latest-2;
+    if (latest-renderTick > 10) renderTick = latest-lead;
     renderTick = Math.min(latest, renderTick + (now-previousTime)*0.06);
     previousTime = now;
     while (buffer.length > 1 && buffer[1].frame.tick <= renderTick) buffer.shift();
     const current = buffer[0].frame;
     const next = buffer[1];
     draw(next ? between(current,next.frame,next.events,renderTick) : current, renderTick);
+    draws++;
+    if (panel && now - sampleStart >= 1000) {
+      const fps = Math.round(draws * 1000 / (now - sampleStart));
+      const tps = buffer.at(-1).frame.server_tps;
+      const gap = Math.round(Math.max(maxGap, now - lastPacket));
+      panel.textContent = `模拟 ${tps ?? "…"} TPS · 绘制 ${fps} FPS · 最大收帧间隔 ${gap} ms`;
+      sampleStart = now;
+      draws = maxGap = 0;
+    }
   }
 
   setArena(initial.arena);
@@ -873,10 +891,16 @@ export function createArena(canvas, initial) {
       renderTick = frame.tick;
       buffer = [{frame, events:[]}];
       previousTime = null;
+      sampleStart = lastPacket = performance.now();
+      draws = maxGap = 0;
+      if (panel) panel.textContent = "正在测量…";
       running = true;
       draw(frame, renderTick);
     },
     update(frame, events) {
+      const now = performance.now();
+      maxGap = Math.max(maxGap, now - lastPacket);
+      lastPacket = now;
       buffer.push({frame, events});
       marks.push(...events.filter(event => event.kind in effectTicks));
     },

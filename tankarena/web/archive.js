@@ -167,6 +167,30 @@ async function loadPage(pageNo) {
   }
 }
 
+const syncBtn = document.querySelector("#sync-btn");
+syncBtn.hidden = document.querySelector("#sync-hint").hidden = !state.sync_enabled;
+syncBtn.onclick = async () => {
+  if (!confirm("将本机战绩和回放公开到 GitHub 的 Fantastical-e/TankArena（records 分支），并导入其他电脑的战绩。继续同步？")) return;
+  syncBtn.disabled = true;
+  syncBtn.textContent = "正在同步…";
+  compactToast.hidden = true;
+  try {
+    const res = await fetch("/api/db/sync", {method:"POST", headers:{"X-TankArena-Sync":"1"}});
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    compactToast.className = "status-toast";
+    compactToast.textContent = `已上传 ${body.uploaded} 局，下载 ${body.downloaded} 局，本机共 ${body.rounds} 局。同步前备份位于 sync-backups/${body.backup}`;
+    await loadPage(1);
+  } catch (err) {
+    compactToast.className = "status-toast error";
+    compactToast.textContent = err.message || "同步失败，请稍后重试。";
+  } finally {
+    compactToast.hidden = false;
+    syncBtn.disabled = false;
+    syncBtn.textContent = "同步 GitHub";
+  }
+};
+
 compactBtn.onclick = async () => {
   const noise = state.db_stats?.noise_event_count || 0;
   if (!noise) return;

@@ -22,11 +22,13 @@
   <div class="page-heading">
     <div><h1>对局档案馆与存储管理</h1><p class="hint" id="archive-summary">按时间浏览全部历史比赛、跳转单场复盘与 60fps 战场回放</p></div>
     <div class="actions">
+      <button class="button primary" id="sync-btn" type="button" hidden>同步 GitHub</button>
       <button class="button" id="compact-btn" type="button">清理历史噪音事件并压缩 (VACUUM)</button>
-      <a class="button primary" href="/api/database" download>导出 SQLite 文件</a>
+      <a class="button" href="/api/database" download>导出 SQLite 文件</a>
     </div>
   </div>
 
+  <p class="hint" id="sync-hint" hidden>战绩和回放将公开到 TankArena 的 records 分支。同步前自动备份，合并时保留两端记录，本机删除的比赛可能恢复。</p>
   <div class="status-toast" id="compact-toast" role="status" hidden></div>
 
   <section class="result-block" aria-label="数据库存储健康状态">

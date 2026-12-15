@@ -11,13 +11,15 @@ from pathlib import Path
 from secrets import randbits, token_urlsafe
 from socket import IPPROTO_TCP, TCP_NODELAY
 from threading import Event, Lock
-from time import monotonic
+from sys import platform
+from time import perf_counter, sleep
 from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
 
 from . import __version__
 from .analytics import ArenaTopology, CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS, classify_cause, classify_terrain
 from .engine import Game
+from .record_sync import sync_records
 from .local_history import (
     ITEM_LABELS,
     PERSISTED_EVENT_KINDS,
@@ -201,7 +203,8 @@ class LocalRound:
 
     def run(self, send, save):
         plan = self.plan
-        deadline = monotonic()
+        deadline = perf_counter()
+        sample_time, sample_tick, rate = deadline, 0, None
         traces = []
         events = []
         n_seats = len(self.roster)
@@ -264,6 +267,7 @@ class LocalRound:
                         st["turn_ticks"] += 1
 
         def observe(game):
+            nonlocal sample_time, sample_tick, rate
             nonlocal deadline, final_frame, prev_box_cells, last_game
             last_game = game
             if self.stopped.is_set():
@@ -273,7 +277,7 @@ class LocalRound:
                 send("round", token=self.token, number=plan.number, arena=game.arena.public(),
                      frame=spectator_frame(game, self.player_seat), kills=kills, deaths=deaths,
                      friendly_kills=friendly_kills, player_seat=self.player_seat)
-                deadline = monotonic()
+                sample_time = deadline = perf_counter()
                 return
 
             # Keep only high-value semantic events for DB persistence (~10 rows/round)
@@ -446,15 +450,26 @@ class LocalRound:
                 final_frame = spectator_frame(game, self.player_seat)
                 return
             if game.tick % 2 == 0:
-                send("frame", frame=spectator_frame(game, self.player_seat), events=traces,
+                current = perf_counter()
+                if current - sample_time >= 1:
+                    rate = round((game.tick - sample_tick) / (current - sample_time), 1)
+                    sample_time, sample_tick = current, game.tick
+                send("frame", frame={**spectator_frame(game, self.player_seat), "server_tps": rate},
+                     events=traces,
                      kills=kills, deaths=deaths, friendly_kills=friendly_kills)
                 traces.clear()
             step_time = 1 / self.rules.ticks_per_second
             deadline += step_time
-            current = monotonic()
+            current = perf_counter()
             if deadline < current - 2 * step_time:
                 deadline = current
-            self.stopped.wait(max(0, deadline - current))
+            delay = deadline - current
+            if delay > 0:
+                # A Windows event timeout can overshoot a short frame deadline.
+                if platform == "win32":
+                    sleep(delay)
+                else:
+                    self.stopped.wait(delay)
 
         if self.keyboard is not None:
             self.keyboard.begin(plan.number)
@@ -527,6 +542,7 @@ class LocalServer(ThreadingHTTPServer):
         self.history = LocalHistory(db_path, keep_open=True)
         self.active = None
         self.match_lock = Lock()
+        self.sync_lock = Lock()
         self.trusted_local = trusted_local
         self.strategy_root = strategy_root
         super().__init__(address, LocalHandler)
@@ -596,6 +612,8 @@ class LocalServer(ThreadingHTTPServer):
 
     def start_round(self, series_id):
         with self.match_lock:
+            if self.sync_lock.locked():
+                raise ValueError("正在同步战绩，请稍后再开局。")
             series = self.history.lookup(series_id)
             if series is None or series["settled_at"] is not None:
                 raise ValueError("这场比赛已经结算或不存在。")
@@ -806,6 +824,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             data = self.server.history.list_series_page(
                 page=page_no, page_size=15, ruleset=ruleset, mode=mode, status=status
             )
+            data["sync_enabled"] = self.server.trusted_local
         elif route == "/replay":
             series = self.server.history.lookup(series_id)
             if series is None:
@@ -906,7 +925,33 @@ class LocalHandler(BaseHTTPRequestHandler):
             if live is not None:
                 self.server.release_round(live)
 
+    def sync_archive(self):
+        server = self.server
+        origins = {f"http://{host}:{server.server_port}" for host in ("127.0.0.1", "localhost")}
+        if (not server.trusted_local or self.headers.get("Origin") not in origins
+                or self.headers.get("X-TankArena-Sync") != "1"):
+            self.send_json({"error": "请从可信本地服务的对局档案页面发起同步。"}, 403)
+            return
+        if not server.sync_lock.acquire(blocking=False):
+            self.send_json({"error": "正在同步，请稍后再试。"}, 409)
+            return
+        try:
+            with server.match_lock:
+                if server.active is not None:
+                    raise RuntimeError("请先结束当前对局。")
+            result = sync_records(server.history)
+        except (ValueError, RuntimeError) as error:
+            self.send_json({"error": str(error)}, 409)
+        except Exception:
+            self.send_json({"error": "同步失败，请检查数据库、磁盘空间和战绩格式。"}, 500)
+        else:
+            self.send_json(result, 200)
+        finally:
+            server.sync_lock.release()
+
     def do_POST(self):
+        if self.path == "/api/db/sync":
+            return self.sync_archive()
         if self.path not in ("/api/series", "/api/series/delete", "/api/input", "/api/settle", "/api/db/compact"):
             self.send_error(404)
             return
