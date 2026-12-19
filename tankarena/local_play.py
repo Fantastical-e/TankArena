@@ -228,7 +228,8 @@ def _roster_teams(roster):
 
 
 class LocalRound:
-    def __init__(self, series_id, player_seat, plan, *, rules, roster, scripts):
+    def __init__(self, series_id, player_seat, plan, *, rules, roster, scripts,
+                 throttle=True, emit_frames=True):
         self.series_id = series_id
         self.player_seat = player_seat
         self.keyboard = Keyboard() if player_seat is not None else None
@@ -239,6 +240,8 @@ class LocalRound:
         self.roster = roster
         self.teams = _roster_teams(roster)
         self.scripts = scripts
+        self.throttle = throttle
+        self.emit_frames = emit_frames
 
     def run(self, send, save):
         plan = self.plan
@@ -323,9 +326,10 @@ class LocalRound:
                 raise RoundStopped
             if game.tick == 0:
                 prev_box_cells = [topo.cell_of(b.x, b.y) for b in game.boxes]
-                send("round", token=self.token, number=plan.number, arena=game.arena.public(),
-                     frame=spectator_frame(game, self.player_seat), kills=kills, deaths=deaths,
-                     friendly_kills=friendly_kills, player_seat=self.player_seat)
+                if self.emit_frames:
+                    send("round", token=self.token, number=plan.number, arena=game.arena.public(),
+                         frame=spectator_frame(game, self.player_seat), kills=kills, deaths=deaths,
+                         friendly_kills=friendly_kills, player_seat=self.player_seat)
                 sample_time = deadline = perf_counter()
                 return
 
@@ -383,34 +387,39 @@ class LocalRound:
                 if kind == "shot":
                     if event.get("projectile") == "bullet":
                         stats[event["seat"]]["shots_fired"] += 1
-                    traces.append(event)
+                    if self.emit_frames:
+                        traces.append(event)
                 elif kind == "pickup":
                     seat = event["seat"]
                     stats[seat]["boxes_picked"] += 1
                     item_k = event.get("item")
                     if item_k in powerups[seat]:
                         powerups[seat][item_k]["p"] += 1
-                    tank = game.tanks[seat]
-                    traces.append({**event, "x": tank.x, "y": tank.y})
+                    if self.emit_frames:
+                        tank = game.tanks[seat]
+                        traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind == "used":
                     seat = event["seat"]
                     stats[seat]["items_used"] += 1
                     item_k = event.get("item")
                     if item_k in powerups[seat]:
                         powerups[seat][item_k]["u"] += 1
-                    tank = game.tanks[seat]
-                    traces.append({**event, "x": tank.x, "y": tank.y})
+                    if self.emit_frames:
+                        tank = game.tanks[seat]
+                        traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind == "shield_blocked":
                     seat = event["seat"]
                     stats[seat]["shield_active_ticks"] += 1
                     stats[seat]["shield_blocks"] += 1
                     powerups[seat]["shield"]["b"] += 1
-                    tank = game.tanks[seat]
-                    traces.append({**event, "x": tank.x, "y": tank.y})
+                    if self.emit_frames:
+                        tank = game.tanks[seat]
+                        traces.append({**event, "x": tank.x, "y": tank.y})
                 elif kind in ("bounce", "projectile_end", "laser", "burst_exploded"):
-                    traces.append(event)
+                    if self.emit_frames:
+                        traces.append(event)
                 elif kind in ("eliminated", "forfeit"):
-                    if kind == "eliminated":
+                    if kind == "eliminated" and self.emit_frames:
                         traces.append(event)
                     v_seat = event["seat"]
                     elim_tick[v_seat] = event["tick"]
@@ -508,9 +517,10 @@ class LocalRound:
 
             prev_box_cells = cur_box_cells
             if game.reason is not None:
-                final_frame = spectator_frame(game, self.player_seat)
+                if self.emit_frames:
+                    final_frame = spectator_frame(game, self.player_seat)
                 return
-            if game.tick % 2 == 0:
+            if self.emit_frames and game.tick % 2 == 0:
                 current = perf_counter()
                 if current - sample_time >= 1:
                     rate = round((game.tick - sample_tick) / (current - sample_time), 1)
@@ -519,18 +529,19 @@ class LocalRound:
                      events=traces,
                      kills=kills, deaths=deaths, friendly_kills=friendly_kills)
                 traces.clear()
-            step_time = 1 / self.rules.ticks_per_second
-            deadline += step_time
-            current = perf_counter()
-            if deadline < current - 2 * step_time:
-                deadline = current
-            delay = deadline - current
-            if delay > 0:
-                # A Windows event timeout can overshoot a short frame deadline.
-                if platform == "win32":
-                    sleep(delay)
-                else:
-                    self.stopped.wait(delay)
+            if self.throttle:
+                step_time = 1 / self.rules.ticks_per_second
+                deadline += step_time
+                current = perf_counter()
+                if deadline < current - 2 * step_time:
+                    deadline = current
+                delay = deadline - current
+                if delay > 0:
+                    # A Windows event timeout can overshoot a short frame deadline.
+                    if platform == "win32":
+                        sleep(delay)
+                    else:
+                        self.stopped.wait(delay)
 
         if self.keyboard is not None:
             self.keyboard.begin(plan.number)
@@ -598,7 +609,8 @@ class LocalRound:
             record["replay"] = pack_replay(action_bufs, forfeits_by_tick, last_game, standby_changes)
 
         summary = save(self, record, events, kills, deaths, eliminations, stats)
-        send("round_end", frame=final_frame, summary=summary, events=traces)
+        if self.emit_frames:
+            send("round_end", frame=final_frame, summary=summary, events=traces)
 
 
 class LocalServer(ThreadingHTTPServer):
