@@ -1,4 +1,6 @@
-import {analyticsQuery, distinguishVersions, el, fmtDate, fmtOpt, setupAnalyticsFilters} from "/shared.js";
+import {
+  analyticsQuery, colorForKey, distinguishVersions, el, fmtDate, fmtOpt, saveCohortState, setupAnalyticsFilters, teamDot,
+} from "/shared.js";
 import {renderRadar, renderItems, renderClips, table} from "/insight_views.js";
 import {format, metric} from "/rank_metrics.js";
 
@@ -71,9 +73,12 @@ function draw() {
   qs.set("target", r.key);
   if (compare.value) qs.set("compare", compare.value);
   history.replaceState(null, "", "/profile?" + qs);
+  saveCohortState(filters, {target: r.key, compare: compare.value || ""});
   $("diagnose").href = "/diagnostics?" + qs;
   $("scope-note").textContent = r.rounds + " 局 · " + r.stat_rounds + " 局有明细 · " + r.tracked_new + " 局有新增记录 · 最近出场 " + fmtDate(r.last_played);
-  $("player").textContent = r.key;
+  const banner = $("profile-banner");
+  if (banner) banner.style.setProperty("--player-color", colorForKey(r.key, 0, data.colors));
+  $("player").replaceChildren(teamDot(colorForKey(r.key, 0, data.colors)), r.key);
   $("tags").textContent = r.tags.join("　·　") || "尚无突出风格标签";
   facts("headline", r, ["win_rate", "kills_avg", "kd", "avg_survival_s"]);
   opponents(r);
@@ -84,7 +89,7 @@ function draw() {
     : el("p", filters.mode === "team" ? "阵营赛请在总览查看队伍走势。" : "详细记录满 10 局后展示近期表现。", "hint"));
   const version = filters.group_by === "version";
   $("versions").hidden = filters.mode === "team";
-  $("versions").textContent = version ? "按模型合并 ↗" : "比较历史版本 ↗";
+  $("versions").textContent = version ? "按模型合并 →" : "比较历史版本 →";
   const versions = analyticsQuery({...filters, scope: "all", group_by: version ? "model" : "version"});
   versions.set("target", r.name);
   $("versions").href = "/profile?" + versions;
@@ -102,6 +107,18 @@ function draw() {
   renderRadar(data, r.key, compare.value);
   renderItems(data, r.key);
   renderClips(data, r.key);
+  const itemRoi = data.powerup_roi?.[r.key];
+  const itemSum = $("profile-items-summary");
+  if (itemSum) {
+    itemSum.textContent = itemRoi && (itemRoi.with_box_rounds || itemRoi.no_box_rounds)
+      ? `拾箱 ${itemRoi.with_box_rounds} 局 / 未拾箱 ${itemRoi.no_box_rounds} 局 · 展开明细`
+      : "暂无开启道具记录";
+  }
+  const clipCount = Object.values(data.insights?.clips || {}).reduce(
+    (sum, items) => sum + items.filter(c => c.slice(4).includes(r.key)).length, 0,
+  );
+  const clipSum = $("profile-clips-summary");
+  if (clipSum) clipSum.textContent = clipCount ? `共 ${clipCount} 条相关片段 · 展开查看` : "暂无相关片段";
 }
 main.onchange = compare.onchange = draw;
 draw();

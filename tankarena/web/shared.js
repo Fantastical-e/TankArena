@@ -43,6 +43,27 @@ export const STATES = {
   forfeit: "判负",
 };
 
+const COHORT_STORE_KEY = "tankarena.dc_cohort";
+const ARCHIVE_STORE_KEY = "tankarena.dc_archive";
+const RESULTS_STORE_PREFIX = "tankarena.dc_results:";
+
+function readStore(key) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStore(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or privacy-mode restrictions.
+  }
+}
+
 export function el(tag, text, className) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -52,6 +73,11 @@ export function el(tag, text, className) {
 
 export function fmtOpt(val, suffix = "") {
   return val === null || val === undefined || Number.isNaN(val) ? "—" : String(val) + suffix;
+}
+
+export function fmtFixed(val, digits = 2, suffix = "") {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return "—";
+  return Number(val).toFixed(digits) + suffix;
 }
 
 export function fmtDuration(ticks, tps = 60, withTenths = false) {
@@ -118,13 +144,84 @@ export function deathOrderLabel(order, state = "eliminated") {
 }
 
 export function analyticsQuery(filters) {
-  const qs = new URLSearchParams({mode: filters.mode || "all", scope: filters.scope});
+  const qs = new URLSearchParams({mode: filters.mode || "all", scope: filters.scope || "all"});
   if (filters.ruleset) qs.set("ruleset", filters.ruleset);
   if (filters.group_by === "version") qs.set("group_by", "version");
   for (const field of ["environment", "items", "date_from", "date_to"]) {
     if (filters[field]) qs.set(field, filters[field]);
   }
   return qs;
+}
+
+export function archiveQuery(state) {
+  const qs = new URLSearchParams();
+  if (state?.ruleset) qs.set("ruleset", state.ruleset);
+  if (state?.mode && ["ai", "human", "team"].includes(state.mode)) qs.set("mode", state.mode);
+  if (state?.status) qs.set("status", state.status);
+  if (state?.page && Number(state.page) > 1) qs.set("page", String(state.page));
+  return qs;
+}
+
+export function saveCohortState(filters, extras = {}) {
+  const prev = readStore(COHORT_STORE_KEY) || {};
+  const next = {
+    mode: filters.mode || "all",
+    scope: filters.scope || "all",
+    ruleset: filters.ruleset || "",
+    group_by: filters.group_by === "version" ? "version" : "model",
+    environment: filters.environment || "",
+    items: filters.items || "",
+    date_from: filters.date_from || "",
+    date_to: filters.date_to || "",
+    target: extras.target !== undefined ? extras.target : (prev.target || ""),
+    compare: extras.compare !== undefined ? extras.compare : (prev.compare || ""),
+  };
+  writeStore(COHORT_STORE_KEY, next);
+  syncHeaderLinks(next);
+}
+
+export function saveArchiveState(state) {
+  writeStore(ARCHIVE_STORE_KEY, {
+    ruleset: state.ruleset || "",
+    mode: state.mode || "",
+    status: state.status || "",
+    page: Number(state.page || 1),
+  });
+  syncHeaderLinks();
+}
+
+export function saveResultsState(seriesId, state) {
+  if (!seriesId) return;
+  writeStore(RESULTS_STORE_PREFIX + seriesId, {
+    orderMode: state.orderMode || "desc",
+    currentPage: Number(state.currentPage || 1),
+  });
+}
+
+export function loadResultsState(seriesId) {
+  return seriesId ? readStore(RESULTS_STORE_PREFIX + seriesId) : null;
+}
+
+export function syncHeaderLinks(cohortOverride = null) {
+  const cohort = cohortOverride || readStore(COHORT_STORE_KEY);
+  const archive = readStore(ARCHIVE_STORE_KEY);
+
+  for (const link of document.querySelectorAll("a[data-keep-filters]")) {
+    if (!cohort) continue;
+    const qs = analyticsQuery(cohort);
+    const targetPath = new URL(link.getAttribute("href") || link.href, location.origin).pathname;
+    if ((targetPath === "/diagnostics" || targetPath === "/profile") && cohort.target && cohort.target !== "__ALL__") {
+      qs.set("target", cohort.target);
+      if (cohort.compare && cohort.compare !== cohort.target) qs.set("compare", cohort.compare);
+    }
+    link.search = qs.toString();
+  }
+
+  for (const link of document.querySelectorAll("a[data-keep-archive]")) {
+    if (!archive) continue;
+    const qs = archiveQuery(archive);
+    link.search = qs.toString();
+  }
 }
 
 // Keep the latest entry in its usual color and distinguish older revisions
@@ -141,11 +238,14 @@ export function distinguishVersions(data) {
   }
 }
 
-// Both pages use the same server-side cohort, including after refresh or Back.
+// All three analytics pages share the same server-side cohort, drawer & active filter chips.
 export function setupAnalyticsFilters(filters) {
   const mode = document.querySelector("#filter-mode");
   const ruleset = document.querySelector("#filter-ruleset");
   const scope = document.querySelector("#filter-scope");
+  const bar = mode.closest(".filter-bar");
+  const shell = mode.closest(".filter-shell") || bar;
+
   ruleset.add(new Option("全部规则", ""));
   for (const rs of filters.rulesets) ruleset.add(new Option("v" + rs, rs));
   if (filters.ruleset && !filters.rulesets.includes(filters.ruleset)) {
@@ -156,12 +256,29 @@ export function setupAnalyticsFilters(filters) {
   scope.add(new Option("近 50 局", "50"));
   scope.add(new Option("全部历史", "all"));
   if (filters.mode !== "team") scope.add(new Option("历史按版本拆分", "version"));
-  const more = el("details", "", "more-filters");
+
+  const metaFields = [
+    ["items", "道具"],
+    ["environment", "系统 / Python / 引擎指纹"],
+    ["date_from", "起始日 UTC"],
+    ["date_to", "截止日 UTC"],
+  ];
+  const hasActiveExtras = metaFields.some(([k]) => Boolean(filters[k]));
+
+  const toggle = el("button", hasActiveExtras ? "更多筛选（已应用）▾" : "更多筛选 ▾",
+    "button small more-filters-toggle" + (hasActiveExtras ? " has-active" : ""));
+  toggle.type = "button";
+  toggle.setAttribute("aria-expanded", hasActiveExtras ? "true" : "false");
+  const drawerId = "more-filters-drawer";
+  toggle.setAttribute("aria-controls", drawerId);
+
+  const drawer = el("div", "", "more-filters-drawer");
+  drawer.id = drawerId;
+  drawer.hidden = !hasActiveExtras;
+
   const fields = el("form", "", "filter-bar");
   const controls = {};
-  for (const [key, label] of Object.entries({
-    items: "道具", environment: "系统 / Python / 引擎指纹", date_from: "起始日 UTC", date_to: "截止日 UTC",
-  })) {
+  for (const [key, label] of metaFields) {
     const wrapper = el("label", label);
     const input = controls[key] = el(key.startsWith("date") ? "input" : "select");
     if (key === "items") {
@@ -173,17 +290,57 @@ export function setupAnalyticsFilters(filters) {
     wrapper.append(input);
     fields.append(wrapper);
   }
-  const clear = el("button", "清除附加条件");
-  clear.type = "button";
-  clear.onclick = () => {
+  const applyBtn = el("button", "应用", "button primary");
+  applyBtn.type = "submit";
+  const clearBtn = el("button", "清除附加条件", "button");
+  clearBtn.type = "button";
+  clearBtn.onclick = () => {
     for (const input of Object.values(controls)) input.value = "";
     fields.requestSubmit();
   };
-  fields.append(el("button", "应用", "primary"), clear);
-  const active = Object.keys(controls).some(k => filters[k]);
-  more.open = active;
-  more.append(el("summary", "更多筛选 · 道具、运行环境与日期" + (active ? "（已应用）" : "")), fields);
-  (mode.closest(".page-heading") || mode.closest(".filter-bar")).after(more);
+  const drawerActions = el("div", "", "actions");
+  drawerActions.append(applyBtn, clearBtn);
+  fields.append(drawerActions);
+  drawer.append(fields);
+  bar.append(toggle);
+
+  // Active extra-filter chips remain visible even when the drawer is collapsed.
+  const chipsRow = el("div", "", "active-filter-chips");
+  chipsRow.hidden = !hasActiveExtras;
+  const itemText = {on: "开启", off: "关闭"};
+  if (hasActiveExtras) {
+    for (const [key, label] of metaFields) {
+      const val = filters[key];
+      if (!val) continue;
+      const displayVal = key === "items" ? (itemText[val] || val) : val;
+      const chip = el("span", `${label}：${displayVal}`, "filter-chip");
+      const removeBtn = el("button", "×");
+      removeBtn.type = "button";
+      removeBtn.setAttribute("aria-label", `移除${label}筛选`);
+      removeBtn.onclick = () => {
+        controls[key].value = "";
+        fields.requestSubmit();
+      };
+      chip.append(removeBtn);
+      chipsRow.append(chip);
+    }
+    const resetLink = el("button", "重置全部附加条件", "text-button");
+    resetLink.type = "button";
+    resetLink.onclick = clearBtn.onclick;
+    chipsRow.append(resetLink);
+  }
+  shell.append(chipsRow, drawer);
+
+  toggle.onclick = () => {
+    const open = drawer.hidden;
+    drawer.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = (hasActiveExtras ? "更多筛选（已应用）" : "更多筛选") + (open ? " ▴" : " ▾");
+  };
+  if (hasActiveExtras) {
+    toggle.textContent = "更多筛选（已应用）▴";
+  }
+
   function restoreFilters() {
     for (const [k, input] of Object.entries(controls)) input.value = filters[k] || "";
     mode.value = filters.mode || "all";
@@ -193,29 +350,47 @@ export function setupAnalyticsFilters(filters) {
   restoreFilters();
   window.addEventListener("pageshow", restoreFilters);
 
+  const curQs = new URLSearchParams(location.search);
+  saveCohortState(filters, {
+    target: curQs.has("target") ? curQs.get("target") : undefined,
+    compare: curQs.has("compare") ? curQs.get("compare") : undefined,
+  });
+
   function navigate(event) {
     event.preventDefault();
     const newMode = mode.value;
     let sample = scope.value;
     if (event.target === mode) sample = ["ai", "human"].includes(newMode) ? "lineup" : "all";
-    const qs = analyticsQuery({
+    const nextFilters = {
       ...Object.fromEntries(Object.entries(controls).map(([k, input]) => [k, input.value])),
-      mode: newMode, ruleset: ruleset.value,
+      mode: newMode,
+      ruleset: ruleset.value,
       group_by: sample === "version" ? "version" : "model",
       scope: sample === "version" ? "all" : sample,
-    });
+    };
+    const qs = analyticsQuery(nextFilters);
+    const extras = {};
     for (const field of ["target", "compare"]) {
       const value = document.querySelector("#diag-" + field)?.value;
-      if (value && value !== "__ALL__") qs.set(field, value);
+      if (value && value !== "__ALL__") {
+        qs.set(field, value);
+        extras[field] = value;
+      } else {
+        extras[field] = "";
+      }
     }
+    saveCohortState(nextFilters, extras);
     // The history entry must retain the filters of the page being left.
     restoreFilters();
     location.assign(location.pathname + "?" + qs);
   }
   fields.onsubmit = navigate;
   for (const select of [mode, scope, ruleset]) select.onchange = navigate;
-  for (const link of document.querySelectorAll("a[data-keep-filters]")) {
-    link.search = analyticsQuery(filters);
+
+  const emptyClear = document.querySelector("#empty-clear-filters");
+  if (emptyClear) {
+    emptyClear.hidden = !hasActiveExtras;
+    emptyClear.onclick = clearBtn.onclick;
   }
 }
 

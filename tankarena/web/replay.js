@@ -1,6 +1,6 @@
 import {createArena} from "/arena.js";
 import {audio, mountAudioControl} from "/audio.js";
-import {forfeitLabel, standbyLabel, ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration} from "/shared.js";
+import {forfeitLabel, standbyLabel, ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration, syncHeaderLinks} from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
 const canvas = document.querySelector("canvas");
@@ -8,6 +8,9 @@ const titleEl = document.querySelector("#replay-title");
 const metaEl = document.querySelector("#replay-meta");
 const verifyBadge = document.querySelector("#verify-badge");
 const errorBox = document.querySelector("#replay-error");
+const emptyState = document.querySelector("#replay-empty-state");
+const controlsGroup = document.querySelector("#replay-controls-group");
+const roundSelectWrap = document.querySelector("#round-select-wrap");
 const roundSelect = document.querySelector("#round-select");
 const prevRoundBtn = document.querySelector("#prev-round");
 const nextRoundBtn = document.querySelector("#next-round");
@@ -21,7 +24,10 @@ const timeReadout = document.querySelector("#time-readout");
 const rosterStrip = document.querySelector("#roster-strip");
 const feedEl = document.querySelector("#replay-feed");
 
-document.querySelector("#back-results").href = "/results?id=" + encodeURIComponent(initial.series_id);
+const resultsHref = "/results?id=" + encodeURIComponent(initial.series_id);
+document.querySelector("#back-results").href = resultsHref;
+document.querySelector("#empty-back-results").href = resultsHref;
+syncHeaderLinks();
 
 const EFFECT_LIFE = {
   bounce: 10,
@@ -297,9 +303,12 @@ function buildMarkersAndFeed() {
 
 async function loadRound(roundNumber, startTick = 0) {
   setPlaying(false);
-  errorBox.hidden = true;
-  titleEl.textContent = `第 ${roundNumber} 局 · 60fps 战场回放`;
-  metaEl.textContent = "正在通过确定性物理引擎重建帧画面…";
+  emptyState.hidden = true;
+  document.querySelector("#replay-main").hidden = false;
+  controlsGroup.hidden = false;
+  roundSelectWrap.hidden = false;
+  titleEl.textContent = `第 ${roundNumber} 局回放`;
+  metaEl.textContent = "60fps 确定性重建中…";
   verifyBadge.className = "pill pill-muted";
   verifyBadge.textContent = "重建中…";
 
@@ -344,8 +353,8 @@ async function loadRound(roundNumber, startTick = 0) {
       ? ` (${(replayData.raw_bytes / Math.max(1, replayData.replay_bytes)).toFixed(1)}× 压缩)`
       : "";
     metaEl.textContent =
-      `规则 v${replayData.ruleset} · 种子 ${replayData.map_seed} · 结束原因：${REASONS[replayData.reason] || replayData.reason || "完成"} · `
-      + `动作流占用 ${fmtBytes(replayData.replay_bytes)}${ratio}`;
+      `60fps · 规则 v${replayData.ruleset} · 种子 ${replayData.map_seed} · ${REASONS[replayData.reason] || replayData.reason || "完成"} · `
+      + `动作流 ${fmtBytes(replayData.replay_bytes)}${ratio}`;
     if (replayData.verified) {
       verifyBadge.className = "pill pill-win";
       verifyBadge.textContent = replayData.verification_scope === "outcomes" ? "✓ 终局与判定校验通过" : "✓ 旧版终局状态校验通过";
@@ -357,11 +366,15 @@ async function loadRound(roundNumber, startTick = 0) {
     renderTick(startTick);
     setPlaying(true);
   } catch (err) {
+    document.querySelector("#replay-main").hidden = true;
     errorBox.textContent = err.message || "回放加载失败。";
-    errorBox.hidden = false;
-    metaEl.textContent = "无法加载回放";
+    emptyState.hidden = false;
+    metaEl.textContent = "无可用回放";
     verifyBadge.className = "pill pill-danger";
     verifyBadge.textContent = "无回放数据";
+    roundSelectWrap.hidden = true;
+    prevRoundBtn.hidden = true;
+    nextRoundBtn.hidden = true;
   }
 }
 
@@ -416,7 +429,11 @@ scrubber.oninput = () => {
 for (const btn of document.querySelectorAll(".speed-btn")) {
   btn.onclick = () => {
     speed = Number(btn.dataset.speed || 1);
-    for (const b of document.querySelectorAll(".speed-btn")) b.classList.toggle("active", b === btn);
+    for (const b of document.querySelectorAll(".speed-btn")) {
+      const active = b === btn;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
+    }
   };
 }
 roundSelect.onchange = () => loadRound(Number(roundSelect.value), 0);
@@ -450,7 +467,8 @@ if (initial.has_replay && initial.round_number) {
   loadRound(initial.round_number, initial.start_tick || 0);
 } else {
   document.querySelector("#replay-main").hidden = true;
-  errorBox.textContent = "本场比赛暂无录制的 60fps 动作流回放（请新开一局体验自动无损录制与回放）。";
-  errorBox.hidden = false;
+  controlsGroup.hidden = true;
+  errorBox.textContent = "本场比赛暂无录制的 60fps 动作流回放（请新开对局体验无损录制与回放）。";
+  emptyState.hidden = false;
   metaEl.textContent = "无可用回放";
 }

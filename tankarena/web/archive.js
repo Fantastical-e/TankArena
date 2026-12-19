@@ -1,4 +1,4 @@
-import {MODEL_COLORS, el, fmtBytes, fmtDate, modeLabel, teamDot} from "/shared.js";
+import {MODEL_COLORS, el, fmtBytes, fmtDate, modeLabel, saveArchiveState, syncHeaderLinks, teamDot} from "/shared.js";
 
 let state = JSON.parse(document.querySelector("#initial").textContent);
 
@@ -36,6 +36,21 @@ function renderDbStats(st) {
   compactBtn.textContent = st.noise_event_count > 0
     ? `清理 ${st.noise_event_count} 条噪音并压缩 (VACUUM)`
     : "数据库已处于精简状态";
+  updateStorageSummary(st);
+}
+
+function updateStorageSummary(st) {
+  const meta = document.querySelector("#storage-summary-meta");
+  const panel = document.querySelector("#storage-panel");
+  if (!meta || !st) return;
+  const parts = [fmtBytes(st.file_bytes), `${st.replay_count || 0} 局回放`];
+  if (st.noise_event_count > 0) parts.push(`${st.noise_event_count} 条可清理噪音`);
+  const pending = state.sync?.pending || 0;
+  meta.replaceChildren(el("span", parts.join(" · ")));
+  if (state.sync_enabled && pending > 0) {
+    meta.append(el("span", `待同步删除 ${pending} 场`, "pill pill-warn"));
+  }
+  if (panel) panel.classList.toggle("has-pending", Boolean(state.sync_enabled && pending > 0));
 }
 
 function renderTable() {
@@ -91,21 +106,21 @@ function renderTable() {
     statusTd.append(el("span", m.settled_at ? "已结算" : "未结算", m.settled_at ? "pill pill-muted" : "pill pill-warn"));
 
     const opsTd = document.createElement("td");
-    const ops = el("div", "", "actions");
-    const reviewLink = el("a", "战后复盘", "button small");
-    reviewLink.href = "/results?id=" + encodeURIComponent(m.id);
-    ops.append(reviewLink);
+    const ops = el("div", "", "row-ops");
     if (m.replay_rounds > 0) {
       const rpLink = el("a", "▶ 回放", "button small primary");
       rpLink.href = "/replay?id=" + encodeURIComponent(m.id);
       ops.append(rpLink);
     }
+    const reviewLink = el("a", "复盘", "button small");
+    reviewLink.href = "/results?id=" + encodeURIComponent(m.id);
+    ops.append(reviewLink);
     if (!m.settled_at) {
-      const contLink = el("a", "继续对局", "button small");
+      const contLink = el("a", "继续", "button small");
       contLink.href = "/battle?id=" + encodeURIComponent(m.id);
       ops.append(contLink);
     }
-    const delBtn = el("button", "删除", "button small");
+    const delBtn = el("button", "删除", "button small danger-ghost");
     delBtn.type = "button";
     delBtn.onclick = async () => {
       if (!confirm(`确定永久删除这场「${mode}」（${m.completed_rounds} 局）的记录吗？下次手动同步时，GitHub 和其他电脑也将删除整场比赛，包括其他电脑追加的局。`)) {
@@ -137,11 +152,11 @@ function renderTable() {
     tr.append(
       el("td", fmtDate(m.started_at)),
       el("td", m.player ? `${mode} · ${m.player}` : mode),
-      el("td", m.ruleset ? `v${m.ruleset}` : "—"),
+      el("td", m.ruleset ? `v${m.ruleset}` : "—", m.ruleset ? "" : "missing"),
       verTd,
-      el("td", String(m.completed_rounds)),
-      el("td", m.replay_rounds > 0 ? `${m.replay_rounds} 局` : "—"),
-      statusTd,
+      el("td", String(m.completed_rounds), "num"),
+      el("td", m.replay_rounds > 0 ? `${m.replay_rounds} 局` : "—", m.replay_rounds > 0 ? "num" : "num missing"),
+      Object.assign(statusTd, {className: "center"}),
       opsTd,
     );
     tbody.append(tr);
@@ -156,6 +171,12 @@ async function loadPage(pageNo) {
   if (filterMode.value) qs.set("mode", filterMode.value);
   if (filterStatus.value) qs.set("status", filterStatus.value);
   history.replaceState(null, "", "/archive?" + qs.toString());
+  saveArchiveState({
+    ruleset: filterRuleset.value,
+    mode: filterMode.value,
+    status: filterStatus.value,
+    page: pageNo,
+  });
   try {
     const res = await fetch("/api/archive?" + qs.toString());
     if (!res.ok) return;
@@ -174,6 +195,12 @@ function showSyncStatus() {
   const {synced_at, pending} = state.sync || {};
   const last = synced_at ? `上次同步 ${fmtDate(synced_at)}` : "尚未同步";
   document.querySelector("#sync-status").textContent = pending ? `${last} · 待同步删除 ${pending} 场` : last;
+  if (state.sync_enabled && pending > 0 && compactToast.hidden) {
+    compactToast.className = "status-toast warn";
+    compactToast.textContent = `本机有 ${pending} 场待同步删除记录，可展开下方「存储与同步管理」执行同步。`;
+    compactToast.hidden = false;
+  }
+  updateStorageSummary(state.db_stats);
 }
 showSyncStatus();
 syncBtn.onclick = async () => {
@@ -227,8 +254,16 @@ compactBtn.onclick = async () => {
 };
 
 populateRulesets(state.filters?.rulesets || [], state.filters?.ruleset);
+filterRuleset.value = state.filters?.ruleset || "";
 filterMode.value = state.filters?.mode || "";
 filterStatus.value = state.filters?.status || "";
+saveArchiveState({
+  ruleset: filterRuleset.value,
+  mode: filterMode.value,
+  status: filterStatus.value,
+  page: state.page || 1,
+});
+syncHeaderLinks();
 renderDbStats(state.db_stats);
 renderTable();
 

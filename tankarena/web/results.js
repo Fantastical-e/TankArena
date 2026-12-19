@@ -1,6 +1,6 @@
 import {
   seatResult, forfeitLabel, ITEM_NAMES, MODEL_COLORS, REASONS, STATES, deathOrderLabel, el, fmtBytes, fmtDuration,
-  fmtOpt, modeLabel, teamDot,
+  fmtFixed, fmtOpt, loadResultsState, modeLabel, saveResultsState, syncHeaderLinks, teamDot,
 } from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
@@ -66,29 +66,32 @@ for (const row of summary.ranking) {
   nameTd.append(teamDot(seatColor(row.seat)), el("strong", names[row.seat]));
 
   tr.append(
-    el("td", `#${row.rank}`),
+    el("td", `#${row.rank}`, "center"),
     nameTd,
-    el("td", String(row.score)),
-    el("td", `${row.win_rate ?? 0}%`),
-    el("td", row.avg_placement !== null && row.avg_placement !== undefined ? `#${row.avg_placement}` : "—"),
-    el("td", fmtOpt(row.avg_survival_s, "s")),
-    el("td", String(row.kills)),
-    el("td", String(deaths)),
-    el("td", String(row.forfeits ?? 0)),
-    el("td", kd),
-    el("td", String(row.self_kills ?? 0)),
-    el("td", fmtOpt(row.first_outs)),
-    el("td", fmtOpt(row.boxes_picked)),
-    el("td", fmtOpt(row.latency_avg_ms, " ms")),
+    el("td", String(row.score), "num"),
+    el("td", `${row.win_rate ?? 0}%`, "num"),
+    el("td", fmtFixed(row.avg_placement, 2), row.avg_placement == null ? "num missing" : "num"),
+    el("td", fmtOpt(row.avg_survival_s, "s"), row.avg_survival_s == null ? "num missing" : "num"),
+    el("td", String(row.kills), "num"),
+    el("td", String(deaths), "num"),
+    el("td", String(row.forfeits ?? 0), "num"),
+    el("td", kd, "num"),
+    el("td", String(row.self_kills ?? 0), "num"),
+    el("td", fmtOpt(row.first_outs), row.first_outs == null ? "num missing" : "num"),
+    el("td", fmtOpt(row.boxes_picked), row.boxes_picked == null ? "num missing" : "num"),
+    el("td", fmtFixed(row.latency_avg_ms, 2, " ms"), row.latency_avg_ms == null ? "num missing" : "num"),
   );
   rankingTbody.append(tr);
 }
 
 // 2. Round-by-Round Survival & Placement Matrix
 const PAGE_SIZE = 10;
-let currentPage = 1;
-let orderMode = "desc";
+const savedView = loadResultsState(summary.id);
+let currentPage = savedView?.currentPage || 1;
+let orderMode = savedView?.orderMode || "desc";
 let focusRoundNo = null;
+document.querySelector("#round-order").value = orderMode;
+syncHeaderLinks();
 
 function renderRoundMatrix() {
   if (!summary.rounds.length) return;
@@ -190,7 +193,7 @@ function buildRoundCard(round, openByDefault) {
   );
   const right = el("div", "", "round-summary-right");
   if (round.has_replay) {
-    const btn = el("a", `▶ 60fps 回放 (${fmtBytes(round.replay_bytes)})`, "button small primary");
+    const btn = el("a", `▶ 播放回放 (${fmtBytes(round.replay_bytes)})`, "button small primary");
     btn.href = `/replay?id=${encodeURIComponent(summary.id)}&round=${round.number}`;
     btn.onclick = e => e.stopPropagation();
     right.append(btn);
@@ -372,7 +375,7 @@ function buildRoundCard(round, openByDefault) {
       if (round.has_replay) {
         const td = document.createElement("td");
         const jumpTick = Math.max(0, ev.tick - Math.round(tps * 4));
-        const link = el("a", "前 4s 回放 ▶", "button small");
+        const link = el("a", "▶ 前 4s 回放", "button small");
         link.href = `/replay?id=${encodeURIComponent(summary.id)}&round=${round.number}&t=${jumpTick}`;
         td.append(link);
         tr.append(td);
@@ -407,6 +410,7 @@ function renderRoundsPage() {
 
   const totalPages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
   currentPage = Math.max(1, Math.min(currentPage, totalPages));
+  saveResultsState(summary.id, {orderMode, currentPage});
   const slice = ordered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   slice.forEach((round, idx) => {
     const open = focusRoundNo !== null ? round.number === focusRoundNo : idx === 0;

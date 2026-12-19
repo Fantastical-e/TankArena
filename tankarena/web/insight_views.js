@@ -14,7 +14,15 @@ export function table(headers, rows) {
   const body = node.createTBody();
   for (const row of rows) {
     const tr = body.insertRow();
-    for (const value of row) tr.insertCell().append(value ?? "—");
+    for (const value of row) {
+      const td = tr.insertCell();
+      if (value === null || value === undefined || value === "—") {
+        td.textContent = "—";
+        td.className = "missing";
+      } else {
+        td.append(value);
+      }
+    }
   }
   return node;
 }
@@ -168,7 +176,7 @@ export function renderItems(data, target) {
 }
 
 export function replayLink(sid, rn, tick, tps, title) {
-  const link = el("a", title + " · 第 " + rn + " 局 " + fmtDuration(tick, tps), "clip-link");
+  const link = el("a", "▶ " + title + " · 第 " + rn + " 局 " + fmtDuration(tick, tps), "clip-link");
   link.href = "/replay?" + new URLSearchParams({id: sid, round: rn, t: Math.max(0, tick - 4 * tps)});
   return link;
 }

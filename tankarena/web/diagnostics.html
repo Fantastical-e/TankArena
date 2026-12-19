@@ -6,42 +6,38 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/standings.css">
-<title>战术诊断 · TankArena 战后复盘</title>
+<title>战术诊断 · TankArena 数据中心</title>
 </head>
-<body class="diagnostics">
-<header class="site-header"><div class="wrap">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
-  <nav class="site-nav" aria-label="复盘导航">
-    <a class="nav-tab" href="/analytics" data-keep-filters>总览排行</a>
-    <a class="nav-tab active" href="/diagnostics" data-keep-filters>战术诊断</a>
-    <a class="nav-tab" href="/profile" data-keep-filters>选手档案</a>
-    <a class="nav-tab" href="/archive">对局档案</a>
-  </nav>
-  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
-</div></header>
-
+<body class="dc-page diagnostics">
+__SITE_HEADER__
 <main class="wrap">
   <div class="page-heading">
-    <div><h1>战术诊断</h1><p class="hint" id="diag-overview">按坦克深度拆解死因、8 类地形、微观姿态、热力图下钻与响应延迟</p></div>
-    <div class="actions"><a class="button" href="/analytics" data-keep-filters>← 返回总览排行</a></div>
+    <div>
+      <h1>战术诊断</h1>
+      <p class="hint" id="diag-overview">按坦克拆解死因、8 类地形、微观姿态、空间热力图下钻与响应延迟</p>
+    </div>
   </div>
 
-  <section class="filter-bar" aria-label="诊断筛选">
-    <label>规则版本 <select id="filter-ruleset"></select></label>
-    <label>对战模式 <select id="filter-mode">
-      <option value="all">全部个人赛</option>
-      <option value="ai">AI 对战</option>
-      <option value="human">玩家对战</option>
-      <option value="team">阵营对战</option>
-    </select></label>
-    <label>样本 <select id="filter-scope"></select></label>
-    <label>主诊断对象 <select id="diag-target"></select></label>
-    <label>雷达对比 <select id="diag-compare"></select></label>
-  </section>
+  <div class="filter-shell">
+    <section class="filter-bar" aria-label="诊断筛选">
+      <label>模式<select id="filter-mode">
+        <option value="all">全部个人赛</option>
+        <option value="ai">AI 对战</option>
+        <option value="human">玩家对战</option>
+        <option value="team">阵营对战</option>
+      </select></label>
+      <label>样本<select id="filter-scope"></select></label>
+      <label>规则<select id="filter-ruleset"></select></label>
+      <span class="filter-divider" aria-hidden="true"></span>
+      <label>主对象<select id="diag-target"></select></label>
+      <label>对比<select id="diag-compare"></select></label>
+      <span class="filter-spacer" aria-hidden="true"></span>
+    </section>
+  </div>
 
   <section class="result-block" aria-labelledby="cause-heading">
     <div class="block-head">
-      <h2 id="cause-heading">阵亡原因与地形 · 点击筛选回放</h2>
+      <h2 id="cause-heading">阵亡原因与地形 · 点击条形筛选回放</h2>
       <span class="hint" id="cause-target-hint">全部坦克</span>
     </div>
     <div class="drill-bar" id="drill-bar" hidden>
@@ -50,25 +46,25 @@
     </div>
     <div id="diag-sections">
       <div class="analytics-grid" id="diag-grid">
-        <div class="diag-card">
+        <div class="diag-card" data-tone="risk">
           <h3>细分死因分布</h3>
           <div class="bar-list" id="cause-bars"></div>
         </div>
-        <div class="diag-card">
+        <div class="diag-card" data-tone="slate">
           <h3>宏观死亡地形分布（8 类拓扑）</h3>
           <div class="bar-list" id="terrain-bars"></div>
         </div>
       </div>
       <div class="analytics-grid analytics-grid-3" id="diag-sub-grid">
-        <div class="diag-card">
+        <div class="diag-card" data-tone="risk">
           <h3>微观姿态风险（可叠加 · 占总阵亡比）</h3>
           <div class="bar-list" id="posture-bars"></div>
         </div>
-        <div class="diag-card">
+        <div class="diag-card" data-tone="risk">
           <h3>非互斥战术诱因（不互相覆盖）</h3>
           <div class="bar-list" id="factor-bars"></div>
         </div>
-        <div class="diag-card">
+        <div class="diag-card" data-tone="slate">
           <h3>阵亡时段分布（节奏诊断）</h3>
           <div class="bar-list" id="phase-bars"></div>
         </div>
@@ -79,13 +75,13 @@
 
   <section class="result-block" id="drill-cases-block" aria-labelledby="drill-cases-heading" hidden>
     <div class="block-head">
-      <h2 id="drill-cases-heading">命中阵亡案例（最近 10 条 · 一键跳至阵亡前 4s 回放）</h2>
+      <h2 id="drill-cases-heading">命中阵亡案例（最近 10 条 · 跳至阵亡前 4 秒回放）</h2>
       <span class="hint" id="drill-cases-meta"></span>
     </div>
     <div class="table-scroll">
       <table>
         <thead><tr>
-          <th>局号 / 时刻</th><th>阵亡方</th><th>击杀方</th><th>武器</th><th>地形与姿态</th><th>细分死因</th><th>复盘定位</th>
+          <th>局号 / 时刻</th><th>阵亡方</th><th>击杀方</th><th>武器</th><th>地形与姿态</th><th>细分死因</th><th class="center">操作</th>
         </tr></thead>
         <tbody id="drill-cases-body"></tbody>
       </table>
@@ -95,35 +91,32 @@
   <section class="result-block" aria-labelledby="spatial-heading">
     <div class="block-head">
       <h2 id="spatial-heading">空间阵亡热力图（14×8 迷宫）与打法风格雷达</h2>
-      <label>热图 <select id="heat-mode"><option value="count">阵亡次数</option><option value="time">停留秒数</option><option value="risk">每分钟阵亡</option></select></label>
-      <label class="inline-filter"><input type="checkbox" id="hm-points-toggle" checked> 叠加死亡散点</label>
+      <div class="actions">
+        <label class="inline-filter">热图<select id="heat-mode"><option value="count">阵亡次数</option><option value="time">停留秒数</option><option value="risk">每分钟阵亡</option></select></label>
+        <label class="inline-filter"><input type="checkbox" id="hm-points-toggle" checked> 叠加死亡散点</label>
+      </div>
     </div>
     <div class="analytics-grid">
       <div class="diag-card">
         <h3 id="heatmap-title">阵亡空间热点分布</h3>
         <canvas class="heatmap-canvas" id="heatmap-canvas" width="560" height="320"></canvas>
+        <div class="heatmap-legend" aria-hidden="true">
+          <span>低</span><span class="heatmap-swatch"></span><span>高</span>
+        </div>
         <div class="table-scroll" id="regions"></div>
-        <p class="hint" id="heatmap-note" style="margin-top:8px"></p>
+        <p class="hint" id="heatmap-note"></p>
       </div>
       <div class="diag-card">
         <h3>打法风格 · 同组百分位</h3>
         <div id="radar-wrap"></div>
-        <div class="chart-legend" id="radar-legend" style="justify-content:center"></div>
-        <div id="style-metrics" class="table-scroll" style="margin-top:10px"></div>
-        <details class="radar-help"><summary>如何读图</summary>
+        <div class="chart-legend" id="radar-legend"></div>
+        <div id="style-metrics" class="table-scroll"></div>
+        <details class="radar-help">
+          <summary>如何读图</summary>
           <p class="hint">同一筛选范围内按各项数值从小到大排名，最小为 0，最大为 100，并列取平均名次。仅展示双方都有记录且至少三人可比的维度。近距指相距不超过 160 单位的在场击杀。面积不代表实力。</p>
         </details>
       </div>
     </div>
-  </section>
-
-  <section class="result-block" aria-labelledby="roi-heading">
-    <div class="block-head">
-      <h2 id="roi-heading">道具使用与拾箱胜率</h2>
-      <span class="hint" id="box-win-compare"></span>
-    </div>
-    <div id="item-panel"></div>
-    <details><summary>横向比较各选手</summary><div id="item-grid" class="table-scroll"></div></details>
   </section>
 
   <section class="result-block" aria-labelledby="matrix-heading">
@@ -131,11 +124,12 @@
       <h2 id="matrix-heading">击杀对阵克制矩阵（行=击杀方 · 列=阵亡方）</h2>
       <span class="hint">点击格子查看双向明细与回放</span>
     </div>
-    <label>统计口径 <select id="duel-mode"><option value="total">直接击杀占比</option><option value="bullet">普通弹占比</option><option value="items">道具占比</option><option value="final">同进前二后胜率</option></select></label>
+    <label class="inline-filter">统计口径<select id="duel-mode"><option value="total">直接击杀占比</option><option value="bullet">普通弹占比</option><option value="items">道具占比</option><option value="final">同进前二后胜率</option></select></label>
     <p class="hint">行方击杀数 ÷ 双方互相击杀总数，括号内为样本量。同进前二模式按共同进入前二的局数计算胜率。少于 5 次淡显。团战同模型合并，内战不绘制。</p>
     <div class="table-scroll" id="matrix-wrap"></div>
     <div id="pair-detail" aria-live="polite"></div>
-    <details id="duel-graph"><summary>克制关系图 · 总击杀</summary>
+    <details id="duel-graph">
+      <summary>克制关系图 · 总击杀</summary>
       <p class="hint">选取出场最多的六位。双方互相击杀至少 5 次且占比达到 60% 才画箭头，从占优方指向对手。点击箭头查看明细。</p>
     </details>
     <p class="hint" id="matrix-empty" hidden>暂无击杀对阵数据。</p>
@@ -147,7 +141,10 @@
     </div>
     <div class="table-scroll">
       <table id="weapon-table">
-        <thead><tr><th>击杀方</th><th>合计</th><th>普通弹直击</th><th>跳弹击杀</th><th>激光</th><th>爆裂母弹</th><th>爆裂碎片</th><th>手控弹</th></tr></thead>
+        <thead><tr>
+          <th>击杀方</th><th class="num">合计</th><th class="num">普通弹直击</th><th class="num">跳弹击杀</th>
+          <th class="num">激光</th><th class="num">爆裂母弹</th><th class="num">爆裂碎片</th><th class="num">手控弹</th>
+        </tr></thead>
         <tbody id="weapon-body"></tbody>
       </table>
     </div>
@@ -162,14 +159,31 @@
     <p class="hint">耗时仅统计收到并记录用时的响应。超时单独计数，待机期间仍可被击中。收到有效动作后恢复控制。握手协议错误或连续 3 次非法动作仍会判负。</p>
     <div class="table-scroll">
       <table id="latency-table">
-        <thead><tr><th>坦克</th><th>计时样本</th><th>平均耗时</th><th>P95 耗时</th><th>峰值耗时</th><th>决策超时</th><th>累计判负</th><th>最高 P99</th><th>每万次超时</th><th>重启尝试</th><th>待机秒数</th><th>恢复 / 待机段</th><th>待机阵亡</th></tr></thead>
+        <thead><tr>
+          <th>坦克</th><th class="num">计时样本</th><th class="num">平均耗时</th><th class="num">P95 耗时</th>
+          <th class="num">峰值耗时</th><th class="num">决策超时</th><th class="num">累计判负</th><th class="num">最高 P99</th>
+          <th class="num">每万次超时</th><th class="num">重启尝试</th><th class="num">待机秒数</th><th class="num">恢复 / 待机段</th><th class="num">待机阵亡</th>
+        </tr></thead>
         <tbody id="latency-body"></tbody>
       </table>
     </div>
     <p class="hint" id="engine-stats"></p>
     <p class="hint" id="latency-empty" hidden>暂无响应延迟记录（新开对局起自动采样）。</p>
   </section>
-  <section class="result-block"><h2>精彩回放</h2><div id="clips"></div></section>
+
+  <section class="result-block" aria-labelledby="roi-heading">
+    <div class="block-head">
+      <h2 id="roi-heading">道具使用与拾箱胜率</h2>
+      <span class="hint" id="box-win-compare"></span>
+    </div>
+    <div id="item-panel"></div>
+    <details><summary>横向比较各选手</summary><div id="item-grid" class="table-scroll"></div></details>
+  </section>
+
+  <section class="result-block">
+    <div class="block-head"><h2>精彩回放</h2></div>
+    <div id="clips"></div>
+  </section>
 </main>
 
 <script type="application/json" id="initial">__INITIAL_STATE__</script>

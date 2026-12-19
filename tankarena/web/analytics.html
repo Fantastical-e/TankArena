@@ -6,22 +6,19 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/standings.css">
-<title>战绩排行 · TankArena</title>
+<title>总览排行 · TankArena 数据中心</title>
 </head>
-<body class="standings">
-<header class="site-header"><div class="wrap">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
-  <nav class="site-nav" aria-label="复盘导航">
-    <a class="nav-tab active" aria-current="page" href="/analytics" data-keep-filters>总览排行</a>
-    <a class="nav-tab" href="/diagnostics" data-keep-filters>战术诊断</a>
-    <a class="nav-tab" href="/profile" data-keep-filters>选手档案</a>
-    <a class="nav-tab" href="/archive">对局档案</a>
-  </nav>
-  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
-</div></header>
+<body class="dc-page standings">
+__SITE_HEADER__
 <main class="wrap">
   <div class="page-heading">
-    <div><h1>战绩排行</h1><p class="hint" id="analytics-overview"></p></div>
+    <div>
+      <h1>总览排行</h1>
+      <p class="hint" id="analytics-overview">数据中心</p>
+    </div>
+  </div>
+
+  <div class="filter-shell">
     <section class="filter-bar" aria-label="数据筛选">
       <label>模式<select id="filter-mode">
         <option value="ai">AI 对战</option>
@@ -31,6 +28,7 @@
       </select></label>
       <label>样本<select id="filter-scope"></select></label>
       <label>规则<select id="filter-ruleset"></select></label>
+      <span class="filter-spacer" aria-hidden="true"></span>
     </section>
   </div>
 
@@ -44,21 +42,26 @@
     </div>
     <div class="lead-rate"><strong id="leader-rate"></strong><span id="leader-score"></span></div>
     <div class="run">
-      <div class="run-head"><strong id="run-label"></strong><span>点击查看单局 ↗</span></div>
+      <div class="run-head"><strong id="run-label"></strong><span>点击色块查看单局</span></div>
       <div id="recent-strip"></div>
       <div id="run-legend"></div>
     </div>
   </section>
+
   <div id="empty" hidden>
     <h2>这个范围还没有已完成的比赛</h2>
-    <p>试试其他规则或对战模式。道具练习不计入排行。</p>
-    <a class="button primary" href="/analytics?mode=ai&amp;scope=all">全部 AI 战绩</a>
-    <a class="button" href="/">回主菜单开赛</a>
+    <p>试试调整筛选条件，或切换到其他对战模式。道具练习不计入排行。</p>
+    <div class="actions">
+      <a class="button primary" href="/analytics?mode=ai&amp;scope=all">查看全部 AI 战绩</a>
+      <button class="button" id="empty-clear-filters" type="button" hidden>清除附加筛选</button>
+      <a class="button" href="/">回主菜单开赛</a>
+    </div>
   </div>
 
   <section class="sheet" id="leaderboard-block" aria-labelledby="lb-heading" hidden>
     <div class="sheet-head">
-      <div class="board-title"><h2 id="lb-heading">个人排行</h2>
+      <div class="board-title">
+        <h2 id="lb-heading">个人排行</h2>
         <select id="version-filter" aria-label="查看指定模型的版本" hidden></select>
       </div>
       <div id="rank-views" role="group" aria-label="排行维度"></div>
@@ -78,7 +81,8 @@
   <div id="personal" hidden>
     <div class="visuals">
       <section class="sheet" aria-labelledby="compare-title">
-        <div class="sheet-head"><h2 id="compare-title">选手对比</h2>
+        <div class="sheet-head">
+          <h2 id="compare-title">选手对比</h2>
           <select id="compare-view" aria-label="选手对比范围">
             <option value="common">只看同场</option>
             <option value="total">各自战绩</option>
@@ -93,12 +97,13 @@
           <div id="comparison" aria-live="polite"></div>
           <div class="comparison-foot">
             <span id="comparison-note"></span>
-            <a id="diag-compare-link" class="table-link" href="/diagnostics">对比雷达图 ↗</a>
+            <a id="diag-compare-link" class="table-link" href="/diagnostics">对比雷达图 →</a>
           </div>
         </div>
       </section>
       <section class="sheet" aria-labelledby="distribution-title">
-        <div class="sheet-head"><h2 id="distribution-title">名次分布</h2>
+        <div class="sheet-head">
+          <h2 id="distribution-title">名次分布</h2>
           <select id="split-view" aria-label="分布图类型">
             <option value="place">完赛名次</option>
             <option value="box">拾箱与未拾箱</option>
@@ -112,55 +117,58 @@
         </div>
       </section>
     </div>
-  <section class="result-block" id="elo-block" aria-labelledby="elo-heading">
-    <div class="block-head">
-      <div>
-        <h2 id="elo-heading">战绩走势</h2>
-      </div>
-      <div class="chart-toolbar">
-        <div class="seg-group" id="chart-mode-group" role="group" aria-label="走势视图切换">
-          <button class="seg-btn active" aria-pressed="true" data-mode="points" type="button">累计得分</button>
-          <button class="seg-btn" data-mode="form" type="button">近 10 局胜率</button>
-          <button class="seg-btn" data-mode="rating" type="button">战力评分</button>
-          <button class="seg-btn" data-mode="strength" type="button">相对权重</button>
-          <button class="seg-btn" data-mode="win_share" type="button">预计夺冠率</button>
-        </div>
-        <label class="inline-filter" id="band-toggle-wrap"><input type="checkbox" id="chart-band-toggle" checked> 显示 ±1σ</label>
-      </div>
-    </div>
-    <div class="chart-wrap" id="elo-wrap">
-      <div class="chart-canvas-wrap">
-        <canvas class="chart-canvas chart-canvas-tall" id="elo-canvas" role="img" aria-label="从首局至最近一局的战绩走势"></canvas>
-        <div class="chart-tooltip" id="chart-tooltip" hidden></div>
-      </div>
-      <div class="chart-legend" id="elo-legend"></div>
-      <p class="hint chart-method-note" id="chart-method-note"></p>
-    </div>
-    <p class="hint" id="elo-empty" hidden>至少完成 2 局多人对战后将展示走势曲线。</p>
-  </section>
 
+    <section class="result-block" id="elo-block" aria-labelledby="elo-heading">
+      <div class="block-head">
+        <h2 id="elo-heading">战绩走势</h2>
+        <div class="chart-toolbar">
+          <div class="seg-group" id="chart-mode-group" role="group" aria-label="走势视图切换">
+            <button class="seg-btn active" aria-pressed="true" data-mode="points" type="button">累计得分</button>
+            <button class="seg-btn" data-mode="form" type="button">近 10 局胜率</button>
+            <button class="seg-btn" data-mode="rating" type="button">战力评分</button>
+            <button class="seg-btn" data-mode="strength" type="button">相对权重</button>
+            <button class="seg-btn" data-mode="win_share" type="button">预计夺冠率</button>
+          </div>
+          <label class="inline-filter" id="band-toggle-wrap"><input type="checkbox" id="chart-band-toggle" checked> 显示 ±1σ</label>
+        </div>
+      </div>
+      <div class="chart-wrap" id="elo-wrap">
+        <div class="chart-canvas-wrap">
+          <canvas class="chart-canvas chart-canvas-tall" id="elo-canvas" role="img" aria-label="从首局至最近一局的战绩走势"></canvas>
+          <div class="chart-tooltip" id="chart-tooltip" hidden></div>
+        </div>
+        <div class="chart-legend" id="elo-legend"></div>
+        <p class="hint chart-method-note" id="chart-method-note"></p>
+      </div>
+      <p class="hint" id="elo-empty" hidden>至少完成 2 局多人对战后将展示走势曲线。</p>
+    </section>
   </div>
 
   <section class="sheet" id="team-analytics-block" hidden>
-    <div class="sheet-head"><h2>阵容对比</h2>
+    <div class="sheet-head">
+      <h2>阵容对比</h2>
       <select id="team-view" aria-label="阵容对比方式">
         <option value="solo">单车挑战</option>
         <option value="lineups">全部红蓝对阵</option>
       </select>
     </div>
     <div id="team-lineups" hidden></div>
-    <div class="table-scroll"><table id="challenge-table">
-      <thead><tr><th>挑战者</th><th>对手</th><th>1 对 1</th><th>1 对 2</th><th>1 对 3</th><th>1 对 4</th><th>1 对 5</th></tr></thead>
-      <tbody id="challenges"></tbody>
-    </table></div>
+    <div class="table-scroll">
+      <table id="challenge-table">
+        <thead><tr><th>挑战者</th><th>对手</th><th>1 对 1</th><th>1 对 2</th><th>1 对 3</th><th>1 对 4</th><th>1 对 5</th></tr></thead>
+        <tbody id="challenges"></tbody>
+      </table>
+    </div>
     <p class="board-foot" id="challenge-note"></p>
-    <details class="team-details"><summary>阵营编制与队友误伤回放</summary>
+    <details class="team-details">
+      <summary>阵营编制与队友误伤回放</summary>
       <div class="analytics-grid" id="team-sub-grid">
         <div><h3>红方与蓝方</h3><div id="team-matchups-list" class="bar-list"></div></div>
         <div><h3>最近误伤 · 从事发前 4 秒回看</h3><div id="team-ff-cases" class="bar-list"></div></div>
       </div>
     </details>
   </section>
+
   <details class="sheet notes" id="sample-info">
     <summary>样本范围与数据覆盖</summary>
     <div id="sample-body"></div>
@@ -169,7 +177,7 @@
     <summary>本地策略代码规模</summary>
     <div class="table-scroll" id="source-body"></div>
   </details>
-  <div class="archive-link"><span id="db-status"></span><a href="/archive" class="table-link">查看全部比赛与回放 →</a></div>
+  <div class="archive-link"><span id="db-status"></span><a href="/archive" data-keep-archive class="table-link">查看全部比赛与回放 →</a></div>
 </main>
 
 <dialog aria-labelledby="dialog-title" id="inspector">

@@ -6,84 +6,99 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/standings.css">
-<title>选手档案 · TankArena 战后复盘</title>
+<title>选手档案 · TankArena 数据中心</title>
 </head>
-<body class="diagnostics">
-<header class="site-header"><div class="wrap">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
-  <nav class="site-nav" aria-label="复盘导航">
-    <a class="nav-tab" href="/analytics" data-keep-filters>总览排行</a>
-    <a class="nav-tab" href="/diagnostics" data-keep-filters>战术诊断</a>
-    <a class="nav-tab active" href="/profile" data-keep-filters>选手档案</a>
-    <a class="nav-tab" href="/archive">对局档案</a>
-  </nav>
-  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
-</div></header>
-
+<body class="dc-page profile">
+__SITE_HEADER__
 <main class="wrap">
   <div class="page-heading">
-    <div><h1>选手档案</h1><p class="hint" id="scope-note"></p></div>
-    <div class="actions"><a class="button" href="/analytics" data-keep-filters>返回排行</a></div>
+    <div>
+      <h1>选手档案</h1>
+      <p class="hint" id="scope-note">查看单名选手的综合表现、对手克制、近期趋势与版本演进</p>
+    </div>
   </div>
-  <section class="filter-bar" aria-label="诊断筛选">
-    <label>规则版本 <select id="filter-ruleset"></select></label>
-    <label>对战模式 <select id="filter-mode">
-      <option value="all">全部个人赛</option>
-      <option value="ai">AI 对战</option>
-      <option value="human">玩家对战</option>
-      <option value="team">阵营对战</option>
-    </select></label>
-    <label>样本 <select id="filter-scope"></select></label>
-    <label>选手 <select id="diag-target"></select></label>
-    <label>雷达对比 <select id="diag-compare"></select></label>
-  </section>
 
+  <div class="filter-shell">
+    <section class="filter-bar" aria-label="档案对象与范围筛选">
+      <label>模式<select id="filter-mode">
+        <option value="all">全部个人赛</option>
+        <option value="ai">AI 对战</option>
+        <option value="human">玩家对战</option>
+        <option value="team">阵营对战</option>
+      </select></label>
+      <label>样本<select id="filter-scope"></select></label>
+      <label>规则<select id="filter-ruleset"></select></label>
+      <span class="filter-divider" aria-hidden="true"></span>
+      <label>选手<select id="diag-target"></select></label>
+      <label>对比<select id="diag-compare"></select></label>
+      <span class="filter-spacer" aria-hidden="true"></span>
+    </section>
+  </div>
 
   <p class="hint" id="profile-empty" hidden>当前筛选没有战绩。</p>
   <div id="profile" hidden>
-    <section class="profile-banner">
+    <section class="profile-banner" id="profile-banner">
       <div><h2 id="player"></h2><p id="tags"></p></div>
       <div id="headline"></div>
     </section>
+
     <section class="result-block">
-      <div class="block-head"><h2>表现摘要</h2><a id="diagnose" class="table-link">战术诊断 ↗</a></div>
+      <div class="block-head"><h2>表现摘要与对手交锋</h2><a id="diagnose" class="table-link">战术诊断 →</a></div>
       <div id="summary"></div>
       <div class="table-scroll" id="opponents"></div>
     </section>
+
     <section class="result-block">
-      <div class="block-head"><h2>近期表现</h2><a id="versions" class="table-link">比较历史版本 ↗</a></div>
+      <div class="block-head"><h2>近期表现与版本演进</h2><a id="versions" class="table-link">比较历史版本 →</a></div>
       <div id="windows" class="table-scroll"></div>
       <p class="hint">按当前样本中有详细记录的最近出场统计，各窗口互有重叠。对手、规则和环境差异都会影响结果。</p>
       <div id="history" class="table-scroll"></div>
     </section>
+
     <section class="result-block analytics-grid">
       <div class="diag-card">
         <h3>打法风格 · 同组百分位</h3>
         <div id="radar-wrap"></div>
-        <div class="chart-legend" id="radar-legend" style="justify-content:center"></div>
-        <div id="style-metrics" class="table-scroll" style="margin-top:10px"></div>
-        <details class="radar-help"><summary>如何读图</summary>
+        <div class="chart-legend" id="radar-legend"></div>
+        <div id="style-metrics" class="table-scroll"></div>
+        <details class="radar-help">
+          <summary>如何读图</summary>
           <p class="hint">同一筛选范围内按各项数值从小到大排名，最小为 0，最大为 100，并列取平均名次。仅展示双方都有记录且至少三人可比的维度。近距指相距不超过 160 单位的在场击杀。面积不代表实力。</p>
         </details>
       </div>
-      <div class="diag-card"><h3>生存阶段与收官</h3>
+      <div class="diag-card">
+        <h3>生存阶段与收官</h3>
         <div id="stages" class="table-scroll"></div>
         <p class="hint">按每步开始时的在场人数分组。同一步多人出局不会产生中间阶段。仅适用于个人赛。</p>
         <div id="closeout"></div>
-        <h3>普通弹</h3><div id="ammo"></div>
-        <h3>决策与恢复</h3><div id="health"></div>
+        <h3>普通弹</h3>
+        <div id="ammo"></div>
+        <h3>决策与恢复</h3>
+        <div id="health"></div>
       </div>
     </section>
-  <section class="result-block" aria-labelledby="roi-heading">
-    <div class="block-head">
-      <h2 id="roi-heading">道具使用与拾箱胜率</h2>
-      <span class="hint" id="box-win-compare"></span>
-    </div>
-    <div id="item-panel"></div>
-    <details><summary>横向比较各选手</summary><div id="item-grid" class="table-scroll"></div></details>
-  </section>
 
-  <section class="result-block"><h2>精彩回放</h2><div id="clips"></div></section>
+    <details class="sheet notes" id="profile-items-panel">
+      <summary>
+        <span>道具使用与拾箱胜率</span>
+        <span class="summary-meta" id="profile-items-summary">展开查看明细（完整对比见战术诊断）</span>
+      </summary>
+      <div class="profile-section-body">
+        <span class="hint" id="box-win-compare"></span>
+        <div id="item-panel"></div>
+        <details><summary>横向比较各选手</summary><div id="item-grid" class="table-scroll"></div></details>
+      </div>
+    </details>
+
+    <details class="sheet notes" id="profile-clips-panel">
+      <summary>
+        <span>精彩回放</span>
+        <span class="summary-meta" id="profile-clips-summary">展开查看相关片段</span>
+      </summary>
+      <div class="profile-section-body">
+        <div id="clips"></div>
+      </div>
+    </details>
   </div>
 </main>
 

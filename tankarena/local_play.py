@@ -63,6 +63,39 @@ PAGES = {
     "/archive": "archive.html",
     "/replay": "replay.html",
 }
+SITE_NAV = (
+    ("/analytics", "总览排行", "analytics", " data-keep-filters"),
+    ("/diagnostics", "战术诊断", "diagnostics", " data-keep-filters"),
+    ("/profile", "选手档案", "profile", " data-keep-filters"),
+    ("/archive", "对局档案", "archive", " data-keep-archive"),
+)
+
+
+def render_site_header(route):
+    active_parent = "archive" if route in ("/results", "/replay") else None
+    tabs = []
+    for href, label, key, attrs in SITE_NAV:
+        is_current = route == href
+        if is_current:
+            cls = "nav-tab active"
+            current_attr = ' aria-current="page"'
+        elif active_parent == key:
+            cls = "nav-tab is-parent"
+            current_attr = ""
+        else:
+            cls = "nav-tab"
+            current_attr = ""
+        tabs.append(f'<a class="{cls}"{current_attr} href="{href}"{attrs}>{label}</a>')
+    return (
+        '<header class="site-header"><div class="wrap">'
+        '<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>'
+        '<span class="brand-text">TankArena</span></a>'
+        '<nav class="site-nav" aria-label="数据中心导航">'
+        + "".join(tabs)
+        + "</nav>"
+        '<div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>'
+        "</div></header>"
+    )
 ASSETS = {
     "/tank_render.js": TANK_SCRIPT,
     "/style.css": UI / "style.css",
@@ -923,6 +956,8 @@ class LocalHandler(BaseHTTPRequestHandler):
                             ammo_capacity=ammo_capacity, can_start=self.server.can_start(series))
                 if platform == "win32" and series["mode"] in ("ai", "team"):
                     data["adaptive_playout"] = True
+        if "__SITE_HEADER__" in page:
+            page = page.replace("__SITE_HEADER__", render_site_header(route))
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 

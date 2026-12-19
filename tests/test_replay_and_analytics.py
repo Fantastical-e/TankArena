@@ -497,14 +497,33 @@ class ReplayAndAnalyticsTests(unittest.TestCase):
                 self.assertEqual(hdrs.get("location"), "/analytics")
 
                 # All HTML pages
-                for route in ("/", "/analytics", "/diagnostics", "/archive",
+                for route in ("/", "/analytics", "/diagnostics", "/profile", "/archive",
                               "/results?id=s_http", "/replay?id=s_http&round=1"):
                     st, _, body = call_handler(srv, "GET", route)
                     text = body.decode("utf-8")
                     self.assertEqual(st, 200, f"{route} -> {st}")
                     self.assertNotIn("__INITIAL_STATE__", text)
+                    self.assertNotIn("__SITE_HEADER__", text)
                     if route == "/":
                         self.assertNotIn('class="title-top"', text)
+                    else:
+                        self.assertIn('href="/style.css"', text)
+                        self.assertIn('href="/standings.css"', text)
+                        self.assertIn('class="site-nav"', text)
+                        self.assertIn('← 主菜单', text)
+                        tabs = [
+                            text.find(">总览排行<"),
+                            text.find(">战术诊断<"),
+                            text.find(">选手档案<"),
+                            text.find(">对局档案<"),
+                        ]
+                        self.assertTrue(all(pos > 0 for pos in tabs), f"{route} missing nav tabs")
+                        self.assertEqual(tabs, sorted(tabs), f"{route} nav tab order mismatch")
+                        if route in ("/analytics", "/diagnostics", "/profile", "/archive"):
+                            self.assertEqual(text.count('aria-current="page"'), 1, f"{route} aria-current")
+                        else:
+                            self.assertIn('nav-tab is-parent', text, f"{route} missing parent nav state")
+                            self.assertIn('>对局档案<', text)
 
                 # All static assets
                 for asset in ASSETS:

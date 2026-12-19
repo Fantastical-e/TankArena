@@ -1,6 +1,6 @@
 import {
   REASONS, analyticsQuery, colorForKey, distinguishVersions, el, fmtBytes, fmtDate, fmtDuration,
-  modeLabel, setupAnalyticsFilters, teamDot,
+  modeLabel, saveCohortState, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
 import {format, fraction, metric, personalViews, teamViews} from "/rank_metrics.js";
 import {setupRatingChart} from "/rating_chart.js";
@@ -78,8 +78,8 @@ function fact(label, value) {
 function gameLink(game) {
   const id = encodeURIComponent(game.sid);
   return game.has_replay
-    ? link("查看回放 ↗", `/replay?id=${id}&round=${game.number}`)
-    : link("查看整场 ↗", "/results?id=" + id);
+    ? link("▶ 播放回放", `/replay?id=${id}&round=${game.number}`)
+    : link("查看复盘 →", "/results?id=" + id);
 }
 
 function winner(game) {
@@ -104,7 +104,7 @@ function showRound(game) {
   }
   const actions = el("div", "", "dialog-actions");
   if (game.has_replay) actions.append(gameLink(game));
-  actions.append(link("整场战报 →", "/results?id=" + encodeURIComponent(game.sid), "button primary"));
+  actions.append(link("整场复盘 →", "/results?id=" + encodeURIComponent(game.sid), "button primary"));
   showDetail(`单局战报 · 本场第 ${game.number} 局`, body, actions);
 }
 
@@ -155,7 +155,9 @@ function modelDetails(row) {
     const [low, high] = interval(row);
     const profile = analyticsQuery(filters);
     profile.set("target", row.key);
-    body.append(link("选手档案 ↗", "/profile?" + profile, "button primary"));
+    const profileBtn = link("选手档案 →", "/profile?" + profile, "button primary");
+    profileBtn.onclick = () => saveCohortState(filters, {target: row.key});
+    body.append(profileBtn);
     if (row.tags.length) body.append(el("p", row.tags.join(" · "), "hint"));
     body.append(el("p", `${row.rounds} 局 · ${row.wins} 胜 · 胜率 ${format(row, "win_rate")} · 95% 区间 ${low.toFixed(1)}%–${high.toFixed(1)}%`, "summary-line"));
     body.append(el("p", `最近出场 ${fmtDate(row.last_played)} · ${row.stat_rounds} 局有详细记录`, "muted"));
@@ -180,7 +182,9 @@ function modelDetails(row) {
     for (const [key, count] of causes) cause.append(fact(data.labels.cause[key] || key, `${count} 次`));
     body.append(cause);
   }
-  body.append(link("查看战术诊断与回放 →", diagnosticUrl(row.key), "button primary"));
+  const diagBtn = link("查看战术诊断与回放 →", diagnosticUrl(row.key), "button primary");
+  diagBtn.onclick = () => saveCohortState(filters, {target: row.key});
+  body.append(diagBtn);
   showDetail(row.key + " · 战绩详情", body);
 }
 
@@ -562,7 +566,7 @@ function renderTeam() {
     const row = el("div", "", "fact");
     const time = Math.max(0, c.tick - 4 * c.tps);
     row.append(el("span", `${c.killer} → ${c.victim} · ${data.labels.weapon[c.weapon] || c.weapon} · 第 ${c.rn} 局 ${fmtDuration(c.tick, c.tps)}`));
-    if (c.has_replay) row.append(link("回放 ↗", `/replay?id=${encodeURIComponent(c.sid)}&round=${c.rn}&t=${time}`));
+    if (c.has_replay) row.append(link("▶ 回放", `/replay?id=${encodeURIComponent(c.sid)}&round=${c.rn}&t=${time}`));
     $("#team-ff-cases").append(row);
   }
 }
@@ -580,9 +584,9 @@ function renderSample() {
       ? "按模型名和策略指纹区分不同版本。不同版本可能从未同场，预计夺冠率按所有已出场版本一起估计。"
       : "按模型合并历史版本。参赛名单、规则和代码可能不同，比较时请留意参赛局数。",
   };
-  const summary = [`${ov.series_count} 场 · ${ov.round_count} 局`, ov.rulesets.length > 1 ? `${ov.rulesets.length} 个规则版本` : rules];
+  const summary = ["数据中心", `${ov.series_count} 场 · ${ov.round_count} 局`, ov.rulesets.length > 1 ? `${ov.rulesets.length} 个规则版本` : rules];
   if (ov.stat_rounds < ov.round_count) summary.push(`${ov.stat_rounds} 局有明细`);
-  $("#analytics-overview").textContent = summary.filter(Boolean).join("  ·  ");
+  $("#analytics-overview").textContent = summary.filter(Boolean).join(" · ");
   info.append(el("p", scopeText[filters.scope] || `从筛选结果取最近 ${filters.scope} 局，可能跨阵容和规则。`));
   info.append(el("p", "所有统计和评分都在选定范围内重新计算。每场按开赛时间排列，场内按局号排列，排除练习和未完成的局。"));
   info.append(fact(selected || "所选样本", rules || "—"),
@@ -597,7 +601,7 @@ function renderSample() {
     const line = el("div", "", "fact");
     const url = (series.settled ? "/results?id=" : "/battle?id=") + encodeURIComponent(series.id);
     line.append(el("span", `${fmtDate(series.started_at)} · ${modeLabel(series.mode)} · v${series.ruleset}`),
-      link(`纳入 ${series.included} 局 ↗`, url));
+      link(`纳入 ${series.included} 局 →`, url));
     info.append(line);
   }
   $("#db-status").textContent = `数据库 ${fmtBytes(initial.db_stats.file_bytes)} · ${ov.replay_count} 局可回放`;

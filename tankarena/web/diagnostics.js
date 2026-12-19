@@ -1,6 +1,6 @@
 import {renderRadar, renderItems, renderClips, table, replayLink} from "/insight_views.js";
 import {
-  colorForKey, distinguishVersions, el, fmtDuration, fmtOpt, setupAnalyticsFilters, teamDot,
+  colorForKey, distinguishVersions, el, fmtDuration, fmtOpt, saveCohortState, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
 
 const initial = JSON.parse(document.querySelector("#initial").textContent);
@@ -178,7 +178,7 @@ function renderDrillCases(target) {
     const actionTd = document.createElement("td");
     if (s.has_replay) {
       const jumpTick = Math.max(0, s.tick - Math.round(tps * 4));
-      const link = el("a", "前 4s 回放 ▶", "button small primary");
+      const link = el("a", "▶ 前 4s 回放", "button small primary");
       link.href = `/replay?id=${encodeURIComponent(s.sid)}&round=${s.rn}&t=${jumpTick}`;
       actionTd.append(link);
     } else {
@@ -478,15 +478,16 @@ function renderMatrixAndWeapons() {
     const guided = w.guided || 0;
     const total = bullet + laser + frag + guided;
     const tr = document.createElement("tr");
+    const numCell = (val, cls = "num") => el("td", val, cls);
     tr.append(
       el("td", k),
-      el("td", String(total)),
-      el("td", String(bullet - bank)),
-      el("td", String(bank)),
-      el("td", String(laser)),
-      el("td", String(w.burst || 0)),
-      el("td", String(w.frag || 0)),
-      el("td", String(guided)),
+      numCell(String(total)),
+      numCell(String(bullet - bank)),
+      numCell(String(bank)),
+      numCell(String(laser)),
+      numCell(String(w.burst || 0)),
+      numCell(String(w.frag || 0)),
+      numCell(String(guided)),
     );
     wBody.append(tr);
   }
@@ -512,33 +513,40 @@ function renderLatency() {
     const nameTd = document.createElement("td");
     nameTd.append(teamDot(r.color || colorForKey(r.key, idx, data.colors)), el("strong", r.key));
 
-    const avgTd = document.createElement("td");
+    const avgTd = el("td", "", "num");
     if (r.avg_ms !== null) {
       const aCls = r.avg_ms >= 25 ? "pill pill-danger" : r.avg_ms >= 15 ? "pill pill-warn" : "pill pill-win";
       avgTd.append(el("span", `${r.avg_ms} ms`, aCls));
     } else {
       avgTd.textContent = "—";
+      avgTd.classList.add("missing");
     }
 
-    const maxTd = document.createElement("td");
+    const maxTd = el("td", "", "num");
     if (r.max_ms !== null) {
       const cls = r.max_ms >= 35 ? "pill pill-danger" : r.max_ms >= 20 ? "pill pill-warn" : "pill pill-win";
       maxTd.append(el("span", `${r.max_ms} ms`, cls));
     } else {
       maxTd.textContent = "—";
+      maxTd.classList.add("missing");
     }
 
+    const nCell = text => {
+      const td = el("td", text, "num");
+      if (text === "—") td.classList.add("missing");
+      return td;
+    };
     tr.append(
       nameTd,
-      el("td", String(r.decisions)),
+      nCell(String(r.decisions)),
       avgTd,
-      el("td", fmtOpt(r.p95_ms, " ms")),
+      nCell(fmtOpt(r.p95_ms, " ms")),
       maxTd,
-      el("td", String(r.timeouts)),
-      el("td", String(r.forfeits)),
-      el("td", fmtOpt(m.p99_peak, " ms")), el("td", fmtOpt(m.timeout_rate)),
-      el("td", fmtOpt(m.restarts)), el("td", fmtOpt(m.idle_s)),
-      el("td", m.episodes == null ? "—" : m.resumes + "/" + m.episodes), el("td", fmtOpt(m.idle_deaths)),
+      nCell(String(r.timeouts)),
+      nCell(String(r.forfeits)),
+      nCell(fmtOpt(m.p99_peak, " ms")), nCell(fmtOpt(m.timeout_rate)),
+      nCell(fmtOpt(m.restarts)), nCell(fmtOpt(m.idle_s)),
+      nCell(m.episodes == null ? "—" : m.resumes + "/" + m.episodes), nCell(fmtOpt(m.idle_deaths)),
     );
     tbody.append(tr);
   });
@@ -569,6 +577,10 @@ function changeTarget() {
   if (diagCompare.value) url.searchParams.set("compare", diagCompare.value);
   else url.searchParams.delete("compare");
   history.replaceState(null, "", url);
+  saveCohortState(data.filters, {
+    target: diagTarget.value === "__ALL__" ? "" : diagTarget.value,
+    compare: diagCompare.value || "",
+  });
   renderTargetSections();
   if (data.leaderboard.length > 12) document.querySelector("#duel-mode").onchange();
 }

@@ -5,26 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
-<title>单场复盘 · TankArena</title>
+<link rel="stylesheet" href="/standings.css">
+<title>单场复盘 · TankArena 数据中心</title>
 </head>
-<body>
-<header class="site-header"><div class="wrap">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>TankArena</a>
-  <nav class="site-nav" aria-label="复盘导航">
-    <a class="nav-tab" href="/analytics">总览排行</a>
-    <a class="nav-tab" href="/diagnostics">战术诊断</a>
-    <a class="nav-tab" href="/archive">对局档案</a>
-  </nav>
-  <div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>
-</div></header>
-
+<body class="dc-page results">
+__SITE_HEADER__
 <main class="wrap">
+  <nav class="breadcrumb" aria-label="当前位置">
+    <a href="/archive" data-keep-archive>对局档案</a>
+    <span class="sep" aria-hidden="true">/</span>
+    <span aria-current="page">单场复盘</span>
+  </nav>
   <div class="page-heading">
-    <div><h1>单场战后复盘</h1><p class="hint" id="summary"></p></div>
+    <div>
+      <h1>单场复盘</h1>
+      <p class="hint" id="summary"></p>
+    </div>
     <div class="actions">
-      <a class="button" id="replay-first-btn" hidden>▶ 60fps 复盘回放</a>
-      <a class="button" href="/archive">对局档案</a>
-      <a class="button primary" href="/">新开一场</a>
+      <a class="button primary" id="replay-first-btn" hidden>▶ 播放回放</a>
+      <a class="button" href="/">回主菜单开赛</a>
     </div>
   </div>
 
@@ -45,9 +44,10 @@
     <div class="table-scroll">
       <table>
         <thead><tr>
-          <th>排名</th><th>坦克</th><th>积分</th><th>胜率</th>
-          <th>场均名次</th><th>场均存活</th><th>击杀</th><th>阵亡</th><th>判负</th>
-          <th>K/D</th><th>自杀</th><th>首出局</th><th>抢箱</th><th>响应均值</th>
+          <th class="center">排名</th><th>坦克</th><th class="num">积分</th><th class="num">胜率</th>
+          <th class="num">场均名次</th><th class="num">场均存活</th><th class="num">击杀</th><th class="num">阵亡</th>
+          <th class="num">判负</th><th class="num">K/D</th><th class="num">自杀</th><th class="num">首出局</th>
+          <th class="num">抢箱</th><th class="num">响应均值</th>
         </tr></thead>
         <tbody id="ranking"></tbody>
       </table>
@@ -66,7 +66,7 @@
     <div class="block-head">
       <h2 id="round-heading">逐局详细复盘（存活时间轴 · 出局顺序 · 阵亡归因）</h2>
       <div class="actions">
-        <label class="inline-filter">排序 <select id="round-order">
+        <label class="inline-filter">排序<select id="round-order">
           <option value="desc">最新局在前</option>
           <option value="asc">按局号正序</option>
         </select></label>
