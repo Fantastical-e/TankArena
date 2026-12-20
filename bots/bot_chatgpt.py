@@ -118,8 +118,11 @@ class Maze:
             self.distances.append(steps)
 
     def cell(self, x, y):
-        col = max(0, min(self.cols - 1, int(x // self.size)))
-        row = max(0, min(self.rows - 1, int(y // self.size)))
+        col, row = int(x // self.size), int(y // self.size)
+        if 0 <= row < self.rows and 0 <= col < self.cols:
+            return row * self.cols + col
+        col = max(0, min(self.cols - 1, col))
+        row = max(0, min(self.rows - 1, row))
         return row * self.cols + col
 
     def sweep(self, x, y, dx, dy, radius):
@@ -230,15 +233,19 @@ class Physics:
             return
         x, y, angle = path[-1]
         if not move:
+            if not turn:
+                path.extend([path[-1]] * ticks)
+                return
             delta = turn * self.turn_step
             path.extend((x, y, angle + step * delta) for step in range(1, ticks + 1))
             return
         dx, dy = self.speed[move] * cos(angle), self.speed[move] * sin(angle)
         wall = self.maze.sweep(x, y, dx * ticks, dy * ticks, radius)
         limit = ticks * wall.fraction if wall is not None else ticks
-        for step in range(1, ticks + 1):
-            traveled = min(step, limit)
-            path.append((x + dx * traveled, y + dy * traveled, angle))
+        for step in range(1, int(limit) + 1):
+            path.append((x + dx * step, y + dy * step, angle))
+        if limit < ticks:
+            path.extend([(x + dx * limit, y + dy * limit, angle)] * (ticks - int(limit)))
 
     def path(self, pose, control, ticks, radius, switch=None):
         path = [pose]
@@ -747,10 +754,14 @@ class Navigation:
     def arrival(self, pose, target):
         p = self.p
         first = self.maze.waypoint(pose, target, p.radius)
-        length = self.maze.route_length(pose, target)
-        if first == target:
-            length = distance(pose, target)
-        return length / p.speed[1] + 0.7 * turn_to_drive(pose[2], bearing(pose, first)) / p.turn_step
+        # Charge for the directly reachable segment only once. Beyond the bend,
+        # the vehicle can cut across cells and starts pickup before reaching the center.
+        length = distance(pose, first) - p.radius - p.box_radius
+        if first != target:
+            cells = self.maze.distances[self.maze.cell(*target)][self.maze.cell(*first)]
+            length += (0.76 * cells - 0.15) * self.maze.size
+        turn = turn_to_drive(pose[2], bearing(pose, first))
+        return max(0.0, length / p.speed[1] + 0.4 * turn / p.turn_step)
 
     def weapon_escape(self, pose, enemies, obs):
         sources = []
@@ -1003,6 +1014,14 @@ class Driving:
             nearby = [e.pose for e in enemies if distance(e.pose, pose) < 208 and not e.track.guiding
                       and p.maze.clear(*pose[:2], *e.pose[:2], 0)]
 
+        # Prefer paths that let us line up a shot before the other gun can turn.
+        rival = None
+        if shield < 12 and aim is not None and enemies:
+            other = enemies[0]
+            if (not other.track.guiding and other.track.ammo and distance(other.pose, pose) < 165
+                    and p.maze.clear(*pose[:2], *other.pose[:2], p.bullet_radius)):
+                rival = other.pose
+
         def evaluate(control, path, max_hold=REACTION):
             risk = self.defense.evaluate(path, hazards)
             early, middle, late = path[3], path[8], path[16]
@@ -1011,6 +1030,11 @@ class Driving:
                         + 0.54 * (gap - distance(middle, destination))
                         + 0.36 * (gap - min(distance(late, destination), distance(middle, destination))))
             value = route.priority * progress
+            # Avoid overshooting a turn and reversing repeatedly on the next observation.
+            if route.purpose == "box" and control[0]:
+                x, y, _ = early
+                if p.maze.sweep(x, y, destination[0] - x, destination[1] - y, p.radius):
+                    value -= 20
             if gap > 8:
                 value -= (5 if tactical else 12) * turn_to_drive(early[2], heading)
             if route.purpose == "advance":
@@ -1020,6 +1044,10 @@ class Driving:
                 value -= 20 * abs(angle_error(early[2], direction))
                 if control[0] == (-1 if reverse else 1):
                     value += 1.3
+            if rival:
+                exposure = abs(angle_error(rival[2], bearing(rival, middle)))
+                swing = abs(angle_error(middle[2], bearing(middle, rival)))
+                value += 23 * (min(1.15, exposure) - min(1.7, swing))
             if risk.contacts:
                 value -= min(28, 40 - risk.contacts[0][0])
             if control == self.last:
@@ -1514,7 +1542,11 @@ class Burst:
                         x = leg.x + (step - leg.start) * leg.vx
                         y = leg.y + (step - leg.start) * leg.vy
                         gap = hypot(x - path[step][0], y - path[step][1])
-                        if gap > 76:
+                        if gap > 60:
+                            continue
+                        # A distant prediction alone can turn a change of course into a miss.
+                        gap = 0.6 * gap + 0.4 * hypot(x - enemy.pose[0], y - enemy.pose[1])
+                        if gap > 43:
                             continue
                         space = distance((x, y), plan.path[min(step, DODGE_TICKS)])
                         if space < 98 and shield <= step:
@@ -1684,6 +1716,9 @@ class Strategy:
                 aim = bearing(pose, target.pose)
             elif route.purpose == "box" or (route.purpose == "advance" and kind not in ("guided", "laser")):
                 aim = None
+            elif (kind == "burst" and not guided and not burst
+                  and self.p.maze.clear(*pose[:2], *target.pose[:2], self.p.burst_radius)):
+                aim = bearing(pose, target.pose)
             elif kind == "guided" and not guided and not burst:
                 point = self.p.maze.waypoint(pose, target.pose, self.p.bullet_radius + 5)
                 aim = bearing(pose, point)
