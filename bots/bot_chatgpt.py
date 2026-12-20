@@ -20,6 +20,7 @@ CONTROLS = ((0, 0), (1, 0), (-1, 0), (1, -1), (1, 1),
 REACTION = 3
 DODGE_TICKS = 34
 SHOT_TICKS = 65
+BURST_MARGIN = 135
 
 # Cumulative budgets from the observation, reserving time for protocol I/O and jitter.
 FORECAST_TIME = 0.007
@@ -660,7 +661,7 @@ class Defense:
                 for step in (4, 10, 18):
                     gap = hypot(path[step][0] - x - step * shot["vx"] / self.p.rate,
                                 path[step][1] - y - step * shot["vy"] / self.p.rate)
-                    soft += 0.70 * max(0, 135 - gap)
+                    soft += 0.70 * max(0, BURST_MARGIN - gap)
         return Exposure(contacts, margin, soft, first_likely)
 
 
@@ -750,9 +751,16 @@ class Navigation:
         return length / p.speed[1] + 0.7 * turn_to_drive(pose[2], bearing(pose, first)) / p.turn_step
 
     def weapon_escape(self, pose, enemies, obs):
-        # Slots are hidden. Trust a recent pickup only until a launch is seen.
-        sources = [(e.pose, e.track.item) for e in enemies if e.track.item in ("guided", "burst")
-                   and obs["tick"] - e.track.picked_at <= 150]
+        sources = []
+        for enemy in enemies:
+            kind = enemy.track.item
+            if kind not in ("guided", "burst") or obs["tick"] - enemy.track.picked_at > 150:
+                continue
+            # A burst carrier facing away still needs to turn before firing at us.
+            if (kind == "burst" and distance(pose, enemy.pose) > 2 * self.maze.size
+                    and abs(angle_error(enemy.pose[2], bearing(enemy.pose, pose))) > 0.92):
+                continue
+            sources.append((enemy.pose, kind, False))
         for shot in obs["projectiles"]:
             if shot["kind"] not in ("guided", "burst"):
                 continue
@@ -760,16 +768,23 @@ class Navigation:
             # At close range leave the actual dodge to the existing path search.
             if (86 < hypot(dx, dy) < 370 and dx * shot["vx"] + dy * shot["vy"] > 0
                     and any(e.seat == shot["owner_id"] for e in enemies)):
-                sources.append(((shot["x"], shot["y"]), shot["kind"]))
+                if shot["kind"] == "burst":
+                    # Use the same detonation margin as Defense.evaluate. Recheck
+                    # the new direction after a bounce on the next observation.
+                    time_left = shot["life_ticks"] / self.p.rate
+                    if unit_clearance(shot["x"], shot["y"], shot["vx"] * time_left,
+                                      shot["vy"] * time_left, *pose[:2]) > BURST_MARGIN ** 2:
+                        continue
+                sources.append(((shot["x"], shot["y"]), shot["kind"], True))
         if len(sources) > 1:
-            sources.sort(key=lambda pair: distance(pose, pair[0]))
-        for source, kind in sources:
-            escape = self.cover(pose, source, enemies, kind)
+            sources.sort(key=lambda src: (not src[2], distance(pose, src[0])))
+        for source, kind, incoming in sources:
+            escape = self.cover(pose, source, enemies, kind, incoming=incoming)
             if escape:
                 return escape
         return None
 
-    def cover(self, pose, source, enemies, kind):
+    def cover(self, pose, source, enemies, kind, *, incoming=False):
         """Break sight without trading the escape corridor for a dead end."""
         maze = self.maze
         here, origin = maze.cell(*pose[:2]), maze.cell(*source[:2])
@@ -777,6 +792,9 @@ class Navigation:
         # Guided shots can follow us around bends. Give bursts a smaller range
         # based on maze distance so a wall can keep a distant fight safe.
         if steps[here] > (4 if kind == "burst" else 6):
+            return None
+        # Concede a lost box without abandoning a protected firing position.
+        if kind == "burst" and not maze.clear(*source[:2], *pose[:2], self.p.burst_radius):
             return None
         self.flank = None
         best, score = pose[:2], -float("inf")
@@ -790,12 +808,15 @@ class Navigation:
                     n == here or len(maze.links[n]) == 1 for n in maze.links[node]):
                 exits = 1
             value = (distance(point, source) + 27 * steps[node]
-                     + 9 * exits - 165 * (exits <= 1) - self.danger(point, enemies))
+                     + 9 * exits - 165 * (exits <= 1) - 2 * self.danger(point, enemies))
             if not maze.clear(*source[:2], *point, self.p.bullet_radius):
                 value += 64
             if value > score:
                 best, score = point, value
-        return Route(best, "cover", 1.65)
+        if incoming:
+            return Route(best, "evade", 1.65)
+        # Keep the gun on a nearby target while opening the distance.
+        return Route(best, "cover", 1.25 if kind == "guided" else 0.94)
 
     def box(self, pose, enemies, box, protected=False):
         target = box["x"], box["y"]
@@ -962,6 +983,10 @@ class Driving:
         heading = bearing(pose, destination) if gap > 5 else pose[2]
         lanes = self.lanes(pose, enemies)
         tactical = route.purpose == "duel"
+        if route.purpose in ("cover", "evade") and aim is not None and enemies:
+            target = enemies[0]
+            tactical = (route.purpose == "cover" or target.track.guiding) and (
+                distance(pose, target.pose) < 2 * p.maze.size)
         urgency = hazards.short_range
         horizon = DODGE_TICKS
         plans = []
