@@ -1,177 +1,108 @@
-# TankArena Windows 后台无头批跑方案与部署任务书
+# TankArena v0.17 · Windows 无头批跑部署与验收
 
-> 用途：本文件可直接交给 **Windows 环境下的 Antigravity** 执行。  
-> 核心目标：在**不开浏览器画面**的前提下，后台多核并发运行**定稿版本 + 标准 5 车 + 全新随机迷宫**的正式 AI 对战，**每打完 1 局立刻写入主数据库 `out/tankarena.sqlite3`**，随时可中断退出且不影响已跑完的数据；之后打开浏览器仍能像平时一样在战绩、分析、诊断和无损回放里查看全部模拟局。
+交给 Windows 端执行者。仓库已有 `tankarena.headless_batch`，先验证现有入口。目标是在不打开浏览器的情况下批量运行标准五车 AI 混战，逐局保存，可在数据中心查询、诊断和回放。本文区分程序现状、建议操作和待验证风险。下列并发数为示例，尚未在目标机器上测定。
 
----
+## 1. 运行前检查
 
-## 0. 任务范围与硬性边界
-
-### 要做的事
-- 仅跑 **标准 5 车 AI 混战**（`mode="ai"`、开启道具、v0.17 完整规则、每局全新随机迷宫、严格 `50 ms` 决策时限）。
-- 先探测 Windows 本机 CPU 与单局性能，再**自行决定最稳妥的并发数和每场（`series`）包含的局数**。
-- 实现独立无头批跑入口，**逐局事务提交**进默认主库 `out/tankarena.sqlite3`，数据格式与浏览器对战 100% 一致。
-- 支持中途安全退出（`Ctrl+C`），已入库的对局不受影响、不留僵尸进程。
-- 部署验收完毕后，向用户交付**基于本机实测参数填好的启动 / 停止 / 查看回放指令**。
-
-### 不得做的事
-- **不得修改**裁判物理规则（`tankarena/engine.py`、`tankarena/rules.py`）、策略文件（`bots/*.py`）或破坏现有 `tankarena ui` / `tankarena match` 行为。
-- **不得使用 GPU 加速**：裁判和 5 个 Python 策略全是分支逻辑、射线反弹、寻路与管道 JSON 通信，无大规模矩阵运算，GPU 加速无效甚至更慢。
-- **不得用 Python 多线程（`threading`）硬扛并行计算**：受 GIL 限制，并行多局必须使用**多进程（`multiprocessing` / `ProcessPoolExecutor`）**。
-- **不得让多个工作进程同时直写 SQLite**：必须“多进程只打局，唯一主进程顺序写库”。
-- **不得攒 100 局才一次性落盘**：必须**打完 1 局立刻入库 1 局**，防断电/强退丢进度。
-- **不得破坏现有表结构或字段语义**：保证前端页面与 `tankarena/record_sync.py` 兼容。
-- 批跑期间不得热改 `bots/*.py`；发现策略 `sha256` 变更时，必须新开 `series`，禁止混写入旧场次。
-
----
-
-## 1. 第一阶段：Windows 本机性能探测与并发校准（先测再定方案）
-
-在拍板并发数和场次规划前，先完成以下实测并向用户输出简短报告：
-
-### 1.1 采集硬件与环境信息
-- 确认 Python 3.12 解释器路径与版本（`python --version`、`sys.executable`）。
-- 采集 **CPU 型号、物理核数、逻辑线程数**，判断是否为 **Intel 混合大小核（P-core / E-core）** 架构。
-- 采集可用内存与剩余磁盘空间。
-- 检查 `bots/` 下标准 5 车策略是否齐备、是否有重复或缺失。
-- 提示用户（不擅自修改系统安全设置）：Windows Defender 实时扫描新启动的 Python 子进程及管道可能带来启动开销，若发现单局启动明显偏慢可由用户自行评估是否将仓库目录加入排除项。
-
-### 1.2 单局基线与并发阶梯校准（必做）
-1. **单并发基线（`workers = 1`）**：
-   - 使用实际 5 车定稿策略，在独立临时库或测试 `series` 中试跑 3～5 局（测试完可保留或清理，不要混入脏数据）。
-   - 记录：**平均单局墙钟秒数**（含 Windows 子进程启动开销）、**平均游戏步数**、每辆车的 **`latency_avg_ms` / `latency_p95_ms` / `timeouts`**。
-   - 说明：在参考环境中，v0.17 五车平均 `2,677` 步（`44.6 s`），`Gemini` 平均单步思考 `17.53 ms`（几乎吃满 `16.67 ms` 锁帧），因此 `workers = 1` 时单局只比浏览器略快；**真正的吞吐提速主要来自多核并发**。
-2. **并发阶梯试探（`workers = 2, 3, 4, ...`）**：
-   - 上限保守控制在 `max(1, (物理核数 - 2) // 2)` 到 `物理核数 - 2` 之间探索，至少留出 2 个物理核给 Windows 系统、主进程写库及裁判调度。
-   - 注意：开局 5 车全部存活时，每局内部同时有 5 个子进程突发抢核（整局平均吃核约 `1.8` 核左右，具体以本机实测为准）。
-   - 每个档位试跑小批量（如 `workers * 2` 局），对比：
-     - 实际吞吐量（**局/小时**）
-     - 最慢车（如 `Gemini`、`Claude`、`ChatGPT`）的 **`latency_avg_ms` / `latency_p95_ms`**
-     - **超时率（`timeouts / decisions`）**
-3. **安全并发选定红线**：
-   - 选定**吞吐量最高，且各车平均/P95 延迟与超时率相对 `workers = 1` 没有明显恶化**的最大并发数（经验参考：延迟增幅可控、超时率不出现成倍跳升）。
-   - 若 Intel 混合架构在高并发下把慢车调度到 E-core 引发超时飙升，主动下调 1～2 档并发（**宁慢勿失真**，保证数据真正等价于正式单局）。
-
-### 1.3 输出探测报告
-向用户简明汇报：
-- CPU / 物理核 / 逻辑核 / 是否大小核
-- `workers = 1` vs 各档并发实测表（局/小时、各车平均/P95 延迟、超时率）
-- 最终推荐并发数、预计打完 100 局耗时、挂机 8 小时预计局数
-- 预计磁盘增量（压缩回放通常仅几 KB/局，整库平均约几十 KB/局级别，以本机实测为准）
-
----
-
-## 2. 第二阶段：合理规划“一场（`series`）包含多少局”
-
-先明确两个概念：
-- **物理写入粒度**：**每打完 1 局立刻写入并提交 SQLite 1 次**（永远不变）。
-- **逻辑场次粒度（`rounds_per_series`）**：多少局归进同一场 `series`（影响网页端「历史战绩」列表整齐度、结算节奏、版本变更隔离）。
-
-交由 Windows 的 Antigravity 结合本机测速结果合理选定默认值，原则如下：
-- **不要太小**（如 4 局/场）：挂机一晚会刷出几百条零碎场次，战绩列表难翻。
-- **不要太大**（如 5,000 局/场）：想中途按场查看结算统计、清理某批或同步数据时粒度太粗。
-- **推荐范围**：
-  - 吞吐偏慢（约 `< 200` 局/小时）：每场 **`25～50` 局**；
-  - 吞吐中等或偏快（约 `>= 200` 局/小时）：每场 **`50～100` 局**。
-- **自动滚动开新场**：打满一场（`rounds_per_series`）后自动调用 `history.settle(series_id)` 结算当前场，若仍有剩余配额（或处于持续挂机模式），立刻用新随机种子自动创建下一场继续跑。
-- 支持命令行参数覆写（如 `--rounds-per-series`、`--total-rounds`、`--continuous`、`--workers`），既能按场限量跑，也能无限挂机随时 `Ctrl+C` 停。
-
----
-
-## 3. 第三阶段：实现架构（对齐当前仓库真实接口）
-
-建议新增一个独立模块（例如 `tankarena/headless_batch.py`），**尽量零侵入**现有 `local_play.py` / `match.py` / 前端代码。
-
-### 3.1 必须复用的既有模块与方法
-- **阵容与哈希**：
-  - `tankarena.local_roster.discover(PROJECT_ROOT / "bots")`
-  - `tankarena.local_roster.make_roster(paths, NAMES, "ai", None)`（`NAMES` 位于 `tankarena.local_play`）
-  - `tankarena.local_roster.strategy_path`
-  - 记录每辆车启动时的 `sha256`；每派发新局或开新场前校验，若文件被改动则禁止混入同一 `series`。
-- **规则与局规划**：
-  - `Rules(powerups_enabled=True)`
-  - `tankarena.match.plan_round(series_seed, len(roster), round_number, used_walls)`
-  - **关键防撞要求**：必须由**主进程**顺序分配 `round_number = 1, 2, 3, ...` 并维护 `used_walls` 集合，再把生成好的 `RoundPlan` 派发给工作进程——确保同一场内无重复局号、无重复迷宫。
-- **对局运行与全量采集**：
-  - `tankarena.match.play_round(...)`（**不要**用 `run_match`，它只导出 JSON 且不支持并行池）
-  - 复用 `tankarena.local_play.LocalRound.run`（约第 250–601 行）里的观测、统计、事件、淘汰分类与回放打包逻辑：
-    - `tankarena.analytics.ArenaTopology`
-    - `tankarena.telemetry.Telemetry`、`runtime_label`
-    - `tankarena.replay.pack_replay`
-  - **务必移除**：`step_time = 1 / tps` 睡眠锁帧等待、以及 SSE 实时帧发送（`send("frame", ...)`）。
-  - 如果方便做最小重构，可把 `LocalRound.run` 中与浏览器/帧率无关的统计采集逻辑抽成共用辅助函数供浏览器与无头批跑共同调用，**但必须跑通原有回归测试，保证浏览器对战零退化**；否则也可以在独立模块内严格对齐同一套字段与 `round_stats` / `eliminations` / `events` / `replay` 打包规则。
-- **数据库写入**：
-  - 使用 `tankarena.local_history.LocalHistory(db_path, keep_open=True)`（已内置 `PRAGMA journal_mode = WAL` 与 `PRAGMA busy_timeout = 5000`）：
-    - 开场：`history.create(series_id, "ai", seed, __version__, RULESET, rules.public(), roster)`
-    - 每局结束：`history.save_round(series_id, plan, record, events, kills, deaths, eliminations=eliminations, round_stats=stats, replay=record["replay"])`
-    - 场次结算：`history.settle(series_id)`
-  - 确保 `record["runtime"] = runtime_label()` 和 `record["replay"] = pack_replay(...)` 与浏览器入库完全一致。
-  - 仅作可选轻标识：若想事后辨认哪几场是后台批跑，可另外往 `out/headless_manifest.jsonl` 追加 `series_id`、启动参数与 `workers`（**不要篡改数据库原有 `mode="ai"` 或前端依赖字段**，确保浏览器统计完全将其视作标准 AI 正式局）。
-
-### 3.2 多进程调度与 Windows 兼容要点
-1. **入口保护**：严格放在 `if __name__ == "__main__":` 下（Windows 默认 `spawn` 启动子进程，否则会递归爆进程）。
-2. **数据传递**：传给工作进程的数据（`RoundPlan`、`Rules`、`roster` 脚本路径等）必须可 pickle；如果 `RoundPlan` / `ArenaMap` 直接传有问题，可传种子 + 局号或轻量字典并在子进程还原，**但必须与主进程 `used_walls` 去重结果完全一致**（直接传 `plan` 校验可 pickle 最简单）。
-3. **单写者模型**：
-   - 工作进程只返回打包好的单局结果字典，**绝不接触 SQLite 文件**。
-   - 主进程使用 `as_completed` / 队列，每收到一局结果立刻调用 `history.save_round(...)` 事务落盘，并实时刷新终端进度行（如：场号、局号/场总、全局累计、近 N 局吞吐局/时、平均单局秒数、各车实时超时率、磁盘增量）。
-4. **有序/无序收包**：并行完成顺序可能与 `round_number` 乱序（如第 3 局比第 2 局先打完），这是正常的；因为 `round_number` 已由主进程预先唯一分配，`save_round` 按各自 `plan.number` 入库即可，互不冲突。
-5. **异常隔离**：若某一局工作进程意外异常，记录完整错误日志并避免整个批跑静默挂死；绝不写入残缺半截数据。
-
-### 3.3 中途退出与安全保障（必须可靠）
-- **捕获 `Ctrl+C`（Windows `SIGINT` / `SIGBREAK`）**：
-  1. 立即停止派发新局；
-  2. 提供清晰的停机行为：
-     - **默认快速安全退出**：终止尚未完成局的工作进程及其拉起的 bot 子进程（务必递归清理子进程树，避免 Windows 残留孤儿 `python.exe`），确保主进程正在进行的数据库事务安全结束；
-     - **可选 `--drain-on-stop`**：等待已经在途的几局打完落盘后再退；
-  3. 对当前 `series` 做收尾：若该场已写入 `>= 1` 局，调用 `history.settle(series_id)`（使其在网页端显示为正常已结算场次）；若为 `0` 局，调用 `history.delete_series(series_id)` 清理空壳；
-  4. 关闭 `LocalHistory` 连接，打印本次总结（写入 `series_id` 列表、新增总耗时、成功入库局数、平均延迟与超时率）。
-- **硬断电 / 任务管理器强杀兜底**：
-  - 因 `WAL` 模式 + 每局独立事务提交，强杀前已完成落盘的每一局都完好无损。
-  - 提供可选 `--settle-stale`（仅针对批跑记录里未结算且无在途任务的场次），或在文档里说明也可直接在浏览器中打开对应未结算场次点击结算。
-- **与浏览器同时运行提示**：
-  - 后台批跑时，**可以同时开着浏览器（`tankarena ui --trusted-local --db out/tankarena.sqlite3`）只读查看战绩、分析、回放**（SQLite WAL 支持读写并发）。
-  - 但提醒用户：**批跑期间不要在浏览器里同时开新对局、点压缩数据库或点 GitHub 同步**，以免抢核造成双方超时，或触发写锁/压缩冲突。
-
----
-
-## 4. 第四阶段：部署自检与验收标准
-
-Windows 的 Antigravity 完成部署后，必须逐项完成以下验证并向用户汇报结果：
-
-1. **小批量试跑验收**（使用本机推荐的 `workers`，跑 1 场 6～10 局）：
-   - SQLite 校验：`series`、`rounds`、`entrants`、`events`、`eliminations`、`round_stats`、`replays` 全部有完整记录；无空 `action_blob`；无重复 `round_number` 或重复迷宫。
-   - 性能/公平校验：对比 `workers = 1` 基线，确认各车 `latency_avg_ms` / `latency_p95_ms` / 超时率无明显失真。
-2. **中断安全验收**：
-   - 启动一个更大局数任务（如 20 局），在已入库数局后按 `Ctrl+C` 停止；
-   - 确认 PowerShell / 任务管理器中**无残留后台 `python.exe` 子进程**；
-   - 确认已落盘的局数完整保留、未保存半截脏局、`series` 已正确结算（若 0 局则未留空壳）。
-3. **浏览器真实观感验收**：
-   - 打开 `tankarena ui --trusted-local --db out/tankarena.sqlite3`；
-   - 在浏览器「历史战绩」看到刚才后台跑出的场次；
-   - 打开「无损回放」完整播放至少 1 局后台模拟赛，确认轨迹、子弹、道具、淘汰结算全部正常；
-   - 打开「数据分析 / 诊断」确认统计口径与平时浏览器对战完全一致。
-4. **回归测试**：
-   - 运行相关现有测试（如 `python -B -m unittest tests.test_replay_and_analytics`）确保无回归。
-
----
-
-## 5. 第五阶段：交付给用户的最终启动指令模板
-
-部署与实测完成后，**请把 `<实测推荐值>` 替换成 Windows 本机测出的真实数值**，直接把下面 4 条可直接复制粘贴的 PowerShell 指令交付给用户：
+- 在仓库根目录使用 CPython 3.12，确认运行环境、可用内存、数据库所在卷的剩余空间和程序版本。用当前命令帮助核对选项，不绕过版本检查。
+- 仅由有权运行五份定稿程序的操作者执行。当前入口经 `LocalRound` 启动可信本地进程，无正式赛的隔离沙箱。只运行已确认可信的策略。保持系统防护设置不变。
+- 核对五个席位、名称、文件和预期指纹。文件名不同也可能内容相同。启动后冻结策略、阵容配置、SDK 与裁判，更新前先停机。派发前的文件检查无法消除检查与子进程加载之间的竞态。
+- 主库先做可恢复备份。可在停写后使用对局档案的数据库导出，验证备份可打开。主库同一时间只安排一个批跑实例。校准、故障注入及试跑一律使用独立临时库和独立清单。试跑写进主库也会影响排行、评分与后续同步。
+- 本文所称后台指无画面运行。以下命令仍占用当前 PowerShell，关窗口、注销或系统休眠都不能当作正常停机。
 
 ```powershell
-# 1. 启动后台持续批跑（推荐日常挂机：自动按场滚动结算，每打完 1 局立刻入库）
-python -B -m tankarena.headless_batch --db out/tankarena.sqlite3 --workers <实测推荐并发数> --rounds-per-series <推荐每场局数> --continuous
-
-# 2. 只跑指定总局数（例如定量补样本 / 夜间限量挂机，跑完自动结算退出）
-python -B -m tankarena.headless_batch --db out/tankarena.sqlite3 --workers <实测推荐并发数> --rounds-per-series <推荐每场局数> --total-rounds 200
-
-# 3. 中途退出（在运行批跑的终端里按一次 Ctrl+C 即可安全停机，已跑完的对局全部保留）
-# 若需确认是否还有残留子进程，可检查：
-Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Select-Object ProcessId, CommandLine
-
-# 4. 启动浏览器查看数据库与无损回放（可随时打开查看已入库对局；批跑期间勿同时开战/同步/压缩）
-python -B -m tankarena ui --trusted-local --db out/tankarena.sqlite3 --open
+python --version
+python -B -c "import sys; from tankarena import __version__; from tankarena.rules import RULESET; print(sys.executable, __version__, RULESET)"
+python -B -m tankarena.headless_batch --help
+Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
+Get-PSDrive -PSProvider FileSystem | Select-Object Name, Free
+python -B -m unittest tests.test_headless_batch tests.test_replay_and_analytics
 ```
 
-> 注：如果实际部署时使用了不同的模块名/脚本路径或虚拟环境 Python 路径（如 `.venv\Scripts\python.exe`），请以实际路径替换上述命令并验证可一键运行。
+## 2. 先校准，再决定并发
+
+### 快速筛查
+
+```powershell
+python -B -m tankarena.headless_batch --benchmark --bench-workers 1,2,3 --bench-rounds-per-worker 4
+```
+
+内置校准使用临时库。按输入顺序将首档作为基线，务必从 1 开始。上例依次计划 4、8、12 局，出现警告可能提前结束。校准时各档独立随机选种，CPU 和内存阈值用于档后判断，档内未启用常规派发限制。资源紧张时缩短阶梯。即使打印了推荐值，也要检查每档状态、实际完成数和单车数据。基线失败或告警时暂停排查。
+
+### 同种子复核
+
+短样本易受地图长短、开局碰撞、散热和后台负载影响。用相同的策略版本、种子、局数、优先级及资源限制，比较单并发和候选档。以下脚本建立全新的临时目录，单次比较限一场，因为 `--seed` 仅指定第一场。再换一组种子并对调顺序，确认结果可复现。
+
+```powershell
+$Trial = Join-Path $env:TEMP ("tankarena-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $Trial | Out-Null
+foreach ($Run in @("4399-1","4399-2","8741-2","8741-1")) {
+    $SeedValue, $Workers = $Run.Split("-")
+    python -B -m tankarena.headless_batch --db "$Trial/$Run.sqlite3" --manifest "$Trial/$Run.jsonl" --seed $SeedValue --workers $Workers --rounds-per-series 20 --total-rounds 20 --drain-on-stop
+    if ($LASTEXITCODE -ne 0) { throw "批跑异常，先检查 $Run" }
+}
+```
+
+比较前核对每组对应局号的地图、出生位、道具种子和策略指纹。失败重试、换场或局号缺失时，以实际配对为准。相同种子能复现初始条件，不能保证不同机器或负载下限时决策完全相同。
+
+| 指标 | 计算与判断 |
+| --- | --- |
+| 吞吐量 | 成功提交局数 × 3600 ÷ 整批墙钟秒数。含进程启动、等待和收尾。单局墙钟均值不能直接换算并行吞吐 |
+| 单车响应 | 各车分别报告请求数、计时样本数、按样本加权的平均耗时、各局 P95 的分布、超时次数、待机段、重启和判负。批跑摘要的 P95 为各局 P95 的平均值，网页使用各局 P95 中位位置，两者均非合并所有请求的 P95 |
+| 单车超时 | 新记录按 `sum(timeouts) / sum(requests)` 计算。请求数在 `round_stats.powerup_json` 的 `_metrics.requests`，网页「恢复」按每万次展示。分母缺失或为零记为不可用。当前终端 TO% 用计时样本 `decisions` 作分母，不能当成真实超时率 |
+| 磁盘 | 统计数据库及 WAL、SHM、清单峰值和关闭连接后净增量。回放压缩字节仅占一部分。留足临时文件和备份空间，按剩余空间设置有限任务 |
+| 环境 | 记录 CPU、物理核、逻辑线程、可用内存、优先级、程序和策略指纹。拓扑探测不确定时标为未知。每个并行局都有独立裁判工作进程和最多五个并发策略席位 |
+
+**选档原则**　先排除运行失败、资源告警和反复出现单车退化的档位。若某车基线零超时而候选反复超时，或延迟尾部逼近 50 ms，降低并发并复测。吞吐接近时取较低档。短测不足以分辨时扩大样本或沿用单并发。CPU 限制只控制新任务派发，空闲时还有首局例外，不保证实时占用上限。不要据核数或历史平均耗时直接推算最优并发。
+
+## 3. 启动、查看与停止
+
+通过验收后才写主库。下例以保守的单并发、每场 50 局演示。按校准结果设置变量。每场局数影响归档与结算，逐局提交不变。若要模拟四局赛制，设为 4。每场使用独立种子并在场内去重迷宫，不承诺跨场永不重复。
+
+```powershell
+$Workers = 1
+$PerSeries = 50
+$BatchArgs = @("--db","out/tankarena.sqlite3","--manifest","out/headless_manifest.jsonl","--workers",$Workers,"--rounds-per-series",$PerSeries,"--drain-on-stop")
+# 三种启动方式任选一条，首次建议有限局数
+python -B -m tankarena.headless_batch @BatchArgs --total-rounds 200
+# python -B -m tankarena.headless_batch @BatchArgs --max-minutes 480
+# python -B -m tankarena.headless_batch @BatchArgs --continuous
+```
+
+- **正常停机**　上述命令带 `--drain-on-stop`。第一次 Ctrl+C 停派，等待在途局完成并写库后收尾。到达 `--max-minutes` 也会等待在途局，实际结束可能晚于设定时间。持续模式需另行监测磁盘和负载。
+- **快速中断**　再次 Ctrl+C，或未带该选项时第一次 Ctrl+C，会尝试终止工作进程并收取队列中可读的结果。尚未提交的局可能丢失，已分配局号可能有空缺。不要以最大局号代替已保存数。只核查本次进程树，禁止按名称批量结束所有 Python 进程。
+- **查看**　在另一个终端运行下列命令。查看历史记录无需 `--trusted-local`。UI 仍有写操作，不能视为只读连接。运行中只浏览，避免开赛、续局、结算、删除、压缩、同步以及高负载回放。校准期关闭 UI。
+
+```powershell
+python -B -m tankarena ui --db out/tankarena.sqlite3 --open
+```
+
+## 4. 异常恢复与实现边界
+
+当前流程见 `tankarena/headless_batch.py`、`local_play.py`、`local_history.py`。维护时复用已有入口，保留协议、计时、策略、表结构、事件含义与回放格式。
+
+1. 主进程按局号调用 `plan_round`，由地图生成逻辑更新场内去重集合。工作进程通过 spawn 接收完整计划，调用 `LocalRound(throttle=False, emit_frames=False)`。只关闭观战等待和帧发送，保留决策时限及异常恢复逻辑。不要复制一套裁判或统计逻辑。
+2. 主进程收到完整结果后调用 `save_round` 逐局提交，完成顺序可以不同于局号。当前工作进程失败最多重试一次，连续失败达到四次会中止。数据库忙锁重试有上限。写库失败、空间不足或进度长期停滞要查明原因，核对库内实际结果，不能只看进程退出码。
+3. SQLite 当前配置为 WAL 和 `synchronous=NORMAL`。工作进程完成、消息入队、事务提交与断电后可恢复是不同阶段。不能承诺突然断电后零损失。异常后先停止写入，保留库文件及其伴随文件，备份并检查完整性。不要手动删除 WAL。
+4. 确认原批跑进程和子进程均已退出。核对清单中的场次、进程、启动时间和目标库。以下命令会修改数据库，仅在确认需要恢复后单独执行。清单会记录启动参数，勿在参数中放置凭据。
+
+```powershell
+python -B -m tankarena.headless_batch --db out/tankarena.sqlite3 --manifest out/headless_manifest.jsonl --settle-stale
+```
+
+恢复仅处理清单中可识别、未结算且原进程已不在的场次。有记录则结算，空场删除。它不会补跑缺局、还原未提交结果或自动续跑原配额。清单缺失、PID 复用或场次归属不明时先人工核实。启动新批次前按数据库已保存数重新计算剩余量。
+
+### 待验证的可靠性风险
+
+- 工作进程重建后可复用 worker ID。当前 `_handle_result` 在核对局号前就清除在途状态，且只检查场次。应测试同场旧结果迟到的情形。若可复现，修复时应先核对场次、局号和派发代次，再修改槽位并写库。
+- 工作进程存活却长期无结果时，死亡检测未必能发现。监测最长在途墙钟时间和最后提交时间，记录诊断信息。避免用游戏时间的 3 分钟直接强杀正常慢局。
+- 策略变化会触发停派、排空及换场，但不能证明在途进程加载了原文件。发现变更应暂停并单独核实受影响场次。对版本一致性有硬要求时，在运行前准备受控、不可热改的定稿环境。
+
+## 5. 验收与交付
+
+所有故障演练只在临时目录进行。以下检查有失败项时先报告，停止向主库写入新样本。
+
+- **正常与跨场**　例如每场 4 局、总计 9 局。验证三场分别保存 4、4、1 局，均已结算。每局恰有五份席位和统计、一份非空压缩回放。事件与淘汰按实际发生核对，允许合法零击杀、零淘汰和无人得分。场内局号和墙体布局唯一。
+- **一致性**　对验收局逐一执行 `reconstruct_round` 并核对 `verified`、步数和结果。用脚本化动作对照浏览器与无头模式。动作、结算、事件和回放应一致，机器计时不要求相等。另在浏览器实际播放至少一局并查看排行、档案和诊断。
+- **停止与恢复**　覆盖首局提交前停机、部分完成、乱序返回、正常排空、快速停止、异常退出和重复恢复。核对每局关联记录、无重复写入、无孤儿进程、无误结算其他场次。临时库执行 `PRAGMA integrity_check` 与 `PRAGMA foreign_key_check`。
+- **交付**　列出 Windows 实测环境、各档吞吐与每车超时、可用并发、每场局数、磁盘预算及估算范围。附填好本机参数的定量、限时、持续、停止、查看和恢复步骤。明确区分实测结果、估算和未验证项目。
