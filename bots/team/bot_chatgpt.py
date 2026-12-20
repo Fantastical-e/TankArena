@@ -78,17 +78,18 @@ class Maze:
             ((col + 0.5) * self.size, (row + 0.5) * self.size)
             for row in range(self.rows) for col in range(self.cols)
         ]
-        self.local = []
+        # Two conservative windows for short movements and longer ray prefixes.
+        def windows(limit):
+            reach = self.size * 0.5 + limit
+            for x, y in self.centers:
+                nearby = Walls((), width)
+                nearby.rectangles = [r for r in self.walls.rectangles
+                                     if r[0] <= x + reach and r[2] >= x - reach
+                                     and r[1] <= y + reach and r[3] >= y - reach]
+                yield nearby
+        self.local = list(windows(48))
+        self.medium = list(windows(136))
         self.faces = []
-        for x, y in self.centers:
-            reach = self.size * 0.5 + 48
-            local = Walls((), width)
-            local.rectangles = [
-                rect for rect in self.walls.rectangles
-                if rect[0] <= x + reach and rect[2] >= x - reach
-                and rect[1] <= y + reach and rect[3] >= y - reach
-            ]
-            self.local.append(local)
         for left, top, right, bottom in self.walls.rectangles:
             if right - left >= bottom - top:
                 self.faces.append((True, top, bottom, left, right))
@@ -122,8 +123,18 @@ class Maze:
         return row * self.cols + col
 
     def sweep(self, x, y, dx, dy, radius):
-        walls = self.local[self.cell(x, y)] if max(abs(dx), abs(dy)) + radius + EPS < 48 else self.walls
-        return walls.sweep(x, y, dx, dy, radius)
+        span = max(abs(dx), abs(dy))
+        cell = self.cell(x, y)
+        if span + radius < 48:
+            return self.local[cell].sweep(x, y, dx, dy, radius)
+        if span + radius < 136:
+            return self.medium[cell].sweep(x, y, dx, dy, radius)
+        # A nearby wall terminates most long rays. Scale the hit back to full length.
+        ratio = 120 / span
+        hit = self.medium[cell].sweep(x, y, dx * ratio, dy * ratio, radius)
+        if hit and hit.fraction < 1 - EPS:
+            return type(hit)(hit.fraction * ratio, hit.normals)
+        return self.walls.sweep(x, y, dx, dy, radius)
 
     def clear(self, x, y, xx, yy, radius):
         # The endpoints only need nearby rectangles even for a long line of sight.
@@ -388,7 +399,10 @@ class Opponents:
             if track.shield and track.item == "shield":
                 track.item = None
             for shot in new:
-                if shot["owner_id"] != seat or shot["kind"] == "frag":
+                if shot["owner_id"] != seat:
+                    continue
+                # A burst can detonate before its parent appears in an observation.
+                if shot["kind"] == "frag" and track.item != "burst":
                     continue
                 track.item = None
                 if shot["kind"] == "bullet":
@@ -508,7 +522,7 @@ class Defense:
             kind = shot["kind"]
             gap = hypot(shot["x"] - pose[0], shot["y"] - pose[1])
             if kind == "guided":
-                if shot["owner_id"] != self.seat and gap < 210:
+                if shot["owner_id"] != self.seat and gap < 290:
                     guided.append(shot)
                 continue
             if kind == "burst" and gap < 260:
@@ -575,7 +589,7 @@ class Defense:
         radius = p.radius + p.bullet_radius
         node = self.turn_cache.setdefault(shot["id"], {})
         nearest = 300
-        for step in range(1, min(len(path) - 1, shot["life_ticks"], 28) + 1):
+        for step in range(1, min(len(path) - 1, shot["life_ticks"], DODGE_TICKS) + 1):
             xx, yy, _ = path[step]
             tx, ty, _ = path[min(step + lead, len(path) - 1)]
             err = angle_error(angle, atan2(ty - y, tx - x))
@@ -629,7 +643,14 @@ class Defense:
                 first_likely = min(first_likely or step, step)
             soft += max(0, self.p.radius + 6 - gap) * 5 / step
         for shot in hazards.guided:
-            for lead, weight in ((0, 0.65), (5, 0.35)):
+            # At range, run for cover. Up close, force a turn the missile cannot make.
+            origin = shot["x"], shot["y"]
+            escape = path[16]
+            if distance(origin, path[0]) > 95:
+                soft += max(0, 330 - distance(origin, escape)) * 0.55
+                if self.p.maze.clear(*origin, *escape[:2], self.p.bullet_radius):
+                    soft += 35
+            for lead, weight in ((0, 0.55), (8, 0.45)):
                 hit, risk = self.pursuit(path, shot, lead)
                 soft += weight * risk
                 if hit and (not first_likely or hit < first_likely):
@@ -640,7 +661,7 @@ class Defense:
                 for step in (4, 10, 18):
                     gap = hypot(path[step][0] - x - step * shot["vx"] / self.p.rate,
                                 path[step][1] - y - step * shot["vy"] / self.p.rate)
-                    soft += 0.35 * max(0, 105 - gap)
+                    soft += 0.70 * max(0, 135 - gap)
         return Exposure(contacts, margin, soft, first_likely)
 
 
@@ -690,7 +711,7 @@ class Navigation:
                 total += 28
         return total
 
-    def waypoint(self, pose, target, enemies):
+    def waypoint(self, pose, target, enemies, race=False):
         maze, radius = self.maze, self.p.radius
         if maze.clear(*pose[:2], *target[:2], radius):
             return target[:2]
@@ -712,6 +733,11 @@ class Navigation:
                 node = options[0]
             point = maze.centers[node]
             if not maze.clear(*pose[:2], *point, radius):
+                if race:
+                    for u in (0.7, 0.45, 0.23):
+                        bend = (best[0] + u * (point[0] - best[0]), best[1] + u * (point[1] - best[1]))
+                        if maze.clear(*pose[:2], *bend, radius + 0.1):
+                            return bend
                 break
             best = point
         return best
@@ -724,17 +750,71 @@ class Navigation:
             length = distance(pose, target)
         return length / p.speed[1] + 0.7 * turn_to_drive(pose[2], bearing(pose, first)) / p.turn_step
 
-    def box(self, pose, enemies, box):
+    def weapon_escape(self, pose, enemies, obs):
+        # Slots are hidden. Trust a recent pickup only until a launch is seen.
+        sources = [(e.pose, e.track.item) for e in enemies if e.track.item in ("guided", "burst")
+                   and obs["tick"] - e.track.picked_at <= 150]
+        for shot in obs["projectiles"]:
+            if shot["kind"] not in ("guided", "burst"):
+                continue
+            dx, dy = pose[0] - shot["x"], pose[1] - shot["y"]
+            # At close range leave the actual dodge to the existing path search.
+            if (86 < hypot(dx, dy) < 370 and dx * shot["vx"] + dy * shot["vy"] > 0
+                    and any(e.seat == shot["owner_id"] for e in enemies)):
+                sources.append(((shot["x"], shot["y"]), shot["kind"]))
+        if len(sources) > 1:
+            sources.sort(key=lambda pair: distance(pose, pair[0]))
+        for source, kind in sources:
+            escape = self.cover(pose, source, enemies, kind)
+            if escape:
+                return escape
+        return None
+
+    def cover(self, pose, source, enemies, kind):
+        """Break sight without trading the escape corridor for a dead end."""
+        maze = self.maze
+        here, origin = maze.cell(*pose[:2]), maze.cell(*source[:2])
+        steps = maze.distances[origin]
+        # Guided shots can follow us around bends. Give bursts a smaller range
+        # based on maze distance so a wall can keep a distant fight safe.
+        if steps[here] > (4 if kind == "burst" else 6):
+            return None
+        self.flank = None
+        best, score = pose[:2], -float("inf")
+        for node in (here, *maze.links[here]):
+            point = maze.centers[node]
+            if not maze.clear(*pose[:2], *point, self.p.radius):
+                continue
+            exits = len(maze.links[node])
+            # Also avoid backing down the neck of a two-cell cul-de-sac.
+            if node != here and exits == 2 and all(
+                    n == here or len(maze.links[n]) == 1 for n in maze.links[node]):
+                exits = 1
+            value = (distance(point, source) + 27 * steps[node]
+                     + 9 * exits - 165 * (exits <= 1) - self.danger(point, enemies))
+            if not maze.clear(*source[:2], *point, self.p.bullet_radius):
+                value += 64
+            if value > score:
+                best, score = point, value
+        return Route(best, "cover", 1.65)
+
+    def box(self, pose, enemies, box, protected=False):
         target = box["x"], box["y"]
         arrival = self.arrival(pose, target)
+        others = [self.arrival(enemy.pose, target) for enemy in enemies if not enemy.track.item]
+        rival = min(others, default=arrival + 60)
+        delay = arrival - rival
+        # Races within a few moves remain worth contesting. A late arrival
+        # otherwise takes us straight into the winner's launch corridor.
+        if (not protected and box["kind"] in ("guided", "burst")
+                and rival < min(42, box["life_ticks"]) and delay > 14):
+            return self.cover(pose, target, enemies, box["kind"])
         if arrival >= box["life_ticks"] - 3:
             return None
-        others = [self.arrival(enemy.pose, target) for enemy in enemies if not enemy.track.item]
-        delay = arrival - min(others, default=arrival + 60)
         value = {"laser": 102, "shield": 110, "burst": 68, "guided": 95}[box["kind"]]
         if delay < 52 and (arrival < 18 or
                 0.08 * arrival + 1.12 * max(0, delay + 5) + 0.74 * self.danger(target, enemies) < value):
-            return Route(self.waypoint(pose, target, enemies), "box", 1.67)
+            return Route(self.waypoint(pose, target, enemies, race=True), "box", 2.45)
         return None
 
     def sidestep(self, pose, enemy, enemies, tick, retreat):
@@ -774,11 +854,15 @@ class Navigation:
         target = enemy.pose
         gap = distance(pose, target)
         direct = gap < 300 and self.maze.clear(*pose[:2], *target[:2], 0)
-        if me["item"] is None and obs["boxes"] and not (direct and gap < 95):
-            box = self.box(pose, enemies, obs["boxes"][0])
+        shield = me["shield_ticks"] > 16 or me["item"] == "shield"
+        if not shield and me["item"] != "laser":
+            escape = self.weapon_escape(pose, enemies, obs)
+            if escape:
+                return escape
+        if me["item"] is None and obs["boxes"] and not (direct and gap < 65):
+            box = self.box(pose, enemies, obs["boxes"][0], shield)
             if box:
                 return box
-        shield = me["shield_ticks"] > 16 or me["item"] == "shield"
         exposed = abs(angle_error(target[2], bearing(target, pose))) < 0.92
         vulnerable = (obs["guided_projectile"] is not None or obs["burst_projectile"] is not None
                       or (not me["ammo"] and not me["item"])
@@ -1059,6 +1143,16 @@ class Gunnery:
         limit = p.laser_bounces if laser else p.bullet_bounces
         return tuple(p.legs(muzzle, velocity, length, radius, 0, limit))
 
+    def reachable(self, legs, enemy, radius, delay=0):
+        """Cull segments outside the reachable disk shared by every prediction."""
+        x, y, _ = enemy.pose
+        speed = self.p.speed[1]
+        for leg in legs:
+            dt = leg.end - leg.start
+            reach = radius + speed * (ceil(leg.end) + delay)
+            if unit_clearance(leg.x, leg.y, dt * leg.vx, dt * leg.vy, x, y) <= reach * reach + EPS:
+                yield leg
+
     def first_hit(self, legs, path, radius, laser, delay, owner=False):
         if laser:
             xx, yy = path[min(len(path) - 1, delay + 1)][:2]
@@ -1085,9 +1179,14 @@ class Gunnery:
         reach = (self.p.bullet_step + self.p.speed[1]) * SHOT_TICKS + 45
         for enemy in enemies:
             if laser or distance(pose, enemy.pose) <= reach:
-                times = [self.first_hit(legs, branch.path, radius, laser, delay)
+                near = legs if laser else tuple(self.reachable(legs, enemy, radius, delay))
+                if not near:
+                    continue
+                times = [self.first_hit(near, branch.path, radius, laser, delay)
                          for branch in enemy.branches]
                 possibilities.append((enemy, times))
+        if not possibilities:
+            return ShotRating()
         self_hit = self.first_hit(legs, own_path, radius, laser, 0, owner=True)
         # Each opponent has its own distribution of future paths. A hit only counts
         # if no other tank intercepted that ray earlier. Exact ties hit both.
@@ -1142,8 +1241,12 @@ class Gunnery:
             for enemy in enemies[:2]:
                 if distance(origin, enemy.pose) > 335:
                     continue
+                radius = p.radius + p.bullet_radius
+                near = tuple(self.reachable(legs, enemy, radius))
+                if not near:
+                    continue
                 for index, branch in enumerate(enemy.branches):
-                    hit = self.first_hit(legs, branch.path, p.radius + p.bullet_radius, False, 0)
+                    hit = self.first_hit(near, branch.path, radius, False, 0)
                     key = enemy.seat, index
                     if hit != float("inf"):
                         result[key] = min(impact_tick(hit), result.get(key, float("inf")))
@@ -1204,22 +1307,23 @@ class Gunnery:
             return self.aim if self.aim is not None else fallback
         if perf_counter() >= deadline:
             return fallback
-        self.aim_target, self.aim_laser, self.refresh_at = enemy.seat, laser, tick + 6
+        self.aim_target, self.aim_laser, self.refresh_at = enemy.seat, laser, tick + (2 if laser else 6)
 
         angle = pose[2]
-        options = [angle, direct, bearing(pose, enemy.pose)]
-        if self.aim is not None:
-            options.append(self.aim)
-        options.extend(self.bank_angles(pose, enemy, laser))
-        for offset in (0.10, 0.25, 0.48, 0.8, 1.15):
-            options.extend((angle + offset, angle - offset))
         if laser:
-            options.extend((angle + 1.7, angle - 1.7, angle + pi))
-        offsets = dict.fromkeys(round(angle_error(angle, other) / p.turn_step) for other in options)
+            offsets = [0] + [sign * i for i in range(1, 13) for sign in (1, -1)]
+        else:
+            options = [angle, direct, bearing(pose, enemy.pose)]
+            if self.aim is not None:
+                options.append(self.aim)
+            options.extend(self.bank_angles(pose, enemy, laser))
+            for offset in (0.10, 0.25, 0.48, 0.8, 1.15):
+                options.extend((angle + offset, angle - offset))
+            offsets = list(dict.fromkeys(round(angle_error(angle, a) / p.turn_step) for a in options))[:15]
         best, best_value = fallback, 0.09
         standing = [pose] * (DODGE_TICKS + 1)
-        for index, steps in enumerate(offsets):
-            if index >= 15 or perf_counter() >= deadline:
+        for steps in offsets:
+            if perf_counter() >= deadline:
                 break
             heading = angle + steps * p.turn_step
             rating = self.score((*pose[:2], heading), standing, enemies, laser, {},
@@ -1298,7 +1402,10 @@ class Pilot:
         horizon = min(20, life)
         predicted = enemy.branches[0].path
         if direct:
-            lead = min(16, round(distance(pose, waypoint) / p.missile_step))
+            # A distant terminal heading rewards circling past a near interception.
+            travel = distance(pose, waypoint) / p.missile_step
+            horizon = min(horizon, max(6, ceil(travel)))
+            lead = min(16, round(travel))
             point = predicted[lead]
             if maze.clear(*pose[:2], *point[:2], p.bullet_radius + 1):
                 waypoint = point
@@ -1476,7 +1583,7 @@ class Strategy:
             # A held shield occupies the trigger. Activate on approach to unlock normal shots.
             danger = (best.exposure.contacts or best.exposure.first_likely or
                       any(e.track.item == "laser" and distance(e.pose, best.path[0]) < 440 for e in enemies))
-            return best, bool(not shield and (gap < 265 or danger))
+            return best, bool(not shield and (gap < 265 or obs["boxes"] or danger))
         if kind == "guided":
             return self.pilot.launch(plans, enemies, shield)
         if kind == "burst":
@@ -1531,7 +1638,7 @@ class Strategy:
             route = self.navigation.plan(pose, me, enemies, obs)
             if route.purpose == "press" and kind not in ("guided", "laser"):
                 aim = bearing(pose, target.pose)
-            elif route.purpose == "advance" and kind not in ("guided", "laser"):
+            elif route.purpose == "box" or (route.purpose == "advance" and kind not in ("guided", "laser")):
                 aim = None
             elif kind == "guided" and not guided and not burst:
                 point = self.p.maze.waypoint(pose, target.pose, self.p.bullet_radius + 5)
