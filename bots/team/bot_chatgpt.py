@@ -530,7 +530,9 @@ class Defense:
                 bursts.append(shot)
             speed = p.frag_step if kind == "frag" else p.burst_step if kind == "burst" else p.bullet_step
             soon = (gap - p.radius - 16) / (speed + p.speed[1])
-            if soon <= min(DODGE_TICKS, shot["life_ticks"]):
+            # A parent can expire out of reach while its fragments can still hit us.
+            if (soon <= min(DODGE_TICKS, shot["life_ticks"])
+                    or kind == "burst" and shot["life_ticks"] < DODGE_TICKS):
                 ranked.append((soon, shot["id"], shot))
         ranked.sort()
         incomplete = False
@@ -893,6 +895,12 @@ class Navigation:
             cover = self.sidestep(pose, enemy, enemies, tick, True)
             if cover:
                 return cover
+        if (direct and gap < 170 and not shield and exposed and not enemy.track.guiding
+                and abs(angle_error(pose[2], bearing(pose, target))) > 0.92):
+            # Buy a turn before backing into a gun that already bears on us.
+            away = (pose[0] - target[0]) / max(gap, 1), (pose[1] - target[1]) / max(gap, 1)
+            point = pose[0] + away[0] * self.maze.size, pose[1] + away[1] * self.maze.size
+            return Route(point, "duel", 1.38)
         if (not vulnerable and tick - enemy.track.anchored_at >= 76
                 and tick - enemy.track.last_shot >= 70):
             # Do not keep retreating behind the same corner without getting a shot.
@@ -1328,6 +1336,11 @@ class Gunnery:
             return None
         direct = bearing(pose, self.lead(pose, enemy, laser))
         fallback = direct if p.maze.clear(*pose[:2], *enemy.pose[:2], p.bullet_radius) else None
+        if not laser and fallback is not None and gap < 175:
+            if abs(angle_error(pose[2], bearing(pose, enemy.pose))) > 0.80:
+                return bearing(pose, enemy.pose)
+            if gap < 100:
+                return direct
         if tick < self.refresh_at and self.aim_target == enemy.seat and self.aim_laser == laser:
             return self.aim if self.aim is not None else fallback
         if perf_counter() >= deadline:
@@ -1517,8 +1530,15 @@ class Burst:
     def detonate(self, shot, plans, enemies, shield, deadline):
         p = self.p
         point = shot["x"], shot["y"]
-        nearest = min(distance(point, e.pose) for e in enemies)
+        target = min(enemies, key=lambda e: distance(point, e.pose))
+        nearest = distance(point, target.pose)
         best = plans[0]
+        # Let the parent close the gap while it still has a clear approach.
+        if 55 < nearest < 300 and shot["life_ticks"] > 3:
+            dx, dy = target.pose[0] - point[0], target.pose[1] - point[1]
+            if (dx * shot["vx"] + dy * shot["vy"] > 0.45 * nearest * p.burst_step * p.rate
+                    and p.maze.clear(*point, *target.pose[:2], p.burst_radius)):
+                return best, False
         own = distance(point, best.path[0])
         # Free the trigger before a stray parent comes back into our own corridor.
         discard = own > 155 and shot["life_ticks"] < p.burst_life - 32
