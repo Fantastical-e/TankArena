@@ -10,7 +10,7 @@ from bots import bot_chatgpt as baseline
 import solo_aim
 import solo_cover
 import solo_dry
-import solo_spacing
+import solo_spacing, solo_quick, solo_combo, solo_reserve
 
 class Tests(TestCase):
     @classmethod
@@ -71,9 +71,23 @@ class Tests(TestCase):
             if active:
                 self.assertGreaterEqual(sum(m.through[n] for n in m.links[idx]),2)
 
+    def test_low_ammo(self):
+        s=solo_combo.Strategy(self.init)
+        baseline_bot=baseline.Strategy(self.init)
+        rating=baseline.ShotRating(0.52,0,0,0.21)
+        for ticks in (0,1,14,15,42):
+            for ammo in (1,2,4):
+                me=dict(ammo=ammo,regen_ticks=ticks,reload_ticks=150,active_projectiles=0)
+                base=baseline_bot.shot_value(me,rating,0,100)
+                actual=s.shot_value(me,rating,0,100)
+                if 1<=ticks<=14 and ammo<=2:
+                    self.assertGreater(actual,base)
+                else:
+                    self.assertEqual(actual,base)
+
     def test_unchanged_pilot(self):
         import inspect
-        for m in [solo_aim,solo_spacing,solo_cover,solo_dry]:
+        for m in [solo_aim,solo_spacing,solo_cover,solo_dry,solo_quick,solo_combo,solo_reserve]:
             for name in ['Pilot','Defense','Gunnery']:
                 self.assertEqual(inspect.getsource(getattr(m,name)),inspect.getsource(getattr(baseline,name)))
 

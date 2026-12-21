@@ -97,7 +97,7 @@ if __name__=='__main__':
     db.row_factory = sqlite3.Row
     data = []
     for batch in sys.argv[1:]:
-        if batch in ('burst','dry','cover'):
+        if batch in ('burst','dry','cover','ammo'):
             screening(batch)
         else:
             data.extend(aggregate(db,batch))

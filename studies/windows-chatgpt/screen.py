@@ -12,12 +12,12 @@ from tankarena.lab import DEFAULT_DB, LocalHistory
 from tankarena.replay import Game, arena_from_dict, rules_from_dict, unpack_replay, decode_action
 from tankarena.protocol import Action
 from bots import bot_chatgpt as current
-import solo_spacing, solo_aim, solo_dry, solo_cover
+import solo_spacing, solo_aim, solo_dry, solo_cover, solo_reserve, solo_quick
 
 def original(streams, tick):
     return {s:decode_action(buf[tick]) for s,buf in enumerate(streams) if tick < len(buf)}
 
-def trial(game, init, warm, streams, stop, module):
+def trial(game, init, warm, streams, stop, module, mode):
     g = copy.deepcopy(game)
     bot = module.Strategy(init)
     bot.opponents = copy.deepcopy(warm)
@@ -34,6 +34,9 @@ def trial(game, init, warm, streams, stop, module):
                 action = Action(**bot.decide(obs))
                 r['ms'] += (time.perf_counter()-begin)*1000
                 r['decisions'] += 1
+                if mode=='ammo':
+                    me = next(a for a in obs['tanks'] if a['id']==seat)
+                    r['empty'] = r.get('empty',0) + int(me['ammo']==0)
                 due = t + action.hold_ticks
                 r['dry'] += int(any(getattr(tr,'dry_window',False) for tr in bot.opponents.tracks.values()))
                 r['shots'] += int(action.fire)
@@ -68,6 +71,11 @@ def screen(history,sid,seat,mode):
             go = me['item']=='burst'
             variants = [current,solo_spacing,solo_aim]
             length = 360
+        elif mode=='ammo':
+            go = 0<me['ammo']<=3 and not me['item'] and not obs['guided_projectile'] and not obs['burst_projectile'] and any(
+                a['id']!=seat and dist((a['x'],a['y']),(me['x'],me['y']))<185 for a in obs['tanks'])
+            variants = [current,solo_reserve,solo_quick]
+            length = 150
         elif mode=='cover':
             go = any(a['kind']=='guided' and a['owner_id']!=seat and
                      dist((a['x'],a['y']),(me['x'],me['y']))<360 for a in obs['projectiles'])
@@ -82,14 +90,14 @@ def screen(history,sid,seat,mode):
         if go:
             stop = min(g.tick+length,replay['ticks'])
             return dict(series=sid,seat=seat,tick=g.tick,horizon=stop-g.tick,
-                        arms={m.__name__:trial(g,init,warm,streams,stop,m) for m in variants})
+                        arms={m.__name__:trial(g,init,warm,streams,stop,m,mode) for m in variants})
         if g.tick % 2 == 0:
             warm.observe(obs)
         g.step(original(streams,g.tick))
 
 if __name__=='__main__':
     mode,limit = sys.argv[1:]
-    assert mode in ('burst','dry','cover')
+    assert mode in ('burst','dry','cover','ammo')
     output = Path(__file__).with_name(mode+'.jsonl')
     done = {json.loads(line)['series'] for line in output.read_text().splitlines()} if output.exists() else set()
     with LocalHistory(DEFAULT_DB,lab=True,keep_open=True) as history:

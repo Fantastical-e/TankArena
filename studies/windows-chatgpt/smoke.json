@@ -1,0 +1,134 @@
+[
+  {
+    "variant": "combo",
+    "sha256": "6c53aa03d0c21fcf68efca2f8a13f557ee470735d5b602a459ac573efe5a0985",
+    "seed": 4399,
+    "ruleset": "0.17",
+    "rounds": [
+      {
+        "round": 1,
+        "map_seed": 6221977121269154160,
+        "item_seed": 18133866381655339973,
+        "spawns": [
+          [
+            120.0,
+            200.0,
+            0.0
+          ],
+          [
+            600.0,
+            280.0,
+            0.0
+          ]
+        ],
+        "forfeits": {},
+        "result": {
+          "tick": 243,
+          "reason": "last_survivor",
+          "scores": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "states": [
+            "eliminated",
+            "alive"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "variant": "quick",
+    "sha256": "6bc23b5c3aeca4686fa5e026ddf0ae23cf42d2c2d187d1ae4f2ccae56dae4dbd",
+    "seed": 4399,
+    "ruleset": "0.17",
+    "rounds": [
+      {
+        "round": 1,
+        "map_seed": 6221977121269154160,
+        "item_seed": 18133866381655339973,
+        "spawns": [
+          [
+            120.0,
+            200.0,
+            0.0
+          ],
+          [
+            600.0,
+            280.0,
+            0.0
+          ]
+        ],
+        "forfeits": {},
+        "result": {
+          "tick": 243,
+          "reason": "last_survivor",
+          "scores": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "states": [
+            "eliminated",
+            "alive"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "variant": "spacing",
+    "sha256": "31feefaa65f1c46dfd928915a30658b47a9e17aedc7d3f14fdb2d0dfcba2de18",
+    "seed": 4399,
+    "ruleset": "0.17",
+    "rounds": [
+      {
+        "round": 1,
+        "map_seed": 6221977121269154160,
+        "item_seed": 18133866381655339973,
+        "spawns": [
+          [
+            120.0,
+            200.0,
+            0.0
+          ],
+          [
+            600.0,
+            280.0,
+            0.0
+          ]
+        ],
+        "forfeits": {},
+        "result": {
+          "tick": 243,
+          "reason": "last_survivor",
+          "scores": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "states": [
+            "eliminated",
+            "alive"
+          ]
+        }
+      }
+    ]
+  }
+]

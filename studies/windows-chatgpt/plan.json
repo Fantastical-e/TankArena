@@ -41,5 +41,158 @@
     ],
     "rounds": 20,
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-cover-01 --seed win-screen-cover-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_cover.py --trusted-local --limit 2"
+  },
+  "win-reserve-01": {
+    "hypothesis": "Hold low ammo until urgent or 18 ticks to regen",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-reserve-01 --seed win-screen-reserve-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_reserve.py --trusted-local --limit 2"
+  },
+  "win-quick-01": {
+    "hypothesis": "Relax cost in last 14 ticks before regen with near hit",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quick-01 --seed win-screen-quick-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_quick.py --trusted-local --limit 2"
+  },
+  "win-spacing-a-01": {
+    "hypothesis": "Frozen spacing vs 32bf1201, a",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacing-a-01 --seed win-spacing-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_spacing.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-spacing-b-01": {
+    "hypothesis": "Frozen spacing vs 32bf1201, b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacing-b-01 --seed win-spacing-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_spacing.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-spacing-duel-01": {
+    "hypothesis": "Frozen spacing vs 32bf1201, duel",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacing-duel-01 --seed win-spacing-duel-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_spacing.py --trusted-local --limit 100"
+  },
+  "win-spacing-paired-01": {
+    "hypothesis": "Frozen spacing vs 32bf1201, paired",
+    "rounds": 100,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacing-paired-01 --seed win-spacing-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_spacing.py --trusted-local --limit 200"
+  },
+  "win-combo-01": {
+    "hypothesis": "Burst spacing and near refill opportunities",
+    "rounds": 20,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-combo-01 --seed win-screen-combo-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_combo.py --trusted-local --limit 2"
+  },
+  "win-spacing-team-01": {
+    "hypothesis": "2v2 mirror smoke test spacing",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacing-team-01 --seed win-spacing-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_spacing.py --bot Red=out/chatgpt-research/windows/team_spacing.py --bot Blue=out/chatgpt-research/windows/team_spacing.py --bot Blue=out/chatgpt-research/windows/team_spacing.py --trusted-local --limit 2",
+    "cancelled": "Not scheduled after user switched focus to solo."
+  },
+  "win-quick-team-01": {
+    "hypothesis": "2v2 mirror smoke test quick",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quick-team-01 --seed win-quick-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_quick.py --bot Red=out/chatgpt-research/windows/team_quick.py --bot Blue=out/chatgpt-research/windows/team_quick.py --bot Blue=out/chatgpt-research/windows/team_quick.py --trusted-local --limit 2"
+  },
+  "win-combo-team-01": {
+    "hypothesis": "2v2 mirror smoke test combo",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-combo-team-01 --seed win-combo-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_combo.py --bot Red=out/chatgpt-research/windows/team_combo.py --bot Blue=out/chatgpt-research/windows/team_combo.py --bot Blue=out/chatgpt-research/windows/team_combo.py --trusted-local --limit 2",
+    "cancelled": "Not scheduled after user switched focus to solo."
+  },
+  "win-quick-a-01": {
+    "hypothesis": "Frozen quick vs 32bf1201, a",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quick-a-01 --seed win-quick-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_quick.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-quick-b-01": {
+    "hypothesis": "Frozen quick vs 32bf1201, b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quick-b-01 --seed win-quick-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_quick.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-quick-duel-01": {
+    "hypothesis": "Frozen quick vs 32bf1201, duel",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quick-duel-01 --seed win-quick-duel-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_quick.py --trusted-local --limit 100"
+  },
+  "win-quick-paired-01": {
+    "hypothesis": "Frozen quick vs 32bf1201, paired",
+    "rounds": 100,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quick-paired-01 --seed win-quick-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_quick.py --trusted-local --limit 200"
+  },
+  "win-quickguard-team-01": {
+    "hypothesis": "2v2 mirror smoke test quickguard",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-quickguard-team-01 --seed win-quickguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_quickguard.py --bot Red=out/chatgpt-research/windows/team_quickguard.py --bot Blue=out/chatgpt-research/windows/team_quickguard.py --bot Blue=out/chatgpt-research/windows/team_quickguard.py --trusted-local --limit 2"
+  },
+  "win-spacingguard-team-01": {
+    "hypothesis": "2v2 mirror smoke test spacingguard",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacingguard-team-01 --seed win-spacingguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_spacingguard.py --bot Red=out/chatgpt-research/windows/team_spacingguard.py --bot Blue=out/chatgpt-research/windows/team_spacingguard.py --bot Blue=out/chatgpt-research/windows/team_spacingguard.py --trusted-local --limit 2",
+    "cancelled": "Not scheduled after user switched focus to solo."
+  },
+  "win-comboguard-team-01": {
+    "hypothesis": "2v2 mirror smoke test comboguard",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-comboguard-team-01 --seed win-comboguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_comboguard.py --bot Red=out/chatgpt-research/windows/team_comboguard.py --bot Blue=out/chatgpt-research/windows/team_comboguard.py --bot Blue=out/chatgpt-research/windows/team_comboguard.py --trusted-local --limit 2",
+    "cancelled": "Not scheduled after user switched focus to solo."
+  },
+  "win-baseguard-team-01": {
+    "hypothesis": "2v2 mirror smoke test baseguard",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-baseguard-team-01 --seed win-baseguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_baseguard.py --bot Red=out/chatgpt-research/windows/team_baseguard.py --bot Blue=out/chatgpt-research/windows/team_baseguard.py --bot Blue=out/chatgpt-research/windows/team_baseguard.py --trusted-local --limit 2"
   }
 }

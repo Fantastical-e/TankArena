@@ -75,3 +75,32 @@ for folder, prefix, signature in [('','solo','32bf1201'), ('team','team','e9fd2a
     compile(candidate,str(path),'exec')
     path.write_bytes(candidate)
     print(path.name,sha256(candidate).hexdigest()[:8])
+    # Evaluate opposite ammunition choices independently on the same starting poses.
+    for name,extra in [
+        ('reserve','''        # Keep one response available when the next refill is far away.
+        if ammo <= 3 and me["regen_ticks"] > 18 and rating.urgent < 0.38:
+            cost += 10 + (8 if ammo == 1 else 0)
+'''),
+        ('quick','''        # Take a near-term hit opportunity when a replacement round is already due.
+        if ammo <= 3 and 0 < me["regen_ticks"] <= 14 and rating.urgent >= 0.21:
+            cost = min(cost, 20)
+''')]:
+        marker = b'        if rating.urgent > 0.64:\n'
+        assert data.count(marker)==1
+        candidate = data.replace(marker,extra.encode()+marker)
+        path = root / f'{prefix}_{name}.py'
+        compile(candidate,str(path),'exec')
+        path.write_bytes(candidate)
+        print(path.name,sha256(candidate).hexdigest()[:8])
+    # Combine only the two changes that improved their separate 20-map pilots.
+    quick = (root / f'{prefix}_quick.py').read_bytes()
+    spacing = (root / f'{prefix}_spacing.py').read_bytes()
+    marker = b'        if rating.urgent > 0.64:\n'
+    delta = quick[len(data.split(marker)[0]):quick.index(marker)]
+    combo = spacing.replace(marker,delta+marker)
+    assert combo.replace(delta,b'')==spacing
+    assert combo.replace(b'148 if me["item"] == "laser" else 112 if exposed else 98',b'148')==quick
+    path = root / f'{prefix}_combo.py'
+    compile(combo,str(path),'exec')
+    path.write_bytes(combo)
+    print(path.name,sha256(combo).hexdigest()[:8])

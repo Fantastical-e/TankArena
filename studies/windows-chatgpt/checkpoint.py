@@ -33,6 +33,8 @@ lines=[datetime.now(timezone.utc).isoformat(),'Python 3.12.4 / v0.17 / 50 ms',gi
        git('branch','--list','codex/win-*','--format=%(refname:short) %(objectname)')]
 for f in sorted(root.glob('solo_*.py')):
     lines.append(f.stem+' '+sha(f)+' team '+sha(root/f.name.replace('solo_','team_')))
+for f in sorted(root.glob('team_*guard.py')):
+    lines.append(f.stem+' '+sha(f))
 plan=json.loads((root/'plan.json').read_text(encoding='utf8'))
 fixtures=[]
 for batch,info in plan.items():
@@ -46,6 +48,9 @@ for batch,info in plan.items():
         if batch!='old10c' or row['case_no']>=20:
             fixtures.append(dict(batch=batch,**item))
     lines.append(batch+' '+info['hypothesis'])
+    if info.get('cancelled'):
+        lines.append(info['cancelled'])
+        continue
     for arm in info['arms']:
         done={r['case_no'] for r in rows if r['arm']==arm and r['settled_at']}
         lines.append(f'{arm} completed {ranges(done)} pending {ranges(set(range(1,info["rounds"]+1))-done)}')
