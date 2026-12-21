@@ -546,75 +546,75 @@ class ArenaTests(unittest.TestCase):
         self.assertEqual(game.tanks[1].state, "eliminated")
         self.assertEqual([p.id for p in game.projectiles], [2])
 
-    def test_shared_guided_and_buffer_evader_and_gemini_v3_guided_safety(self):
-        import ast
+    def strategy_action(self, name, game):
+        """Exercise the public protocol, independent of how a strategy names its classes."""
         from pathlib import Path
-        from tankarena.rules import Rules as DefaultRules
+        from tankarena.match import ready
+        from tankarena.runner import trusted_bot
 
-        root = Path(__file__).resolve().parent.parent
-        guided_sources = {}
-        evader_sources = {}
-        bots_dir = root / "bots"
-        for name in ("bot_chatgpt.py", "bot_deepseek.py", "bot_minimax.py"):
-            text = (bots_dir / name).read_text(encoding="utf-8")
-            tree = ast.parse(text)
-            g_cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "_SharedGuidedAutopilot")
-            e_cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "_SharedBufferEvader")
-            guided_sources[name] = ast.get_source_segment(text, g_cls)
-            evader_sources[name] = ast.get_source_segment(text, e_cls)
-        self.assertEqual(len(set(guided_sources.values())), 1)
-        self.assertEqual(len(set(evader_sources.values())), 1)
+        script = Path(__file__).resolve().parents[1] / "bots" / f"bot_{name}.py"
+        bot = trusted_bot(script)
+        self.addCleanup(bot.close)
+        init = dict(type="init", protocol=PROTOCOL, self_id=0, bot_seed=4399,
+                    match_id="control", arena=game.arena.public(), rules=game.rules.public())
+        self.assertIsNone(ready(bot, bot.send(init), 5))
+        held, due = IDLE, 0
 
-        # Verify shared 1s-buffer evader actively dodges incoming bullet and pops shield when 0 enemies remain
-        ev_ns = {}
-        exec(evader_sources["bot_chatgpt.py"], ev_ns)
-        Evader = ev_ns["_SharedBufferEvader"]
+        def action():
+            nonlocal held, due
+            if game.tick >= due:
+                obs = game.snapshot(0)
+                message, error = bot.receive(bot.send(obs), 2, game.tick)
+                self.assertIsNone(error)
+                held = Action.parse(message, game.tick, obs["time_left_ticks"])
+                due = game.tick + held.hold_ticks
+            return held
+
+        return action
+
+    def test_buffer_response_to_posthumous_bullet(self):
         arena = open_arena(4, 2, ((120, 40, 0), (260, 120, pi)))
-        rules = DefaultRules(powerups_enabled=True)
-        evader = Evader({"self_id": 0, "arena": arena.public(), "rules": rules.public()}, lambda obs: {"move": 0, "turn": 0, "fire": False, "hold_ticks": 1, "missile_move": 0, "missile_turn": 0})
-        obs = {
-            "type": "observation", "tick": 100, "time_left_ticks": 500,
-            "tanks": [{"id": 0, "x": 120.0, "y": 40.0, "angle": 0.0, "vx": 0.0, "vy": 0.0,
-                       "shield_ticks": 0, "item": "shield", "item_charges": 1, "item_cooldown_ticks": 0,
-                       "fire_latched": False, "ammo": 8}],
-            "projectiles": [{"id": 9, "owner_id": 1, "kind": "bullet", "x": 180.0, "y": 40.0,
-                             "vx": -240.0, "vy": 0.0, "life_ticks": 80, "bounces": 0, "angle": None}],
-            "guided_projectile": None, "burst_projectile": None, "boxes": [],
-        }
-        act = evader(obs)
-        self.assertTrue(act["fire"])  # Pops held shield for 1s buffer survival!
-        self.assertEqual(act["hold_ticks"], 1)
+        for name in ("chatgpt", "deepseek", "minimax"):
+            with self.subTest(name=name):
+                game = Game(arena, Rules(powerups_enabled=True), (0, 1), 10)
+                give(game.tanks[0], "shield")
+                game.projectiles = [
+                    Projectile(1, 0, "bullet", 248, 120, 270, 0, 100),
+                    Projectile(2, 1, "bullet", 180, 40, -240, 0, 80),
+                ]
+                game.step({})
+                self.assertEqual(game.buffer_until, 61)
+                action = self.strategy_action(name, game)
+                first = action()
+                if name == "chatgpt":
+                    self.assertTrue(first.fire)
+                    self.assertEqual(first.hold_ticks, 1)
+                for _ in range(game.rules.finish_buffer_ticks):
+                    game.step({0: action()})
+                    if game.reason:
+                        break
+                self.assertEqual(game.reason, "last_survivor")
+                self.assertEqual(game.scores[0], 1)
 
-        # Verify Gemini guided autopilot safely launches & steers around a corner to hit target
-        import importlib.util, sys
-        spec = importlib.util.spec_from_file_location("bot_gemini", bots_dir / "bot_gemini.py")
-        bot_gemini = importlib.util.module_from_spec(spec)
-        sys.modules["bot_gemini"] = bot_gemini
-        spec.loader.exec_module(bot_gemini)
-        arena_g = open_arena(3, 2, ((40, 40, 0), (200, 120, pi)), ((80, 80, 160, 80),))
-        walls_g = bot_gemini.FastWalls(arena_g.walls, WALL_WIDTH, arena_g.width, arena_g.height, 80.0)
-        maze_g = bot_gemini.MazeGraph(walls_g)
-        pilot = bot_gemini._GeminiGuidedAutopilot(rules.public(), walls_g, maze_g)
-        enemy = bot_gemini.EnemyTrack(id=1, x=200.0, y=120.0, angle=pi, vx=0.0, vy=0.0, shield_ticks=0)
-        self.assertFalse(pilot.can_launch(23.0, 40.0, pi, [enemy]))
-        self.assertTrue(pilot.can_launch(40.0, 40.0, 0.0, [enemy]))
-        game = Game(arena_g, rules, (0, 1), 10)
-        give(game.tanks[0], "guided")
-        game.step({0: Action(fire=True)})
-        hit_enemy = False
+    def test_gemini_guided_launch_clearance_and_corner_hit(self):
+        def scenario(pose):
+            arena = open_arena(3, 2, (pose, (200, 120, pi)), ((80, 80, 160, 80),))
+            game = Game(arena, Rules(powerups_enabled=True), (0, 1), 10)
+            give(game.tanks[0], "guided")
+            return game, self.strategy_action("gemini", game)
+
+        _, blocked = scenario((23, 40, pi))
+        self.assertFalse(blocked().fire)
+        game, action = scenario((40, 40, 0))
+        self.assertTrue(action().fire)
         for _ in range(180):
-            if not game.projectiles:
-                break
-            shot = game.snapshot(0)["guided_projectile"]
-            if shot is None:
-                break
-            e = game.tanks[1]
-            turn = pilot.choose_turn(shot, [bot_gemini.EnemyTrack(1, e.x, e.y, e.angle, e.vx, e.vy, 0)])
-            events = game.step({0: Action(missile_turn=turn)})
-            if any(ev["kind"] == "eliminated" and ev["seat"] == 1 for ev in events):
-                hit_enemy = True
-                break
-        self.assertTrue(hit_enemy)
+            events = game.step({0: action()})
+            for event in events:
+                if event["kind"] == "eliminated":
+                    self.assertEqual(event["seat"], 1)
+                    self.assertEqual(event["hits"][0]["projectile"], "guided")
+                    return
+        self.fail("Guided shot did not reach the target around the corner")
 
     def test_decision_intervals_are_independent_and_actions_remain_held(self):
         bots = [self.mock_bot(3, move=1), self.mock_bot(2)]
