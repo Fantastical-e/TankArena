@@ -1,11 +1,11 @@
 import {
-  analyticsQuery, colorForKey, distinguishVersions, el, fmtDate, fmtOpt, saveCohortState, setupAnalyticsFilters, teamDot,
+  initialState, analyticsQuery, colorForKey, distinguishVersions, el, fmtDate, fmtOpt, saveCohortState, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
 import {renderRadar, renderItems, renderClips, table} from "/insight_views.js";
 import {format, metric} from "/rank_metrics.js";
 
 const $ = id => document.getElementById(id);
-const data = JSON.parse($("initial").textContent).analytics;
+const data = initialState().analytics;
 const {leaderboard: rows, filters, insights} = data;
 const main = $("diag-target"), compare = $("diag-compare");
 const query = new URLSearchParams(location.search);

@@ -1,6 +1,6 @@
-import {MODEL_COLORS, el, fmtBytes, fmtDate, modeLabel, saveArchiveState, syncHeaderLinks, teamDot} from "/shared.js";
+import {initialState, inLab, dataUrl, MODEL_COLORS, el, fmtBytes, fmtDate, modeLabel, saveArchiveState, syncHeaderLinks, teamDot} from "/shared.js";
 
-let state = JSON.parse(document.querySelector("#initial").textContent);
+let state = initialState();
 
 const filterRuleset = document.querySelector("#filter-ruleset");
 const filterMode = document.querySelector("#filter-mode");
@@ -74,7 +74,11 @@ function renderTable() {
 
   for (const m of items) {
     const tr = document.createElement("tr");
-    const mode = modeLabel(m.mode, m.practice);
+    const trial = m.experiment;
+    const mode = trial
+      ? [trial.owner, trial.batch, trial.arm, "#" + trial.case_no].filter(Boolean).join(" · ")
+      : modeLabel(m.mode, m.practice);
+    if (trial) tr.title = trial.note;
     const verTd = document.createElement("td");
     if (m.mode === "team" && m.team_matchup) {
       const wrap = el("div", "", "ver-list");
@@ -109,13 +113,13 @@ function renderTable() {
     const ops = el("div", "", "row-ops");
     if (m.replay_rounds > 0) {
       const rpLink = el("a", "▶ 回放", "button small primary");
-      rpLink.href = "/replay?id=" + encodeURIComponent(m.id);
+      rpLink.href = dataUrl("/replay?id=" + encodeURIComponent(m.id));
       ops.append(rpLink);
     }
     const reviewLink = el("a", "复盘", "button small");
-    reviewLink.href = "/results?id=" + encodeURIComponent(m.id);
+    reviewLink.href = dataUrl("/results?id=" + encodeURIComponent(m.id));
     ops.append(reviewLink);
-    if (!m.settled_at) {
+    if (!m.settled_at && !inLab) {
       const contLink = el("a", "继续", "button small");
       contLink.href = "/battle?id=" + encodeURIComponent(m.id);
       ops.append(contLink);
@@ -146,7 +150,7 @@ function renderTable() {
         delBtn.disabled = false;
       }
     };
-    ops.append(delBtn);
+    if (!inLab) ops.append(delBtn);
     opsTd.append(ops);
 
     tr.append(
@@ -170,7 +174,7 @@ async function loadPage(pageNo) {
   if (filterRuleset.value) qs.set("ruleset", filterRuleset.value);
   if (filterMode.value) qs.set("mode", filterMode.value);
   if (filterStatus.value) qs.set("status", filterStatus.value);
-  history.replaceState(null, "", "/archive?" + qs.toString());
+  history.replaceState(null, "", dataUrl("/archive?" + qs));
   saveArchiveState({
     ruleset: filterRuleset.value,
     mode: filterMode.value,
@@ -178,7 +182,7 @@ async function loadPage(pageNo) {
     page: pageNo,
   });
   try {
-    const res = await fetch("/api/archive?" + qs.toString());
+    const res = await fetch(dataUrl("/api/archive?" + qs));
     if (!res.ok) return;
     state = await res.json();
     showSyncStatus();
@@ -191,6 +195,12 @@ async function loadPage(pageNo) {
 
 const syncBtn = document.querySelector("#sync-btn");
 syncBtn.hidden = document.querySelector("#sync-hint").hidden = !state.sync_enabled;
+if (inLab) {
+  document.querySelector("#archive-table th:nth-child(2)").textContent = "提交方 · 批次 · 序号";
+  compactBtn.hidden = true;
+  syncBtn.textContent = "同步实验记录";
+  document.querySelector("#sync-scope").textContent = "只向 lab-records 共享实验数据。正式库与 records 不受影响。";
+}
 function showSyncStatus() {
   const {synced_at, pending} = state.sync || {};
   const last = synced_at ? `上次同步 ${fmtDate(synced_at)}` : "尚未同步";
@@ -204,25 +214,27 @@ function showSyncStatus() {
 }
 showSyncStatus();
 syncBtn.onclick = async () => {
+  if (inLab && !confirm("要把本机已结算的实验记录和回放公开到 GitHub 的 lab-records 分支吗？只需下载时请使用上方的「拉取实验记录」。")) return;
   syncBtn.disabled = true;
   syncBtn.textContent = "正在同步…";
   compactToast.hidden = true;
   try {
-    const res = await fetch("/api/db/sync", {method:"POST", headers:{"X-TankArena-Sync":"1"}});
+    const res = await fetch(dataUrl("/api/db/sync"), {method:"POST", headers:{"X-TankArena-Sync":"1"}});
     const body = await res.json();
     if (!res.ok) throw new Error(body.error);
     compactToast.className = "status-toast";
     const delta = body.unchanged ? "已是最新" :
       `上传 ${body.uploaded} 局，下载 ${body.downloaded} 局，云端删除 ${body.published} 场，本机删除 ${body.removed} 场`;
     compactToast.textContent = `${delta}。本机与 GitHub 各有 ${body.rounds} 局。`;
-    await loadPage(1);
+    if (inLab && body.downloaded) location.reload();
+    else await loadPage(1);
   } catch (err) {
     compactToast.className = "status-toast error";
     compactToast.textContent = err.message || "同步失败，请稍后重试。";
   } finally {
     compactToast.hidden = false;
     syncBtn.disabled = false;
-    syncBtn.textContent = "同步 GitHub";
+    syncBtn.textContent = inLab ? "同步实验记录" : "同步 GitHub";
   }
 };
 

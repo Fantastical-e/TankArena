@@ -1,4 +1,4 @@
-"""Merge completed rounds with the project’s records branch, never the source checkout."""
+"""Synchronize each history with its own data branch, never the source checkout."""
 
 import base64
 import gzip
@@ -15,6 +15,12 @@ from .local_history import now, NOISE_EVENT_KINDS
 
 REPO = "https://github.com/Fantastical-e/TankArena.git"
 TABLES = ("series", "rounds", "entrants", "events", "eliminations", "round_stats", "replays")
+SERIES_TABLES = ("series", "lab_series")
+
+
+def record_tables(db):
+    lab = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lab_series'").fetchone()
+    return TABLES + (("lab_series",) if lab else ())
 
 
 def columns(db, table):
@@ -23,11 +29,11 @@ def columns(db, table):
 
 def read_series(db, sid, number=None):
     data = {}
-    for table in TABLES:
+    for table in record_tables(db):
         key = "id" if table == "series" else "series_id"
         order = [r[1] for r in sorted(db.execute(f"PRAGMA table_info({table})"), key=lambda r: r[5]) if r[5]]
         where, params = f"{key}=?", [sid]
-        if number is not None and table != "series":
+        if number is not None and table not in SERIES_TABLES:
             where += " AND number=?" if table == "rounds" else " AND round_number=?"
             params.append(number)
         data[table] = [dict(r) for r in db.execute(
@@ -44,8 +50,13 @@ def series_key(sid):
 def merge_series(db, remote, key_hash):
     meta, = remote["series"]
     sid = meta["id"]
-    if series_key(sid) != key_hash or set(remote) != set(TABLES):
+    tables = record_tables(db)
+    if series_key(sid) != key_hash or set(remote) != set(tables):
         raise ValueError("不支持的战绩文件")
+    if "lab_series" in remote:
+        experiment, = remote["lab_series"]
+        if experiment["series_id"] != sid or not meta["settled_at"]:
+            raise ValueError("实验记录的批次编号不一致或尚未结算。")
     rounds = remote["rounds"]
     local = read_series(db, sid, rounds[0]["number"] if len(rounds) == 1 else None)
     common = {r["number"] for r in rounds} & {r["number"] for r in local["rounds"]}
@@ -56,13 +67,15 @@ def merge_series(db, remote, key_hash):
         dates = [d for d in (own["settled_at"], meta["settled_at"]) if d]
         if dates and own["settled_at"] != min(dates):
             db.execute("UPDATE series SET settled_at=? WHERE id=?", (min(dates), sid))
-    for table in TABLES:
+    for table in tables:
         cols = columns(db, table)
         key = "number" if table == "rounds" else "round_number"
-        if table == "series" and local["series"]:
+        if table in SERIES_TABLES and local["series"]:
+            if table == "lab_series" and local[table] != remote[table]:
+                raise ValueError(f"实验 {sid} 的批次信息冲突，已停止同步")
             continue
         incoming = []
-        if table != "series":
+        if table not in SERIES_TABLES:
             # Never overwrite a different result when two machines continued one series.
             here = [r for r in local[table] if r[key] in common]
             there = [r for r in remote[table] if r[key] in common]
@@ -74,7 +87,7 @@ def merge_series(db, remote, key_hash):
         for row in remote[table]:
             if set(row) != set(cols) or (table != "series" and row["series_id"] != sid):
                 raise ValueError("战绩格式不一致，请先更新两台电脑的程序")
-            if table != "series" and row[key] in common:
+            if table not in SERIES_TABLES and row[key] in common:
                 continue
             if table == "replays":
                 row = {**row, "action_blob": base64.b64decode(row["action_blob"], validate=True)}
@@ -91,16 +104,17 @@ PATH = re.compile(r"(?:records-v1/([0-9a-f]{64})\.json\.gz|records-v2/([0-9a-f]{
 class Archive:
     """Persistent Git objects, disposable index contents and changed files only."""
 
-    def __init__(self, cache, work):
+    def __init__(self, cache, work, *, lab=False):
         self.cache = cache.resolve()
         self.work = work
+        self.ref = "refs/heads/lab-records" if lab else "refs/heads/records"
         self.changed = set()
         if not (cache / "HEAD").exists():
             self.git("init", "--bare", "--quiet")
         first = not (cache / "FETCH_HEAD").exists()
         depth = ["--depth=1"] if first else []
-        self.git("fetch", "--quiet", "--no-tags", *depth, REPO, "refs/heads/records:refs/heads/records")
-        self.head = self.git("rev-parse", "refs/heads/records")
+        self.git("fetch", "--quiet", "--no-tags", *depth, REPO, f"{self.ref}:{self.ref}")
+        self.head = self.git("rev-parse", self.ref)
 
     def git(self, *args, paths=None):
         cmd = ["git", "-c", "core.autocrlf=false", "--git-dir", str(self.cache)]
@@ -150,8 +164,8 @@ class Archive:
             raise ValueError("待提交文件与本次增量不一致，已停止推送。")
         commit = self.git("-c", "user.name=TankArena", "-c", "user.email=tankarena@localhost",
                           "commit-tree", tree, "-p", self.head, "-m", f"Sync {count} completed rounds")
-        self.git("push", "--quiet", REPO, f"{commit}:refs/heads/records")
-        self.git("update-ref", "refs/heads/records", commit, self.head)
+        self.git("push", "--quiet", REPO, f"{commit}:{self.ref}")
+        self.git("update-ref", self.ref, commit, self.head)
         self.head = commit
 
 
@@ -159,7 +173,7 @@ def fingerprint(files):
     return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
 
 
-def merge_group(db, archive, key, files, sid):
+def merge_group(db, archive, key, files, sid, *, pull_only=False):
     prefix = f"records-v2/{key}/"
     seen = set()
     downloaded = uploaded = 0
@@ -185,6 +199,8 @@ def merge_group(db, archive, key, files, sid):
         meta["settled_at"] = min(settled)
         db.execute("UPDATE series SET settled_at=? WHERE id=?", (meta["settled_at"], sid))
     numbers = {row[0] for row in db.execute("SELECT number FROM rounds WHERE series_id=?", (sid,))}
+    if pull_only:
+        return sid, 0, downloaded
     for number in sorted(numbers - seen):
         item = read_series(db, sid, number)
         raw = json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
@@ -195,18 +211,26 @@ def merge_group(db, archive, key, files, sid):
     return sid, uploaded, downloaded
 
 
-def sync_records(history):
-    cache = history.path.with_name(history.path.name + ".records.git")
-    with TemporaryDirectory(prefix="tankarena-sync-") as temp, history.connection() as db:
+def sync_records(history, *, pull_only=False):
+    if pull_only and not history.lab:
+        raise ValueError("仅实验库支持只拉取。")
+    branch = "lab-records" if history.lab else "records"
+    cache = history.path.with_name(history.path.name + f".{branch}.git")
+    with TemporaryDirectory(prefix="tankarena-sync-", dir=history.path.parent) as temp, history.connection() as db:
         # Serialize cache updates and local edits, and roll back imports on push failure.
         db.execute("BEGIN IMMEDIATE")
-        archive = Archive(cache, Path(temp))
+        archive = Archive(cache, Path(temp), lab=history.lab)
         groups = archive.inventory()
-        local = {series_key(sid): sid for sid, in db.execute("SELECT DISTINCT series_id FROM rounds")}
+        local_sql = "SELECT DISTINCT series_id FROM rounds"
+        if history.lab:
+            local_sql += " WHERE series_id IN (SELECT id FROM series WHERE settled_at IS NOT NULL)"
+        local = {series_key(sid): sid for sid, in db.execute(local_sql)}
         pending = {series_key(sid) for sid, in db.execute("SELECT sid FROM sync_deleted")}
+        if history.lab and (pending or any(p.endswith("/deleted") for files in groups.values() for p in files)):
+            raise ValueError("实验库不传播删除。")
         known = dict(db.execute("SELECT sid, fingerprint FROM sync_known"))
         changed = set(pending)
-        for key in local.keys() | groups.keys():
+        for key in (groups.keys() if pull_only else local.keys() | groups.keys()):
             files = groups.get(key, {})
             if key not in local and files.keys() == {f"records-v2/{key}/deleted"}:
                 continue
@@ -217,7 +241,7 @@ def sync_records(history):
             archive.checkout([p for k in changed for p in groups[k]])
             for key in sorted(changed):
                 marker = f"records-v2/{key}/deleted"
-                files = groups[key]
+                files = groups.get(key, {})
                 if key in pending or marker in files:
                     if key in local:
                         history.remove_series(db, local.pop(key))
@@ -229,21 +253,29 @@ def sync_records(history):
                         archive.write(marker, b"deleted\n")
                         published += 1
                     continue
-                sid, up, down = merge_group(db, archive, key, files, local.get(key))
+                sid, up, down = merge_group(db, archive, key, files, local.get(key), pull_only=pull_only)
                 local[key] = sid
                 uploaded += up
                 downloaded += down
             if db.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("战绩关联校验失败")
         count = db.execute("SELECT COUNT(*) FROM rounds").fetchone()[0]
-        archive.publish(count)
+        if not pull_only:
+            archive.publish(count)
         if archive.changed:
             groups = archive.inventory()
         active = {k for k in groups if f"records-v2/{k}/deleted" not in groups[k]}
-        if active != local.keys():
+        if (not pull_only and active != local.keys()) or not active.issubset(local):
             raise ValueError("两端比赛清单不一致，请重新同步。")
+        # A pull may leave local, not-yet-published rounds in the same series.
+        # Do not mark such a series fully synchronized.
+        cacheable = changed & active
+        if pull_only:
+            cacheable = {k for k in cacheable if
+                         db.execute("SELECT COUNT(*) FROM rounds WHERE series_id=?", (local[k],)).fetchone()[0]
+                         == sum(p.endswith(".json.gz") for p in groups[k])}
         db.executemany("INSERT OR REPLACE INTO sync_known VALUES (?,?)",
-                       [(local[k], fingerprint(groups[k])) for k in changed & active])
+                       [(local[k], fingerprint(groups[k])) for k in cacheable])
         db.execute("DELETE FROM sync_deleted")
         stamp = now()
         db.execute("INSERT OR REPLACE INTO sync_status VALUES (1,?,?)", (stamp, archive.head))

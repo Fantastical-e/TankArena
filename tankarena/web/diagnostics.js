@@ -1,9 +1,10 @@
 import {renderRadar, renderItems, renderClips, table, replayLink} from "/insight_views.js";
 import {
+  initialState, dataUrl,
   colorForKey, distinguishVersions, el, fmtDuration, fmtOpt, saveCohortState, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
 
-const initial = JSON.parse(document.querySelector("#initial").textContent);
+const initial = initialState();
 const data = initial.analytics;
 distinguishVersions(data);
 
@@ -179,11 +180,11 @@ function renderDrillCases(target) {
     if (s.has_replay) {
       const jumpTick = Math.max(0, s.tick - Math.round(tps * 4));
       const link = el("a", "▶ 前 4s 回放", "button small primary");
-      link.href = `/replay?id=${encodeURIComponent(s.sid)}&round=${s.rn}&t=${jumpTick}`;
+      link.href = dataUrl(`/replay?id=${encodeURIComponent(s.sid)}&round=${s.rn}&t=${jumpTick}`);
       actionTd.append(link);
     } else {
       const link = el("a", "查看本局 →", "button small");
-      link.href = `/results?id=${encodeURIComponent(s.sid)}#round-${s.rn}`;
+      link.href = dataUrl(`/results?id=${encodeURIComponent(s.sid)}#round-${s.rn}`);
       actionTd.append(link);
     }
 

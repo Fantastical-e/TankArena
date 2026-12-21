@@ -1,4 +1,4 @@
-import {el, fmtOpt, colorForKey, teamDot, ITEM_NAMES, fmtDuration} from "/shared.js";
+import {dataUrl, el, fmtOpt, colorForKey, teamDot, ITEM_NAMES, fmtDuration} from "/shared.js";
 
 const styleAxes = [
   ["rpm", "每分钟发射", " 发"], ["avg_speed", "平均移速", " u/s"],
@@ -177,7 +177,7 @@ export function renderItems(data, target) {
 
 export function replayLink(sid, rn, tick, tps, title) {
   const link = el("a", "▶ " + title + " · 第 " + rn + " 局 " + fmtDuration(tick, tps), "clip-link");
-  link.href = "/replay?" + new URLSearchParams({id: sid, round: rn, t: Math.max(0, tick - 4 * tps)});
+  link.href = dataUrl("/replay?" + new URLSearchParams({id: sid, round: rn, t: Math.max(0, tick - 4 * tps)}));
   return link;
 }
 

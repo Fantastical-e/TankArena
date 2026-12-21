@@ -51,7 +51,8 @@ def preview(args):
 def local_play(args):
     from .local_play import serve
 
-    serve(args.port, seed=args.seed, db_path=args.db, show_browser=args.open, trusted_local=args.trusted_local)
+    serve(args.port, seed=args.seed, db_path=args.db, lab_db_path=args.lab_db,
+          show_browser=args.open, trusted_local=args.trusted_local)
 
 
 def main(argv=None):
@@ -67,6 +68,7 @@ def main(argv=None):
     ui = commands.add_parser("ui", help="start the local browser menu for player and AI matches")
     ui.add_argument("--port", type=int, default=8766)
     ui.add_argument("--db", type=Path, default=Path("out/tankarena.sqlite3"))
+    ui.add_argument("--lab-db", type=Path, help="separate experiments database (default: lab.sqlite3 beside --db)")
     ui.add_argument("--seed", type=int)
     ui.add_argument("--open", action="store_true", help="open the menu in a browser")
     ui.add_argument("--trusted-local", action="store_true",

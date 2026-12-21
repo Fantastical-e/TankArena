@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter, defaultdict, deque
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime, timezone
 from json import dumps, loads
 from math import ceil
@@ -273,21 +273,50 @@ def _safe_loads_dict(raw):
         return {}
 
 
+LAB_KINDS = {"duel": "单挑", "melee": "多人混战", "paired": "同图换版", "team": "阵营对战"}
+LAB_FILTERS = ("kind", "owner", "batch", "arm")
+LAB_SCHEMA = """
+CREATE TABLE IF NOT EXISTS lab_series (
+    series_id TEXT PRIMARY KEY REFERENCES series(id) ON DELETE CASCADE,
+    owner TEXT NOT NULL, batch TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('duel','melee','paired','team')),
+    arm TEXT NOT NULL DEFAULT '', case_no INTEGER NOT NULL, note TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lab_case ON lab_series(owner, batch, arm, case_no);
+"""
+
+
+def _filter_experiments(clauses, params, experiment):
+    # Both the archive and analytics use this same selection before pagination or ranking.
+    fields = [field for field in LAB_FILTERS if experiment and experiment.get(field)]
+    if fields:
+        where = " AND ".join(field + "=?" for field in fields)
+        clauses.append(f"s.id IN (SELECT series_id FROM lab_series WHERE {where})")
+        params.extend(experiment[field] for field in fields)
+
+
 class LocalHistory:
-    def __init__(self, path, *, keep_open=False):
+    def __init__(self, path, *, keep_open=False, lab=False):
         self.path = Path(path).resolve()
+        self.lab = lab
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._keep_open = keep_open
         self._tls = thread_local()
         self._conn_lock = Lock()
         self._open_conns = []
         with closing(connect(self.path, timeout=5.0)) as init_db:
+            tables = {r[0] for r in init_db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if tables and ("lab_series" in tables) != lab:
+                raise ValueError("数据库用途不匹配，请将正式库和实验库指向两个独立文件。")
             init_db.execute("PRAGMA journal_mode = WAL")
             init_db.execute("PRAGMA synchronous = NORMAL")
             init_db.execute("PRAGMA foreign_keys = ON")
             init_db.executescript(SCHEMA)
+            if lab:
+                init_db.executescript(LAB_SCHEMA)
             # Invalidate only a changed series, including edits by older app versions.
-            for table in ("series", "rounds", "entrants", "events", "eliminations", "round_stats", "replays"):
+            tracked = ("series", "rounds", "entrants", "events", "eliminations", "round_stats", "replays")
+            for table in tracked + (("lab_series",) if lab else ()):
                 key = "id" if table == "series" else "series_id"
                 for operation, source in (("INSERT", "NEW"), ("UPDATE", "OLD"), ("DELETE", "OLD")):
                     init_db.execute(f"""CREATE TRIGGER IF NOT EXISTS sync_{table}_{operation}
@@ -429,14 +458,34 @@ class LocalHistory:
             "stats": self.db_stats(),
         }
 
-    def create(self, series_id, mode, seed, engine, ruleset, rules, roster):
-        with self.connection() as db:
+    def create(self, series_id, mode, seed, engine, ruleset, rules, roster, *, experiment=None,
+               _db=None, started_at=None):
+        if self.lab != (experiment is not None):
+            raise ValueError("实验场次需要单独的实验库和批次信息。")
+        with self.connection() if _db is None else nullcontext(_db) as db:
             db.execute(
                 """INSERT INTO series
                    (id, mode, seed, started_at, engine, ruleset, rules_json, roster_json)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                (series_id, mode, str(seed), now(), engine, ruleset, pack(rules), pack(roster)),
+                (series_id, mode, str(seed), started_at or now(), engine, ruleset, pack(rules), pack(roster)),
             )
+            if experiment is not None:
+                db.execute(
+                    "INSERT INTO lab_series (series_id,owner,batch,kind,arm,case_no,note) VALUES (?,?,?,?,?,?,?)",
+                    (series_id, experiment["owner"], experiment["batch"], experiment["kind"],
+                     experiment.get("arm", ""), experiment["case_no"], experiment.get("note", "")),
+                )
+
+    def experiments(self):
+        if not self.lab:
+            return []
+        with self.connection() as db:
+            return [dict(row) for row in db.execute(
+                """SELECT l.owner,l.batch,l.kind,l.arm,l.note,COUNT(*) AS rounds
+                   FROM lab_series l JOIN rounds r ON l.series_id=r.series_id
+                   GROUP BY l.owner,l.batch,l.kind,l.arm,l.note
+                   ORDER BY l.owner,l.batch,l.arm"""
+            )]
 
     def lookup(self, series_id):
         with self.connection() as db:
@@ -454,13 +503,13 @@ class LocalHistory:
             return {tuple(map(tuple, loads(row["arena_json"])["walls"])) for row in rows}
 
     def save_round(self, series_id, plan, record, events, kills, deaths=None,
-                   eliminations=None, round_stats=None, replay=None):
+                   eliminations=None, round_stats=None, replay=None, *, _db=None):
         result = record["result"]
         # Older callers counted all exits, including technical forfeits.
         deaths = [int(st == "eliminated") for st in result["states"]]
         if replay is None and isinstance(record, dict):
             replay = record.get("replay")
-        with self.connection() as db:
+        with self.connection() if _db is None else nullcontext(_db) as db:
             db.execute(
                 """INSERT INTO rounds VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (series_id, plan.number, str(plan.map_seed), str(plan.item_seed),
@@ -582,6 +631,8 @@ class LocalHistory:
 
     def delete_series(self, series_id):
         """Permanently delete a series and all its rounds, entrants, events, stats, eliminations, and replays."""
+        if self.lab:
+            raise ValueError("共享实验记录不能从对局档案中删除。")
         with self.connection() as db:
             row = db.execute("SELECT id FROM series WHERE id = ?", (series_id,)).fetchone()
             if row is None:
@@ -629,10 +680,12 @@ class LocalHistory:
             )
             return [self._format_series_row(row) for row in rows]
 
-    def list_series_page(self, *, page=1, page_size=15, ruleset=None, mode=None, status=None):
+    def list_series_page(self, *, page=1, page_size=15, ruleset=None, mode=None, status=None,
+                         experiment=None):
         page = max(1, int(page))
         page_size = max(1, min(50, int(page_size)))
         clauses, params = [], []
+        _filter_experiments(clauses, params, experiment)
         if ruleset:
             clauses.append("s.ruleset = ?")
             params.append(ruleset)
@@ -669,6 +722,12 @@ class LocalHistory:
                 (*params, page_size, offset),
             )
             items = [self._format_series_row(row) for row in rows]
+            if self.lab and items:
+                ids = [item["id"] for item in items]
+                index = {r["series_id"]: dict(r) for r in db.execute(
+                    "SELECT * FROM lab_series WHERE series_id IN (" + ",".join("?" for _ in ids) + ")", ids)}
+                for item in items:
+                    item["experiment"] = index[item["id"]]
         return {
             "items": items,
             "page": page,
@@ -981,7 +1040,7 @@ class LocalHistory:
         }
 
     def analytics(self, *, ruleset=None, mode=None, group_by="model", scope="all",
-                  compact=False, environment="", items="", date_from="", date_to=""):
+                  compact=False, environment="", items="", date_from="", date_to="", experiment=None):
         """Aggregate cross-series Elo, clutch, playstyle, powerup ROI, latency, deaths, and heatmap."""
         if group_by not in ("model", "version") or mode == "team":
             group_by = "model"
@@ -996,6 +1055,7 @@ class LocalHistory:
             )]
 
             clauses, params = [], []
+            _filter_experiments(clauses, params, experiment)
             if ruleset:
                 clauses.append("s.ruleset = ?")
                 params.append(ruleset)

@@ -1,4 +1,5 @@
 import {
+  initialState, inLab, dataUrl,
   REASONS, analyticsQuery, colorForKey, distinguishVersions, el, fmtBytes, fmtDate, fmtDuration,
   modeLabel, saveCohortState, setupAnalyticsFilters, teamDot,
 } from "/shared.js";
@@ -6,7 +7,7 @@ import {format, fraction, metric, personalViews, teamViews} from "/rank_metrics.
 import {setupRatingChart} from "/rating_chart.js";
 
 const $ = selector => document.querySelector(selector);
-const initial = JSON.parse($("#initial").textContent);
+const initial = initialState();
 const data = initial.analytics;
 distinguishVersions(data);
 const {filters, overview, standings, team_analytics: team} = data;
@@ -35,7 +36,7 @@ let direction = -1;
 
 function link(text, href, cls = "table-link") {
   const a = el("a", text, cls);
-  a.href = href;
+  a.href = dataUrl(href);
   return a;
 }
 
@@ -128,7 +129,8 @@ function renderBanner() {
     tile.title = title;
     tile.setAttribute("aria-label", title);
     tile.style.setProperty("--model", byKey.get(key)?.color || "#8b9793");
-    tile.textContent = key ? key.slice(0, 2).toUpperCase() : "–";
+    const version = inLab && key && key.match(/[-@]([a-f0-9]{8})$/i);
+    tile.textContent = key ? (version ? version[1] : key).slice(0, 2).toUpperCase() : "–";
     $("#recent-strip").append(tile);
     counts.set(key, (counts.get(key) || 0) + 1);
   }

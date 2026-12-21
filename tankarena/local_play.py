@@ -23,6 +23,8 @@ from .telemetry import Telemetry, runtime_label
 from .record_sync import sync_records
 from .local_history import (
     ITEM_LABELS,
+    LAB_FILTERS,
+    LAB_KINDS,
     PERSISTED_EVENT_KINDS,
     POWERUP_KINDS,
     LocalHistory,
@@ -71,8 +73,13 @@ SITE_NAV = (
 )
 
 
-def render_site_header(route):
+def render_site_header(route, lab=False):
     active_parent = "archive" if route in ("/results", "/replay") else None
+    destination = "/archive" if active_parent else route
+    db_switch = "".join(
+        f'<a href="{destination}{suffix}"' + (' aria-current="true"' if active else "") + f'>{label}</a>'
+        for suffix, label, active in (("", "正式库", not lab), ("?db=lab", "实验库", lab))
+    )
     tabs = []
     for href, label, key, attrs in SITE_NAV:
         is_current = route == href
@@ -85,7 +92,7 @@ def render_site_header(route):
         else:
             cls = "nav-tab"
             current_attr = ""
-        tabs.append(f'<a class="{cls}"{current_attr} href="{href}"{attrs}>{label}</a>')
+        tabs.append(f'<a class="{cls}"{current_attr} href="{href}{"?db=lab" if lab else ""}"{attrs}>{label}</a>')
     return (
         '<header class="site-header"><div class="wrap">'
         '<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">T</span>'
@@ -93,7 +100,9 @@ def render_site_header(route):
         '<nav class="site-nav" aria-label="数据中心导航">'
         + "".join(tabs)
         + "</nav>"
-        '<div class="header-right"><a class="nav-link" href="/">← 主菜单</a></div>'
+        '<div class="header-right">'
+        f'<nav class="db-switch" aria-label="切换数据库">{db_switch}</nav>'
+        '<a class="nav-link" href="/">← 主菜单</a></div>'
         "</div></header>"
     )
 ASSETS = {
@@ -614,9 +623,15 @@ class LocalRound:
 
 
 class LocalServer(ThreadingHTTPServer):
-    def __init__(self, address, *, seed, db_path, trusted_local=False, strategy_root=PROJECT_ROOT / "bots"):
+    def __init__(self, address, *, seed, db_path, lab_db_path=None, trusted_local=False,
+                 strategy_root=PROJECT_ROOT / "bots"):
         self.seed = seed
-        self.history = LocalHistory(db_path, keep_open=True)
+        main = Path(db_path).resolve()
+        lab = Path(lab_db_path or main.with_name("lab.sqlite3")).resolve()
+        if main == lab or (main.exists() and lab.exists() and main.samefile(lab)):
+            raise ValueError("正式库与实验库不能共用同一文件。")
+        self.history = LocalHistory(main, keep_open=True)
+        self.lab_history = LocalHistory(lab, keep_open=True, lab=True)
         self.active = None
         self.match_lock = Lock()
         self.sync_lock = Lock()
@@ -627,6 +642,7 @@ class LocalServer(ThreadingHTTPServer):
     def server_close(self):
         try:
             self.history.close()
+            self.lab_history.close()
         finally:
             super().server_close()
 
@@ -770,13 +786,41 @@ class LocalHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def select_history(self, query):
+        # Bind the source to this request only. A different tab may be playing a live round.
+        source = query.get("db", ["main"])
+        if source not in (["main"], ["lab"]):
+            self.send_json({"error": "未知数据库"}, 400)
+            return False
+        self.in_lab = source == ["lab"]
+        self.history = self.server.lab_history if self.in_lab else self.server.history
+        self.experiment = {k: query.get("lab_" + k, [""])[0] for k in LAB_FILTERS} if self.in_lab else {}
+        if self.experiment.get("kind"):
+            query["mode"] = ["team" if self.experiment["kind"] == "team" else "ai"]
+        return True
+
+    def archive_data(self, query, page_size):
+        data = self.history.list_series_page(
+            page=_parse_int(query.get("page", ["1"])[0], 1), page_size=page_size,
+            ruleset=query.get("ruleset", [""])[0] or None, mode=query.get("mode", [""])[0] or None,
+            status=query.get("status", [""])[0] or None, experiment=self.experiment,
+        )
+        data["sync_enabled"] = self.server.trusted_local
+        data["sync"] = self.history.sync_status()
+        return data
+
     def do_GET(self):
         url = urlsplit(self.path)
-        query = parse_qs(url.query)
+        query = parse_qs(url.query, keep_blank_values=True)
+        if not self.select_history(query):
+            return
+        if self.in_lab and url.path in ("/", "/battle", "/api/live", "/api/strategy-stats"):
+            self.send_error(404)
+            return
         series_id = query.get("id", [""])[0]
         if url.path == "/database":
             self.send_response(302)
-            self.send_header("Location", "/analytics")
+            self.send_header("Location", "/analytics?db=lab" if self.in_lab else "/analytics")
             self.end_headers()
             return
         if url.path in PAGES:
@@ -786,7 +830,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             mime = "text/css" if file.suffix == ".css" else "text/javascript"
             self.send_data(file.read_bytes(), mime)
         elif url.path == "/api/summary":
-            summary = self.server.history.summary(series_id)
+            summary = self.history.summary(series_id)
             if summary is None:
                 self.send_error(404)
             else:
@@ -805,22 +849,14 @@ class LocalHandler(BaseHTTPRequestHandler):
                 return
             self.send_json(strategy_stats(paths))
         elif url.path == "/api/archive":
-            page = _parse_int(query.get("page", ["1"])[0], 1)
             page_size = _parse_int(query.get("page_size", ["15"])[0], 15)
-            ruleset = query.get("ruleset", [""])[0] or None
-            mode = query.get("mode", [""])[0] or None
-            status = query.get("status", [""])[0] or None
-            data = self.server.history.list_series_page(
-                page=page, page_size=page_size, ruleset=ruleset, mode=mode, status=status
-            )
-            data["sync"] = self.server.history.sync_status()
-            self.send_json(data)
+            self.send_json(self.archive_data(query, page_size))
         elif url.path == "/api/replay":
             round_num = _parse_int(query.get("round", ["0"])[0], 0)
             if not series_id or round_num < 1:
                 self.send_error(400)
                 return
-            bundle = self.server.history.get_replay_bundle(series_id, round_num)
+            bundle = self.history.get_replay_bundle(series_id, round_num)
             if bundle is None:
                 self.send_error(404)
                 return
@@ -858,8 +894,8 @@ class LocalHandler(BaseHTTPRequestHandler):
         elif url.path == "/api/live":
             self.stream_round(series_id)
         elif url.path == "/api/database":
-            self.send_data(self.server.history.export(), "application/vnd.sqlite3",
-                           filename="tankarena.sqlite3")
+            self.send_data(self.history.export(), "application/vnd.sqlite3",
+                           filename="lab.sqlite3" if self.in_lab else "tankarena.sqlite3")
         else:
             self.send_error(404)
 
@@ -867,21 +903,23 @@ class LocalHandler(BaseHTTPRequestHandler):
         mode = query.get("mode", ["ai" if page else "all"])[0]
         if mode not in ("team", "ai", "human"):
             mode = None
-        default_scope = "lineup" if page and mode in ("ai", "human") and "group_by" not in query else "all"
+        default_scope = ("lineup" if page and not self.in_lab and mode in ("ai", "human")
+                         and "group_by" not in query else "all")
         args = {
             "ruleset": query.get("ruleset", [""])[0] or None,
             "group_by": query.get("group_by", ["model"])[0],
             "compact": compact,
+            "experiment": self.experiment,
             **{k: query.get(k, [""])[0] for k in ("environment", "items", "date_from", "date_to")},
             "scope": query.get("scope", [default_scope])[0],
         }
-        result = self.server.history.analytics(mode=mode, **args)
+        result = self.history.analytics(mode=mode, **args)
         if page and "mode" not in query and "ai" not in result["filters"]["modes"]:
             modes = result["filters"]["modes"]
             if modes == ["team"]:
-                return self.server.history.analytics(mode="team", **{**args, "scope": "all"})
+                return self.history.analytics(mode="team", **{**args, "scope": "all"})
             if "human" in modes:
-                return self.server.history.analytics(mode="human", **args)
+                return self.history.analytics(mode="human", **args)
         return result
 
     def show_page(self, route, series_id, query=None):
@@ -901,25 +939,17 @@ class LocalHandler(BaseHTTPRequestHandler):
                     fields += ("radar", "insights")
                 data = {"analytics": {k: an[k] for k in fields}}
                 if route == "/analytics":
-                    data.update(db_stats=self.server.history.db_stats(), local_sources=self.server.trusted_local)
+                    data.update(db_stats=self.history.db_stats(), local_sources=self.server.trusted_local and not self.in_lab)
             else:
                 data = {"analytics": an, "target": query.get("target", ["__ALL__"])[0]}
         elif route == "/archive":
-            page_no = _parse_int(query.get("page", ["1"])[0], 1)
-            ruleset = query.get("ruleset", [""])[0] or None
-            mode = query.get("mode", [""])[0] or None
-            status = query.get("status", [""])[0] or None
-            data = self.server.history.list_series_page(
-                page=page_no, page_size=15, ruleset=ruleset, mode=mode, status=status
-            )
-            data["sync_enabled"] = self.server.trusted_local
-            data["sync"] = self.server.history.sync_status()
+            data = self.archive_data(query, 15)
         elif route == "/replay":
-            series = self.server.history.lookup(series_id)
+            series = self.history.lookup(series_id)
             if series is None:
                 self.send_error(404)
                 return
-            summary = self.server.history.summary(series_id)
+            summary = self.history.summary(series_id)
             replay_rounds = [r["number"] for r in summary["rounds"] if r["has_replay"]]
             req_round = _parse_int(query.get("round", ["0"])[0], 0)
             if req_round < 1 and replay_rounds:
@@ -940,7 +970,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 "labels": summary["labels"],
             }
         else:
-            series = self.server.history.lookup(series_id)
+            series = self.history.lookup(series_id)
             if series is None:
                 self.send_error(404)
                 return
@@ -951,7 +981,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                 return
             teams = _roster_teams(series["roster"])
             data = {
-                "summary": self.server.history.summary(series_id),
+                "summary": self.history.summary(series_id),
                 "ruleset": series["ruleset"],
                 "colors": _roster_colors(series["roster"]),
                 "teams": list(teams) if teams is not None else None,
@@ -969,7 +999,10 @@ class LocalHandler(BaseHTTPRequestHandler):
                 if platform == "win32" and series["mode"] in ("ai", "team"):
                     data["adaptive_playout"] = True
         if "__SITE_HEADER__" in page:
-            page = page.replace("__SITE_HEADER__", render_site_header(route))
+            page = page.replace("__SITE_HEADER__", render_site_header(route, self.in_lab))
+            if self.in_lab and route not in ("/results", "/replay"):
+                data["lab"] = {"groups": self.history.experiments(), "kinds": LAB_KINDS,
+                               "sync_enabled": self.server.trusted_local}
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 
@@ -1018,7 +1051,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             if live is not None:
                 self.server.release_round(live)
 
-    def sync_archive(self):
+    def sync_archive(self, *, pull_only=False):
         server = self.server
         origins = {f"http://{host}:{server.server_port}" for host in ("127.0.0.1", "localhost")}
         if (not server.trusted_local or self.headers.get("Origin") not in origins
@@ -1032,7 +1065,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             with server.match_lock:
                 if server.active is not None:
                     raise RuntimeError("请先结束当前对局。")
-            result = sync_records(server.history)
+            result = sync_records(self.history, pull_only=pull_only)
         except (ValueError, RuntimeError) as error:
             self.send_json({"error": str(error)}, 409)
         except Exception:
@@ -1043,8 +1076,14 @@ class LocalHandler(BaseHTTPRequestHandler):
             server.sync_lock.release()
 
     def do_POST(self):
-        if self.path == "/api/db/sync":
-            return self.sync_archive()
+        url = urlsplit(self.path)
+        if not self.select_history(parse_qs(url.query, keep_blank_values=True)):
+            return
+        if self.path == "/api/db/sync" or (self.in_lab and url.path in ("/api/db/sync", "/api/db/pull")):
+            return self.sync_archive(pull_only=url.path == "/api/db/pull")
+        if self.in_lab:
+            self.send_json({"error": "实验库不接受正式对局或管理操作。"}, 403)
+            return
         if self.path not in ("/api/series", "/api/series/delete", "/api/input", "/api/settle", "/api/db/compact"):
             self.send_error(404)
             return
@@ -1125,10 +1164,12 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-def serve(port, *, seed=None, db_path=Path("out/tankarena.sqlite3"), show_browser=False, trusted_local=False):
+def serve(port, *, seed=None, db_path=Path("out/tankarena.sqlite3"), lab_db_path=None,
+          show_browser=False, trusted_local=False):
     if not 0 <= port <= 65535:
         raise ValueError("port must be between 0 and 65535")
-    with LocalServer(("127.0.0.1", port), seed=seed, db_path=db_path, trusted_local=trusted_local) as server:
+    with LocalServer(("127.0.0.1", port), seed=seed, db_path=db_path, lab_db_path=lab_db_path,
+                     trusted_local=trusted_local) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"TankArena: {url}", flush=True)
         if show_browser:

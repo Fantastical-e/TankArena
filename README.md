@@ -40,7 +40,13 @@ python -B -m tankarena ui --trusted-local --open
 - **阵营对战（红蓝团战，最多 6 车）**：红队先选模型（5 选 1）与数量（1–5 辆），蓝队选模型（可同厂内战）并在剩余名额中自由选择；仅红/蓝两色涂装，保留友伤与单箱随机刷箱，最后存活阵营撑过 1 秒缓冲积 1 分。数据与个人天梯严格隔离，并在「数据中心」提供独立的团战胜率、净 K/D、友伤误杀率、逆风翻盘与误伤回放定位。
 - **自适应游戏音频**：主菜单、对战与回放页面内置轻柔低疲劳 Web Audio 背景音乐与限频战术音效，支持独立调节音量、一键静音与「战术木琴 / 极简氛围」双风格切换。
 
-## 两台电脑同步战绩
+## 正式库与共享实验库
+
+数据中心右上角可以切换数据源。正式对局沿用 `out/tankarena.sqlite3` 和 `records`。各模型的单挑、多人混战、同图换版和阵营对战保存在 `out/lab.sqlite3`，独立同步到 [lab-records](https://github.com/Fantastical-e/TankArena/tree/lab-records)。
+
+在项目根目录执行 `python -B -m tankarena.lab pull`，然后启动界面，进入[实验排行](http://127.0.0.1:8766/analytics?db=lab)。可按提交方、赛制、批次和组别查看排行、诊断和回放。拉取不会上传本地数据。[实验指南](docs/EXPERIMENTS.md)包含续测、校验和共享流程。
+
+## 两台电脑同步正式战绩
 
 两台电脑都用上面的可信本地模式启动，并配置好能向 `https://github.com/Fantastical-e/TankArena.git` 推送的 Git 凭据。结束对局后进入[对局档案](http://127.0.0.1:8766/archive)，点击「同步 GitHub」。首次合并按 Mac → Windows → Mac 各点一次，之后换电脑前后各同步一次。
 

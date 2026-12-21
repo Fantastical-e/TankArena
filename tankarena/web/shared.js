@@ -43,9 +43,121 @@ export const STATES = {
   forfeit: "判负",
 };
 
-const COHORT_STORE_KEY = "tankarena.dc_cohort";
-const ARCHIVE_STORE_KEY = "tankarena.dc_archive";
-const RESULTS_STORE_PREFIX = "tankarena.dc_results:";
+// Source and experiment selection travel with the URL, independently in every tab.
+const source = new URLSearchParams(location.search);
+export const inLab = source.get("db") === "lab";
+const labKeys = ["kind", "owner", "batch", "arm"];
+function withSource(qs) {
+  if (inLab) {
+    qs.set("db", "lab");
+    for (const key of labKeys) {
+      const field = "lab_" + key;
+      if (source.get(field)) qs.set(field, source.get(field));
+    }
+  }
+  return qs;
+}
+
+export function dataUrl(href) {
+  if (!inLab) return href;
+  const url = new URL(href, location.origin);
+  withSource(url.searchParams);
+  return url.pathname + url.search + url.hash;
+}
+
+const store = inLab ? "tankarena.lab." + withSource(new URLSearchParams()) + "." : "tankarena.";
+const COHORT_STORE_KEY = store + "dc_cohort";
+const ARCHIVE_STORE_KEY = store + "dc_archive";
+const RESULTS_STORE_PREFIX = store + "dc_results:";
+
+export function initialState() {
+  const state = JSON.parse(document.querySelector("#initial").textContent);
+  if (inLab) setupLab(state.lab);
+  return state;
+}
+
+function setupLab(lab) {
+  for (const link of document.querySelectorAll("a[href]")) {
+    if (link.closest(".db-switch")) continue;
+    if (["/analytics", "/diagnostics", "/profile", "/archive", "/api/database"].includes(link.pathname)) {
+      link.href = dataUrl(link.href);
+    }
+  }
+  if (!lab) return;
+  const bar = el("section", null, "lab-tools");
+  bar.setAttribute("aria-label", "实验库筛选");
+  const selected = key => source.get("lab_" + key) || "";
+  const matches = (row, fields) => fields.every(key => !selected(key) || row[key] === selected(key));
+  const rows = lab.groups.filter(row => matches(row, labKeys));
+  const mode = document.querySelector("#filter-mode");
+  mode?.querySelector('option[value="human"]')?.remove();
+  if (mode && selected("kind")) mode.closest("label").hidden = true;
+  const count = rows.reduce((n, r) => n + r.rounds, 0);
+  const summary = el("div", null, "lab-summary");
+  summary.append(el("strong", "实验库"), el("span", count.toLocaleString() + " 局"));
+  bar.append(summary);
+  const labels = {kind: "赛制", owner: "提交方", batch: "批次", arm: "组别"};
+  for (const [i, key] of labKeys.entries()) {
+    const choices = new Map();
+    for (const row of lab.groups) {
+      if (row[key] && matches(row, labKeys.slice(0, i))) {
+        choices.set(row[key], (choices.get(row[key]) || 0) + row.rounds);
+      }
+    }
+    if (key === "arm" && !choices.size && !selected(key)) continue;
+    const label = el("label", labels[key]);
+    const select = el("select");
+    select.id = "lab-" + key;
+    select.add(new Option("全部" + labels[key], ""));
+    if (selected(key) && !choices.has(selected(key))) choices.set(selected(key), 0);
+    for (const [value, n] of choices) {
+      const name = key === "kind" ? lab.kinds[value] : value;
+      select.add(new Option(name + " · " + n, value));
+    }
+    select.value = selected(key);
+    select.onchange = () => {
+      const qs = new URLSearchParams(location.search);
+      for (const drop of labKeys.slice(i)) qs.delete("lab_" + drop);
+      if (select.value) qs.set("lab_" + key, select.value);
+      for (const reset of ["page", "target", "compare", "scope"]) qs.delete(reset);
+      const subset = lab.groups.filter(row => labKeys.every(field =>
+        !qs.get("lab_" + field) || qs.get("lab_" + field) === row[field]));
+      if (subset.length && subset.every(row => row.kind === "team")) qs.set("mode", "team");
+      else qs.delete("mode");
+      location.assign(location.pathname + "?" + qs);
+    };
+    label.append(select);
+    bar.append(label);
+  }
+  const hint = el("span", "", "lab-note");
+  hint.setAttribute("role", "status");
+  const notes = [...new Set(rows.map(r => r.note).filter(Boolean))];
+  if (notes.length === 1) hint.textContent = notes[0];
+  if (!lab.groups.length) hint.textContent = lab.sync_enabled ? "拉取共享实验记录后即可复盘。" : "运行 python -B -m tankarena.lab pull 获取实验记录。";
+  bar.append(hint);
+  if (lab.sync_enabled) {
+    const pull = el("button", "拉取实验记录", "button small");
+    pull.type = "button";
+    pull.title = "从 lab-records 下载记录，不上传本地数据";
+    pull.onclick = async () => {
+      pull.disabled = true;
+      hint.textContent = "正在拉取 lab-records…";
+      try {
+        const response = await fetch("/api/db/pull?db=lab", {method: "POST", headers: {"X-TankArena-Sync":"1"}});
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error);
+        if (result.downloaded) location.reload();
+        else hint.textContent = "已是最新，共 " + result.rounds + " 局。";
+      } catch (err) {
+        hint.textContent = err.message || "拉取失败，请检查 Git 连接。";
+      } finally {
+        pull.disabled = false;
+      }
+    };
+    bar.append(pull);
+  }
+  document.querySelector(".page-heading").after(bar);
+}
 
 function readStore(key) {
   try {
@@ -150,7 +262,7 @@ export function analyticsQuery(filters) {
   for (const field of ["environment", "items", "date_from", "date_to"]) {
     if (filters[field]) qs.set(field, filters[field]);
   }
-  return qs;
+  return withSource(qs);
 }
 
 export function archiveQuery(state) {
@@ -159,7 +271,7 @@ export function archiveQuery(state) {
   if (state?.mode && ["ai", "human", "team"].includes(state.mode)) qs.set("mode", state.mode);
   if (state?.status) qs.set("status", state.status);
   if (state?.page && Number(state.page) > 1) qs.set("page", String(state.page));
-  return qs;
+  return withSource(qs);
 }
 
 export function saveCohortState(filters, extras = {}) {
@@ -227,14 +339,16 @@ export function syncHeaderLinks(cohortOverride = null) {
 // Keep the latest entry in its usual color and distinguish older revisions
 // in the standings, curves, head-to-head bars and diagnostic radar.
 export function distinguishVersions(data) {
-  if (data.filters.group_by !== "version") return;
+  if (data.filters.group_by !== "version" && !inLab) return;
   const seen = new Map();
   const alt = ["#4869aa", "#b25639", "#90539b", "#308488", "#b67822", "#aa4c72", "#596a31",
     "#455263", "#82432e", "#457bcb", "#90305a", "#6762bf", "#b05d19", "#54775a"];
   for (const r of [...data.leaderboard].sort((a, b) => b.last_played.localeCompare(a.last_played))) {
-    const i = seen.get(r.name) || 0;
+    const name = inLab ? r.name.replace(/-[a-f0-9]{8}$/i, "") : r.name;
+    const i = seen.get(name) || 0;
     if (i) r.color = data.colors[r.key] = alt[(i - 1) % alt.length];
-    seen.set(r.name, i + 1);
+    else if (name !== r.name && MODEL_COLORS[name]) r.color = data.colors[r.key] = MODEL_COLORS[name];
+    seen.set(name, i + 1);
   }
 }
 
@@ -360,7 +474,7 @@ export function setupAnalyticsFilters(filters) {
     event.preventDefault();
     const newMode = mode.value;
     let sample = scope.value;
-    if (event.target === mode) sample = ["ai", "human"].includes(newMode) ? "lineup" : "all";
+    if (event.target === mode) sample = !inLab && ["ai", "human"].includes(newMode) ? "lineup" : "all";
     const nextFilters = {
       ...Object.fromEntries(Object.entries(controls).map(([k, input]) => [k, input.value])),
       mode: newMode,

@@ -1,9 +1,10 @@
 import {
+  initialState, dataUrl,
   seatResult, forfeitLabel, ITEM_NAMES, MODEL_COLORS, REASONS, STATES, deathOrderLabel, el, fmtBytes, fmtDuration,
   fmtFixed, fmtOpt, loadResultsState, modeLabel, saveResultsState, syncHeaderLinks, teamDot,
 } from "/shared.js";
 
-const initial = JSON.parse(document.querySelector("#initial").textContent);
+const initial = initialState();
 const {summary, ruleset, colors = []} = initial;
 const tps = summary.ticks_per_second || 60;
 const labels = summary.labels || {weapon: {}, terrain: {}, cause: {}, item: ITEM_NAMES};
@@ -52,7 +53,7 @@ document.querySelector("#rank-meta").textContent = summary.settled_at ? "已结�
 const firstReplayRound = summary.rounds.find(r => r.has_replay);
 const replayFirstBtn = document.querySelector("#replay-first-btn");
 if (firstReplayRound) {
-  replayFirstBtn.href = `/replay?id=${encodeURIComponent(summary.id)}&round=${firstReplayRound.number}`;
+  replayFirstBtn.href = dataUrl(`/replay?id=${encodeURIComponent(summary.id)}&round=${firstReplayRound.number}`);
   replayFirstBtn.hidden = false;
 }
 
@@ -194,7 +195,7 @@ function buildRoundCard(round, openByDefault) {
   const right = el("div", "", "round-summary-right");
   if (round.has_replay) {
     const btn = el("a", `▶ 播放回放 (${fmtBytes(round.replay_bytes)})`, "button small primary");
-    btn.href = `/replay?id=${encodeURIComponent(summary.id)}&round=${round.number}`;
+    btn.href = dataUrl(`/replay?id=${encodeURIComponent(summary.id)}&round=${round.number}`);
     btn.onclick = e => e.stopPropagation();
     right.append(btn);
   } else {
@@ -376,7 +377,7 @@ function buildRoundCard(round, openByDefault) {
         const td = document.createElement("td");
         const jumpTick = Math.max(0, ev.tick - Math.round(tps * 4));
         const link = el("a", "▶ 前 4s 回放", "button small");
-        link.href = `/replay?id=${encodeURIComponent(summary.id)}&round=${round.number}&t=${jumpTick}`;
+        link.href = dataUrl(`/replay?id=${encodeURIComponent(summary.id)}&round=${round.number}&t=${jumpTick}`);
         td.append(link);
         tr.append(td);
       }

@@ -1,8 +1,8 @@
 import {createArena} from "/arena.js";
 import {audio, mountAudioControl} from "/audio.js";
-import {forfeitLabel, standbyLabel, ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration, syncHeaderLinks} from "/shared.js";
+import {initialState, dataUrl, forfeitLabel, standbyLabel, ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration, syncHeaderLinks} from "/shared.js";
 
-const initial = JSON.parse(document.querySelector("#initial").textContent);
+const initial = initialState();
 const canvas = document.querySelector("canvas");
 const titleEl = document.querySelector("#replay-title");
 const metaEl = document.querySelector("#replay-meta");
@@ -24,7 +24,7 @@ const timeReadout = document.querySelector("#time-readout");
 const rosterStrip = document.querySelector("#roster-strip");
 const feedEl = document.querySelector("#replay-feed");
 
-const resultsHref = "/results?id=" + encodeURIComponent(initial.series_id);
+const resultsHref = dataUrl("/results?id=" + encodeURIComponent(initial.series_id));
 document.querySelector("#back-results").href = resultsHref;
 document.querySelector("#empty-back-results").href = resultsHref;
 syncHeaderLinks();
@@ -314,12 +314,12 @@ async function loadRound(roundNumber, startTick = 0) {
 
   const qs = new URLSearchParams({id: initial.series_id, round: String(roundNumber)});
   if (startTick > 0) qs.set("t", String(startTick));
-  history.replaceState(null, "", "/replay?" + qs.toString());
+  history.replaceState(null, "", dataUrl("/replay?" + qs));
   roundSelect.value = String(roundNumber);
   updateRoundNav();
 
   try {
-    const res = await fetch(`/api/replay?id=${encodeURIComponent(initial.series_id)}&round=${roundNumber}`);
+    const res = await fetch(dataUrl(`/api/replay?id=${encodeURIComponent(initial.series_id)}&round=${roundNumber}`));
     if (!res.ok) throw Error("未找到该局的无损回放记录（历史旧局在升级前未录制动作流）。");
     replayData = await res.json();
 

@@ -19,6 +19,16 @@ jobs:
       - name: Verify SQLite history and exports on macOS
         run: python3 -m unittest tests.test_local_history -v
 
+  windows-history:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify separate archives, offline Git sync and Windows system probes
+        run: python -B -m unittest tests.test_lab tests.test_record_sync tests.test_headless_batch.HeadlessBatchTests.test_win32_ctypes_struct_sizes_and_probes -v
+
   referee:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
