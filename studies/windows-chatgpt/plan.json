@@ -1,0 +1,45 @@
+{
+  "old10c": {
+    "hypothesis": "Windows baseline vs 372ce414",
+    "arms": [
+      ""
+    ],
+    "rounds": 100
+  },
+  "win-spacing-01": {
+    "hypothesis": "Burst spacing 112/98",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-spacing-01 --seed win-screen-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_spacing.py --trusted-local --limit 2"
+  },
+  "win-aim-01": {
+    "hypothesis": "Burst accuracy 44 - 0.49*t",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-aim-01 --seed win-screen-aim-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_aim.py --trusted-local --limit 2"
+  },
+  "win-dry-01": {
+    "hypothesis": "Dry gun lane, selected target only",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-dry-01 --seed win-screen-dry-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_dry.py --trusted-local --limit 2"
+  },
+  "win-cover-01": {
+    "hypothesis": "Guided escape via continuing route",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-cover-01 --seed win-screen-cover-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_cover.py --trusted-local --limit 2"
+  }
+}

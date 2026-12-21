@@ -1,0 +1,2741 @@
+[
+ {
+  "batch": "old10c",
+  "series_id": "lab-440dbcc28ef81686b99ffe25208e345fef7fed631ea2395be4209a85114a61f9",
+  "case_no": 20,
+  "arm": "",
+  "seed": "2721771052136214",
+  "map_seed": "9314914723644310397",
+  "item_seed": "2010118120542702114",
+  "started_at": "2026-12-21T10:00:51+00:00",
+  "settled_at": "2026-12-21T10:01:36+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-53c1dbe7607b3d9a81585e02b2bf574db7ed79ecc73015927eb2b1bb54f4678b",
+  "case_no": 21,
+  "arm": "",
+  "seed": "2424224445014483",
+  "map_seed": "16573154501598059053",
+  "item_seed": "4308470877290243904",
+  "started_at": "2026-12-21T10:01:36+00:00",
+  "settled_at": "2026-12-21T10:01:48+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-cce64ce2f4e41c7b14d21d84706c0fc1382fe2a0922475f62152b243def21484",
+  "case_no": 22,
+  "arm": "",
+  "seed": "3098775985799245",
+  "map_seed": "14791101191622351051",
+  "item_seed": "7537187717184586788",
+  "started_at": "2026-12-21T10:01:48+00:00",
+  "settled_at": "2026-12-21T10:02:01+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-2c93184fce9b96aef88481cfe115b8f07f16d8ee8b8e3ed42bfedb4aa1359939",
+  "case_no": 23,
+  "arm": "",
+  "seed": "2544661018328963",
+  "map_seed": "5418556651956419363",
+  "item_seed": "18021438406473681734",
+  "started_at": "2026-12-21T10:02:01+00:00",
+  "settled_at": "2026-12-21T10:02:25+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-6597f3678e0a6c071d40017eff0aa48d2a4806748bce093cb1cf82b9a55a1421",
+  "case_no": 24,
+  "arm": "",
+  "seed": "4289016310944453",
+  "map_seed": "17608089844229534609",
+  "item_seed": "16797304570866811985",
+  "started_at": "2026-12-21T10:02:25+00:00",
+  "settled_at": "2026-12-21T10:02:40+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-a9f9d6af93e0bbb8bc38936537efc1a3c0ecabe4b774f00c325569705d9d717d",
+  "case_no": 25,
+  "arm": "",
+  "seed": "1014664419644025",
+  "map_seed": "7659574346014595663",
+  "item_seed": "10821361240009150861",
+  "started_at": "2026-12-21T11:56:59+00:00",
+  "settled_at": "2026-12-21T11:57:29+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-844b9c6f81b5432a894f3bcdcf3f06ac26d6b441ddbcd20da5fd2d2e8a962d95",
+  "case_no": 26,
+  "arm": "",
+  "seed": "1045365683634240",
+  "map_seed": "14203973835079171596",
+  "item_seed": "11813942996376216462",
+  "started_at": "2026-12-21T11:57:29+00:00",
+  "settled_at": "2026-12-21T11:57:45+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ff6097158ffda0252437e10f162256b6525bdeda93bdf76564de63cdd4b50472",
+  "case_no": 27,
+  "arm": "",
+  "seed": "2069637718885940",
+  "map_seed": "5499127602847366908",
+  "item_seed": "7601876714644286166",
+  "started_at": "2026-12-21T11:57:45+00:00",
+  "settled_at": "2026-12-21T11:58:24+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-4d03c8ee5193564cec10397ec6ea0e3f512e3f4b43a4ec555186a16150b7bd3e",
+  "case_no": 28,
+  "arm": "",
+  "seed": "1003286778934663",
+  "map_seed": "7468771657016461896",
+  "item_seed": "9380009281768412591",
+  "started_at": "2026-12-21T11:58:24+00:00",
+  "settled_at": "2026-12-21T11:58:57+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-81215e058bd13a4d1cb3e03600d5ef2b7bfd909fd0bbd1c61e6fd287b9ec2ec1",
+  "case_no": 29,
+  "arm": "",
+  "seed": "3780083873229314",
+  "map_seed": "12619258540456267204",
+  "item_seed": "9105691018924354416",
+  "started_at": "2026-12-21T11:58:57+00:00",
+  "settled_at": "2026-12-21T11:59:24+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-d72eb3ada7cc592ccbd01e60d0be8caf08f5a3eac69a651a29fb279ffeaac776",
+  "case_no": 30,
+  "arm": "",
+  "seed": "3893891799029449",
+  "map_seed": "3564488337785050443",
+  "item_seed": "14314592990413480600",
+  "started_at": "2026-12-21T11:59:24+00:00",
+  "settled_at": "2026-12-21T12:00:05+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-0ff117c66fd3dcd2c1e7364db2fea3e600d09c1a3d28b2ae3a9ccb271c899ea7",
+  "case_no": 31,
+  "arm": "",
+  "seed": "525708568800186",
+  "map_seed": "15049831328012344646",
+  "item_seed": "17611407252570531157",
+  "started_at": "2026-12-21T12:00:05+00:00",
+  "settled_at": "2026-12-21T12:00:26+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-2561aacbfd3b19634ea16621e7c29a4d97205269f8380cef928b36b74fd561c3",
+  "case_no": 32,
+  "arm": "",
+  "seed": "1629220246205643",
+  "map_seed": "9393156848695216661",
+  "item_seed": "13206906117648435552",
+  "started_at": "2026-12-21T12:00:26+00:00",
+  "settled_at": "2026-12-21T12:00:46+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ada0f9da507415f4089bb5c666993a8265b4d302617c171a1bca2419b19f8b55",
+  "case_no": 33,
+  "arm": "",
+  "seed": "2910046869166537",
+  "map_seed": "17421616832854429680",
+  "item_seed": "17095352974601712904",
+  "started_at": "2026-12-21T12:00:46+00:00",
+  "settled_at": "2026-12-21T12:01:23+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-7052a12febc87e62fee330c94189c4cb681028e82c50bcc4a8cec61bfe065e7b",
+  "case_no": 34,
+  "arm": "",
+  "seed": "3069329611576013",
+  "map_seed": "9730948311541311987",
+  "item_seed": "5341682993559639347",
+  "started_at": "2026-12-21T12:01:23+00:00",
+  "settled_at": "2026-12-21T12:02:24+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-b646922a646ab89df022d46b62b90f962ea66036450157e0d4e72f39f02c8d9b",
+  "case_no": 35,
+  "arm": "",
+  "seed": "246866243977326",
+  "map_seed": "16208469454167293255",
+  "item_seed": "17900173615410247166",
+  "started_at": "2026-12-21T12:02:24+00:00",
+  "settled_at": "2026-12-21T12:02:46+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-bd9495557d9d5dee99c5460aabb92dfb4a9050b3fedd9bb17c90da1a30eba9ca",
+  "case_no": 36,
+  "arm": "",
+  "seed": "4278480889556645",
+  "map_seed": "14198146206539232096",
+  "item_seed": "11142711513939665316",
+  "started_at": "2026-12-21T12:02:46+00:00",
+  "settled_at": "2026-12-21T12:03:14+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-184a38cd9a41312db1b11e61ada82090fc32cf580e1a0657fbb8d2c519d91b29",
+  "case_no": 37,
+  "arm": "",
+  "seed": "4468981021299369",
+  "map_seed": "12598149025645198834",
+  "item_seed": "4278868048128972622",
+  "started_at": "2026-12-21T12:03:14+00:00",
+  "settled_at": "2026-12-21T12:03:54+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-4360586527d97a9ce6b62816d2d678bbb3d3b093f372707c3fd24aa746febf9d",
+  "case_no": 38,
+  "arm": "",
+  "seed": "1578081753570949",
+  "map_seed": "17144644102629202869",
+  "item_seed": "13379926379803963313",
+  "started_at": "2026-12-21T12:03:54+00:00",
+  "settled_at": "2026-12-21T12:04:04+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-b5025f7af4c2d46087eb0ff604cbedf60b8dcbe106e8d488b3094256e7d021ff",
+  "case_no": 39,
+  "arm": "",
+  "seed": "3410808753669669",
+  "map_seed": "868254553741120530",
+  "item_seed": "4889757987703749210",
+  "started_at": "2026-12-21T12:04:04+00:00",
+  "settled_at": "2026-12-21T12:04:33+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-a93d86059ff0bccd63a7c9c66e58e348165bdfa6cdad83ae31faaa0046910be3",
+  "case_no": 40,
+  "arm": "",
+  "seed": "3286147690207575",
+  "map_seed": "3262897139848625952",
+  "item_seed": "16820878313270834580",
+  "started_at": "2026-12-21T12:04:33+00:00",
+  "settled_at": "2026-12-21T12:05:03+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-fdf553aa0cc1bb2a26bbd9e51d86df9917d0a091b89ce18c6f2b91f0ae905b43",
+  "case_no": 41,
+  "arm": "",
+  "seed": "1156246138622019",
+  "map_seed": "9511755217664370948",
+  "item_seed": "8964692979905754474",
+  "started_at": "2026-12-21T12:05:03+00:00",
+  "settled_at": "2026-12-21T12:05:32+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ca13491e4646fd00b9b52e15a996273884a595af6fcebf69bbf8d1506fb058c5",
+  "case_no": 42,
+  "arm": "",
+  "seed": "2624738905620755",
+  "map_seed": "3225289288039521211",
+  "item_seed": "7417659186112816780",
+  "started_at": "2026-12-21T12:05:32+00:00",
+  "settled_at": "2026-12-21T12:06:14+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-6774d5c35c345ab5f036c1b812d99f9258cf8c098afa57f8254a02b059beccde",
+  "case_no": 43,
+  "arm": "",
+  "seed": "593993906822676",
+  "map_seed": "10614790913038048522",
+  "item_seed": "4139521794682871925",
+  "started_at": "2026-12-21T12:06:14+00:00",
+  "settled_at": "2026-12-21T12:06:33+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-d0250a4e05a396cf16f8dbf12823e1f634b06b62e941e7edaf35600e241cef90",
+  "case_no": 44,
+  "arm": "",
+  "seed": "4025115368953006",
+  "map_seed": "16396847040906307273",
+  "item_seed": "11770330332929915085",
+  "started_at": "2026-12-21T12:06:33+00:00",
+  "settled_at": "2026-12-21T12:06:58+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-499dfbef40888a0843f5ad5ee7fbffc8f6b84ef29cdd8cfe7a8e8aefa86f0cf2",
+  "case_no": 45,
+  "arm": "",
+  "seed": "2159184005550906",
+  "map_seed": "507370174044658847",
+  "item_seed": "12351799405241485827",
+  "started_at": "2026-12-21T12:06:58+00:00",
+  "settled_at": "2026-12-21T12:07:28+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-fc7bf71b328ed76aefc5da80c881e1b7d4ea05005d6a1524842ca40a20036156",
+  "case_no": 46,
+  "arm": "",
+  "seed": "1225634238903425",
+  "map_seed": "16741516468314006945",
+  "item_seed": "7359859528649880965",
+  "started_at": "2026-12-21T12:07:28+00:00",
+  "settled_at": "2026-12-21T12:07:52+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f86190496c7c8ecf0f26316fcbbf9d30104d91c02123a0bb82b53a5bb3ae5b0d",
+  "case_no": 47,
+  "arm": "",
+  "seed": "455161970032680",
+  "map_seed": "3024736265968048966",
+  "item_seed": "14256966474417756580",
+  "started_at": "2026-12-21T12:07:52+00:00",
+  "settled_at": "2026-12-21T12:09:02+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-cf36a04b4f20895c947c25e2e4e5925d9b9c20ebb28d0666cba14800c67346c6",
+  "case_no": 48,
+  "arm": "",
+  "seed": "431125160379666",
+  "map_seed": "16202109713028657283",
+  "item_seed": "2739409186465835957",
+  "started_at": "2026-12-21T12:09:02+00:00",
+  "settled_at": "2026-12-21T12:09:28+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-47716b2b8173b104d9e520ce0d94f8b03ad74f890bfcdf2e3a61d0c36d07fc5e",
+  "case_no": 49,
+  "arm": "",
+  "seed": "4318874433715641",
+  "map_seed": "16941700563954198957",
+  "item_seed": "1021185430130186237",
+  "started_at": "2026-12-21T12:09:28+00:00",
+  "settled_at": "2026-12-21T12:09:40+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-6063ca896f690b69f0f80f66e2b00b6399dcada4dfb524ad580be53bd573a9d5",
+  "case_no": 50,
+  "arm": "",
+  "seed": "3028805759723781",
+  "map_seed": "16673502818790956784",
+  "item_seed": "10733521823892467002",
+  "started_at": "2026-12-21T12:09:40+00:00",
+  "settled_at": "2026-12-21T12:10:23+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-3852b618d7e99dcc7f1de21662f0026807dcc38f3cb3812c09fcbf74cb3a0d33",
+  "case_no": 51,
+  "arm": "",
+  "seed": "4093155450431499",
+  "map_seed": "14486755394864310584",
+  "item_seed": "6292194520145325424",
+  "started_at": "2026-12-21T12:10:23+00:00",
+  "settled_at": "2026-12-21T12:11:25+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-8684d81982f88e82757f4515ca34daa7cb84114dfbffd4f7d9e0fe749ed705b3",
+  "case_no": 52,
+  "arm": "",
+  "seed": "2066698751896847",
+  "map_seed": "9353541195596241408",
+  "item_seed": "5635006790501809538",
+  "started_at": "2026-12-21T12:11:25+00:00",
+  "settled_at": "2026-12-21T12:12:14+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f83fb6e6d42afb7f215c0c4e3df2be91bc6710f40b625d8321da4b1cfd17a278",
+  "case_no": 53,
+  "arm": "",
+  "seed": "3740307642985592",
+  "map_seed": "11712056023980481675",
+  "item_seed": "17948341575291108024",
+  "started_at": "2026-12-21T12:12:14+00:00",
+  "settled_at": "2026-12-21T12:12:42+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-2a2ac7b9f521bd4d3cb80d99f5b510513a7ecdc3c25ddface819be22f132a762",
+  "case_no": 54,
+  "arm": "",
+  "seed": "1691926732985616",
+  "map_seed": "5437416327205531702",
+  "item_seed": "10382614880021145268",
+  "started_at": "2026-12-21T12:12:42+00:00",
+  "settled_at": "2026-12-21T12:12:59+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-1ce7bf88d5c75e8a8d99264ace762f4c4c997865669fcf7f4aa05476d0b91fae",
+  "case_no": 55,
+  "arm": "",
+  "seed": "484531301177771",
+  "map_seed": "15294725773716332388",
+  "item_seed": "3598020261525531866",
+  "started_at": "2026-12-21T12:12:59+00:00",
+  "settled_at": "2026-12-21T12:13:50+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-233cc70830f4792024b0410fd6fbba9a4bcf274bc9744a37cdd1a2ecbf729251",
+  "case_no": 56,
+  "arm": "",
+  "seed": "1029543805901769",
+  "map_seed": "10969387103019413261",
+  "item_seed": "12485021753404012469",
+  "started_at": "2026-12-21T12:13:50+00:00",
+  "settled_at": "2026-12-21T12:14:09+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-8ce150ca399fe2e8e29e9a4787b45ab565b93b819b3a6a1e49c5a36421dc38ba",
+  "case_no": 57,
+  "arm": "",
+  "seed": "1424613020180858",
+  "map_seed": "17975354782915053770",
+  "item_seed": "4918189958555078937",
+  "started_at": "2026-12-21T12:14:09+00:00",
+  "settled_at": "2026-12-21T12:14:31+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-5a36361855a39fb5d7eda16ddea09c70cdfde96604f43f8ebf6789e5a32b1f16",
+  "case_no": 58,
+  "arm": "",
+  "seed": "4463526564660042",
+  "map_seed": "9568062836538580343",
+  "item_seed": "13698054911956966552",
+  "started_at": "2026-12-21T12:14:31+00:00",
+  "settled_at": "2026-12-21T12:15:08+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-c158e581001146a26c9021b55a304145e44093a64ff7edcf53dc8ba6111724c8",
+  "case_no": 59,
+  "arm": "",
+  "seed": "543358196072977",
+  "map_seed": "9663881723805040117",
+  "item_seed": "16818716955678223357",
+  "started_at": "2026-12-21T12:15:08+00:00",
+  "settled_at": "2026-12-21T12:16:20+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ec1218e8536b3a53425cc85f6cb946c52470646cd60d502263b9441f39ea2f60",
+  "case_no": 60,
+  "arm": "",
+  "seed": "2920006172823310",
+  "map_seed": "11773999531199209721",
+  "item_seed": "12752495717495755679",
+  "started_at": "2026-12-21T12:16:20+00:00",
+  "settled_at": "2026-12-21T12:17:12+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-c7d7c7894aef316e7313aa4f04f82f2722d1b384cd76cb61db5c65205c45a2d1",
+  "case_no": 61,
+  "arm": "",
+  "seed": "3283384269151364",
+  "map_seed": "11475218521088467701",
+  "item_seed": "17604044688745261459",
+  "started_at": "2026-12-21T12:17:12+00:00",
+  "settled_at": "2026-12-21T12:17:28+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-de32160e2ce0d3c2b00634789dfbfad548a4d2635e7dd1306db74bf1cca2e120",
+  "case_no": 62,
+  "arm": "",
+  "seed": "3017175347776253",
+  "map_seed": "3679834064712191919",
+  "item_seed": "9596855904339816158",
+  "started_at": "2026-12-21T12:17:28+00:00",
+  "settled_at": "2026-12-21T12:17:38+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-47a01de9f42cce0741eac98d8693806f8225658f9e721331d31167c261ae3b5e",
+  "case_no": 63,
+  "arm": "",
+  "seed": "1587646758400018",
+  "map_seed": "17118731151592181130",
+  "item_seed": "16022910056503855220",
+  "started_at": "2026-12-21T12:17:38+00:00",
+  "settled_at": "2026-12-21T12:17:57+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-d2011a6e9bd687ec1c6fb265f143e0f811c2393eb5b2e8d45f055373c57c34cb",
+  "case_no": 64,
+  "arm": "",
+  "seed": "3886376150190065",
+  "map_seed": "9495002100118047171",
+  "item_seed": "11214219415467017319",
+  "started_at": "2026-12-21T12:17:57+00:00",
+  "settled_at": "2026-12-21T12:18:34+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ba347e0346dc4e03cad3481afe383765f8a7d2f06ea35a64332c4661a3fef90d",
+  "case_no": 65,
+  "arm": "",
+  "seed": "1130576910822780",
+  "map_seed": "13243293015737745415",
+  "item_seed": "14248348360616026983",
+  "started_at": "2026-12-21T12:18:34+00:00",
+  "settled_at": "2026-12-21T12:19:18+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-6a52d6ee9e82672232f6de8c2f9470f7f963acf71c77aa9e6efb515ef154b5bc",
+  "case_no": 66,
+  "arm": "",
+  "seed": "2568654532522491",
+  "map_seed": "4343701851959354904",
+  "item_seed": "6689288525243669622",
+  "started_at": "2026-12-21T12:19:18+00:00",
+  "settled_at": "2026-12-21T12:20:03+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f8d8ae8cc6b9d05842f74c8a59df6f33d7aca5d9dce85ba5f993c20c85caa63e",
+  "case_no": 67,
+  "arm": "",
+  "seed": "1306858082253110",
+  "map_seed": "14155168922697842972",
+  "item_seed": "8439376564736887449",
+  "started_at": "2026-12-21T12:20:03+00:00",
+  "settled_at": "2026-12-21T12:20:35+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-9031913f678221688fca896d7366f552b01fb505333a5126fe4e741e963064ae",
+  "case_no": 68,
+  "arm": "",
+  "seed": "706111461234404",
+  "map_seed": "9159254949530856889",
+  "item_seed": "7426746052591666613",
+  "started_at": "2026-12-21T12:20:35+00:00",
+  "settled_at": "2026-12-21T12:21:19+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-0f5baca6ab40d6d6800077bf8565316f9aad6d84a192ec10c1209cb7d88f58a8",
+  "case_no": 69,
+  "arm": "",
+  "seed": "611232790943456",
+  "map_seed": "17160591958584968752",
+  "item_seed": "2703253526537220253",
+  "started_at": "2026-12-21T12:21:19+00:00",
+  "settled_at": "2026-12-21T12:21:40+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f354416985f56d1474285b3da5c4b929b80f33ee6661898a76107a903f517e13",
+  "case_no": 70,
+  "arm": "",
+  "seed": "4361149268979775",
+  "map_seed": "5463175868685504852",
+  "item_seed": "17201877159666507771",
+  "started_at": "2026-12-21T12:21:40+00:00",
+  "settled_at": "2026-12-21T12:21:56+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-64f5adc03713d5c9b21e7d068db3de61ea07d491d1a37871781bd1a08755cc8c",
+  "case_no": 71,
+  "arm": "",
+  "seed": "3728825353539931",
+  "map_seed": "7039535775053882922",
+  "item_seed": "14410480555741231379",
+  "started_at": "2026-12-21T12:21:56+00:00",
+  "settled_at": "2026-12-21T12:22:19+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-3499d0293eb6f42205499640e67dec1fe761ab3962324ca1b68ce918f7f21be7",
+  "case_no": 72,
+  "arm": "",
+  "seed": "2813207798709375",
+  "map_seed": "16571144455278628807",
+  "item_seed": "8336366954709115705",
+  "started_at": "2026-12-21T12:22:19+00:00",
+  "settled_at": "2026-12-21T12:22:30+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f275c64703b102ea78415b6727bf3bd54124666a3a77c8a1907939df6f29e46e",
+  "case_no": 73,
+  "arm": "",
+  "seed": "2859196671854704",
+  "map_seed": "3361919588129304473",
+  "item_seed": "6598076480681771275",
+  "started_at": "2026-12-21T12:22:30+00:00",
+  "settled_at": "2026-12-21T12:22:48+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-bb0e59c6cb35e888fa1ee4003a54c51193fda8ca5284438fb7073ab2585ef1ef",
+  "case_no": 74,
+  "arm": "",
+  "seed": "2987445860517691",
+  "map_seed": "13728877925433639111",
+  "item_seed": "621186882506803723",
+  "started_at": "2026-12-21T12:22:48+00:00",
+  "settled_at": "2026-12-21T12:23:14+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-e86e3e379e33f08755afb793b03a7e12621c6ed0d74f82b0465d58ce0bec3b50",
+  "case_no": 75,
+  "arm": "",
+  "seed": "1514156940596202",
+  "map_seed": "4883348946834324687",
+  "item_seed": "15366665498727478453",
+  "started_at": "2026-12-21T12:23:14+00:00",
+  "settled_at": "2026-12-21T12:23:27+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-7558f2d9056a1f0d20e3f8751603a1fc43e61b4a233a772daa32aefe5f1c6899",
+  "case_no": 76,
+  "arm": "",
+  "seed": "4159518371402960",
+  "map_seed": "1171759059912760876",
+  "item_seed": "7135579385227147923",
+  "started_at": "2026-12-21T12:23:27+00:00",
+  "settled_at": "2026-12-21T12:24:03+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-cd4f1cd5870447ba7da1468e396ae8987a4afcaa71f6a00bec22df11f6d43db1",
+  "case_no": 77,
+  "arm": "",
+  "seed": "3524285683087113",
+  "map_seed": "10576287100767765620",
+  "item_seed": "6765091382871985322",
+  "started_at": "2026-12-21T12:24:03+00:00",
+  "settled_at": "2026-12-21T12:24:44+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-9bfe1d1120aa4f52998c8bcae5a996094befbce01f724ab1280aa2d1ca81dc08",
+  "case_no": 78,
+  "arm": "",
+  "seed": "2187328131548571",
+  "map_seed": "15502629799509283184",
+  "item_seed": "4918066978343425882",
+  "started_at": "2026-12-21T12:24:44+00:00",
+  "settled_at": "2026-12-21T12:25:25+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-43c2311fdafd7dd3efc406023ea4614dbdbec85f33a47a64f063c74ce8987fe8",
+  "case_no": 79,
+  "arm": "",
+  "seed": "3120414000899513",
+  "map_seed": "748111059878050863",
+  "item_seed": "2446054496983129316",
+  "started_at": "2026-12-21T12:25:25+00:00",
+  "settled_at": "2026-12-21T12:25:52+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-3eb784540069ea883d858a2630a06cd544f36ee9bfd35a493b5884da84c13b4f",
+  "case_no": 80,
+  "arm": "",
+  "seed": "2273100401304758",
+  "map_seed": "4841766814696659525",
+  "item_seed": "3091766230628996728",
+  "started_at": "2026-12-21T12:25:52+00:00",
+  "settled_at": "2026-12-21T12:26:06+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ef31b93a6ff7bc50136749efc798e349582da9186cfa0594b63ac739a7731a68",
+  "case_no": 81,
+  "arm": "",
+  "seed": "4224507995187564",
+  "map_seed": "1549722220948139187",
+  "item_seed": "7629190294304334229",
+  "started_at": "2026-12-21T12:26:06+00:00",
+  "settled_at": "2026-12-21T12:26:32+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-9525be126e1990b25ecadb39b9d62b3143b09bf0e389e3dd4e0755cf16bede41",
+  "case_no": 82,
+  "arm": "",
+  "seed": "1846117050310295",
+  "map_seed": "10370327525210581986",
+  "item_seed": "7704620314533992066",
+  "started_at": "2026-12-21T12:26:32+00:00",
+  "settled_at": "2026-12-21T12:26:44+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f684612e739feec600056816ffde0f454f11fe36f0f6b57fc0e832aafe7e0bb7",
+  "case_no": 83,
+  "arm": "",
+  "seed": "2912777662154507",
+  "map_seed": "8032569647130768693",
+  "item_seed": "3963426428091880023",
+  "started_at": "2026-12-21T12:26:44+00:00",
+  "settled_at": "2026-12-21T12:27:19+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-9ec52e33a2f9c662da5a06474101261687f9f0670ba895debbc3e7efb7f9f1f6",
+  "case_no": 84,
+  "arm": "",
+  "seed": "2056435321917005",
+  "map_seed": "18145748889102388154",
+  "item_seed": "2526318965174823420",
+  "started_at": "2026-12-21T12:27:19+00:00",
+  "settled_at": "2026-12-21T12:27:46+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-e332159fea7440e93e764880db358a49b04aaf07c0e9ca8a1479c6d8c971ce5d",
+  "case_no": 85,
+  "arm": "",
+  "seed": "3782375485345401",
+  "map_seed": "15551610911619173313",
+  "item_seed": "2109671583892403521",
+  "started_at": "2026-12-21T12:27:46+00:00",
+  "settled_at": "2026-12-21T12:28:11+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ae9fe9c344d23fa3d21061071c1845f25788d252d829bea5f7bb7d60644bbcf2",
+  "case_no": 86,
+  "arm": "",
+  "seed": "4488701200744275",
+  "map_seed": "9481732918008452019",
+  "item_seed": "15933040363335580937",
+  "started_at": "2026-12-21T12:28:11+00:00",
+  "settled_at": "2026-12-21T12:28:24+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-3bc6c68098d9abb708afbf3f50feed39b9458962c9d523ef678ccf6bc7563e88",
+  "case_no": 87,
+  "arm": "",
+  "seed": "1797762529860194",
+  "map_seed": "10301781294938731787",
+  "item_seed": "3970896969003816082",
+  "started_at": "2026-12-21T12:28:24+00:00",
+  "settled_at": "2026-12-21T12:28:57+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-411f4ba63a8eda048be2a6cfdf1383ffc7a1dcac0ba1949803d8c7bb04b2f7db",
+  "case_no": 88,
+  "arm": "",
+  "seed": "4466270520107001",
+  "map_seed": "6448883537819347558",
+  "item_seed": "15362700010461184224",
+  "started_at": "2026-12-21T12:28:57+00:00",
+  "settled_at": "2026-12-21T12:29:31+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-38114e49a47755226515343d1b74cdc5be78efb87d625c3dcf1d2c53e68c0d11",
+  "case_no": 89,
+  "arm": "",
+  "seed": "3031361354448283",
+  "map_seed": "596228403405345210",
+  "item_seed": "12664577765613691394",
+  "started_at": "2026-12-21T12:29:31+00:00",
+  "settled_at": "2026-12-21T12:30:35+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-e2edb288e9c84151f69461688ef2c03d8e34ce3324708859798cca079bed3aac",
+  "case_no": 90,
+  "arm": "",
+  "seed": "3718528543153924",
+  "map_seed": "9439561009547133458",
+  "item_seed": "17963453464039174213",
+  "started_at": "2026-12-21T12:30:35+00:00",
+  "settled_at": "2026-12-21T12:31:05+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-1f4a74333851961797f738324e2269d05d1f11ea17bfb244013bca1e5778b665",
+  "case_no": 91,
+  "arm": "",
+  "seed": "596561511045781",
+  "map_seed": "16408586391755278076",
+  "item_seed": "7002346809801921835",
+  "started_at": "2026-12-21T12:31:05+00:00",
+  "settled_at": "2026-12-21T12:31:29+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-2bc0cf960bf39adc0135ca648a1ca0d7e5adc0bea31effbfe81844e786bcaeee",
+  "case_no": 92,
+  "arm": "",
+  "seed": "2601334126773048",
+  "map_seed": "14632290577002358953",
+  "item_seed": "11689729110867398016",
+  "started_at": "2026-12-21T12:31:29+00:00",
+  "settled_at": "2026-12-21T12:31:50+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-2d45bc91e24f1a6f6269f6fc12df71650ead19477b58924c9968ccc425492e98",
+  "case_no": 93,
+  "arm": "",
+  "seed": "3907203754112014",
+  "map_seed": "8028114311855329983",
+  "item_seed": "6248921195147246878",
+  "started_at": "2026-12-21T12:31:50+00:00",
+  "settled_at": "2026-12-21T12:32:03+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-ba381182f1a1066fdd808218d712c5aa0e3249fc47c58c4ea29adecffbad9c83",
+  "case_no": 94,
+  "arm": "",
+  "seed": "428562791154434",
+  "map_seed": "1178613556531864022",
+  "item_seed": "2597873957259071441",
+  "started_at": "2026-12-21T12:32:03+00:00",
+  "settled_at": "2026-12-21T12:32:26+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-f10b37a33b9e371a0437d29b8af934aed54e7e5d2f9eb920d58b4abf0438a4ec",
+  "case_no": 95,
+  "arm": "",
+  "seed": "4175549760987717",
+  "map_seed": "7837845810195806142",
+  "item_seed": "4509472592088499690",
+  "started_at": "2026-12-21T12:32:26+00:00",
+  "settled_at": "2026-12-21T12:33:09+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-9364b6737ad33884375d68565548b913e1caba3f6e332467f9cabaad71b126a7",
+  "case_no": 96,
+  "arm": "",
+  "seed": "4451835421646793",
+  "map_seed": "16972437125009182866",
+  "item_seed": "1875886396912887024",
+  "started_at": "2026-12-21T12:33:09+00:00",
+  "settled_at": "2026-12-21T12:33:33+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-e95cfa7da00030e3c8ff58bb179fbcf5e79e102f95355fefe46d1647898a807e",
+  "case_no": 97,
+  "arm": "",
+  "seed": "3474659521072997",
+  "map_seed": "64520595764205019",
+  "item_seed": "11829783617800370375",
+  "started_at": "2026-12-21T12:33:33+00:00",
+  "settled_at": "2026-12-21T12:34:26+00:00",
+  "seats": [
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-49076d04b1fa248517c655ac1a1962c1b3cb61e25cca731003e98130b35ee092",
+  "case_no": 98,
+  "arm": "",
+  "seed": "2012197303753013",
+  "map_seed": "6496971406235530970",
+  "item_seed": "11044955701544955835",
+  "started_at": "2026-12-21T12:34:26+00:00",
+  "settled_at": "2026-12-21T12:35:08+00:00",
+  "seats": [
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-657b13a8ce0ce9ba36ecdf1799d4a6bbddce5ac01a46a174e6960e58a9d6e18b",
+  "case_no": 99,
+  "arm": "",
+  "seed": "804805269733049",
+  "map_seed": "10677224815349968225",
+  "item_seed": "13303517494896339493",
+  "started_at": "2026-12-21T12:35:08+00:00",
+  "settled_at": "2026-12-21T12:35:19+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "old10c",
+  "series_id": "lab-c01855341848dd42e6dd813560859678b918dd7544a278f2836b22682a6674eb",
+  "case_no": 100,
+  "arm": "",
+  "seed": "1691634815521646",
+  "map_seed": "14346549878701387349",
+  "item_seed": "9010112089099224478",
+  "started_at": "2026-12-21T12:35:19+00:00",
+  "settled_at": "2026-12-21T12:35:39+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "ChatGPT-372ce414",
+    "372ce4149fe2eb7e9f81a18c9a96e36f7d0f7620fca91cc4b778016bf7e6763f"
+   ],
+   [
+    "ChatGPT-32bf1201",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-spacing-01",
+  "series_id": "lab-268afa087921cf52b5e87aabbbc5c858b2511e8d76c1ad66f059704184875b2e",
+  "case_no": 1,
+  "arm": "A",
+  "seed": "4493590577695897",
+  "map_seed": "4221875076457650874",
+  "item_seed": "15653152698110569135",
+  "started_at": "2026-12-21T10:03:29+00:00",
+  "settled_at": "2026-12-21T10:03:58+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-spacing-01",
+  "series_id": "lab-bb7321df64c186cb8d400b850ce488148deee3de3b2a5ad89f84dff30dc63880",
+  "case_no": 1,
+  "arm": "B",
+  "seed": "4493590577695897",
+  "map_seed": "4221875076457650874",
+  "item_seed": "15653152698110569135",
+  "started_at": "2026-12-21T10:03:58+00:00",
+  "settled_at": "2026-12-21T10:04:23+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "31feefaa65f1c46dfd928915a30658b47a9e17aedc7d3f14fdb2d0dfcba2de18"
+   ]
+  ]
+ }
+]
