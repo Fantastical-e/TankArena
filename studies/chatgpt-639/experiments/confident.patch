@@ -1,0 +1,22 @@
+--- a/v10.py
++++ b/v10.py
+@@ -905,6 +905,9 @@
+             cover = self.sidestep(pose, enemy, enemies, tick, True)
+             if cover:
+                 return cover
++        if (not vulnerable and not enemy.track.ammo and not enemy.track.item
++                and enemy.track.regen_at > tick + 14 and direct and not me["item"]):
++            exposed = False
+         if (direct and gap < 170 and not shield and exposed and not enemy.track.guiding
+                 and abs(angle_error(pose[2], bearing(pose, target))) > 0.92):
+             # Buy a turn before backing into a gun that already bears on us.
+@@ -981,7 +984,8 @@
+         lanes = []
+         for enemy in enemies:
+             shooter = enemy.pose
+-            if distance(pose, shooter) > 260 or enemy.track.guiding:
++            if (distance(pose, shooter) > 260 or enemy.track.guiding or
++                    not enemy.track.item and not enemy.track.ammo and enemy.track.regen_at > enemy.track.tick + 15):
+                 continue
+             start = self.p.muzzle(shooter, self.p.bullet_radius)
+             if start is None:
