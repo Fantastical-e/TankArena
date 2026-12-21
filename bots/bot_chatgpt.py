@@ -1647,6 +1647,9 @@ class Strategy:
         if since < 15:
             similarity = max(0.0, 1 - abs(angle_error(self.last_angle, angle)) / 0.18)
             cost += (15 - since) * 0.47 + 11 * similarity
+        # Take a near-term hit opportunity when a replacement round is already due.
+        if ammo <= 3 and 0 < me["regen_ticks"] <= 14 and rating.urgent >= 0.21:
+            cost = min(cost, 20)
         if rating.urgent > 0.64:
             cost = min(12, cost)
         return 52 * rating.value + 22 * rating.urgent - cost
