@@ -12,7 +12,8 @@ from math import atan2, ceil, cos, floor, hypot, pi, sin, tau
 from time import perf_counter
 
 from tankarena_sdk import Walls, reflect_velocity, sweep_circle
-from _team_guard import serve_team
+from tankarena_sdk import serve
+from _team_guard import wrap_team_strategy
 
 
 EPS = 1e-8
@@ -1774,8 +1775,43 @@ class Strategy:
 
 
 def build(init, rng):
-    return Strategy(init).decide
+    controller = Strategy(init)
+    guarded = wrap_team_strategy(lambda _init, _rng: controller.decide)(init, rng)
+    team = init.get("self_team")
+    if not team:
+        return guarded
+
+    def decide(obs):
+        action = guarded(obs)
+        if (not action["fire"] or obs["guided_projectile"] or obs["burst_projectile"]):
+            return action
+        me = next(t for t in obs["tanks"] if t["id"] == controller.seat)
+        if me["item"] != "guided":
+            return action
+        return guard_launch(controller.p, team, obs, me, action)
+
+    return decide
+
+
+def guard_launch(p, team, obs, me, action):
+    """Check the first missile step before the in-flight team guard takes over."""
+    pose = me["x"], me["y"], me["angle"]
+    post = p.step(pose, (action["move"], action["turn"]), p.radius)
+    start = p.muzzle(post, p.bullet_radius)
+    if start is not None:
+        angle = post[2] + action["missile_turn"] * p.missile_turn
+        dx, dy = p.missile_step * cos(angle), p.missile_step * sin(angle)
+        # An ally can change drive direction before the projectile is advanced.
+        margin = p.radius + p.bullet_radius + max(p.speed[1], -p.speed[-1])
+        for ally in obs["tanks"]:
+            if ally["id"] == me["id"] or ally.get("team") != team:
+                continue
+            if unit_clearance(*start, dx, dy, ally["x"], ally["y"]) <= margin ** 2:
+                break
+        else:
+            return action
+    return dict(action, fire=False, missile_turn=0, hold_ticks=1)
 
 
 if __name__ == "__main__":
-    serve_team(build)
+    serve(build)
