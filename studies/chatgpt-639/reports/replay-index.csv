@@ -1,0 +1,640 @@
+﻿批次,原编号,批内序号,实验ID,赛制,组别,座位顺序,策略指纹,胜,击杀,阵亡,阵亡步,复盘标签,回放链接
+main10a,0,1,chatgpt-main10a-0000,melee,,v10 gemini chosen claude deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0000&round=1&t=0
+main10a,1,2,chatgpt-main10a-0001,melee,,gemini chosen claude deepseek v10,32bf1201,0,0,1,2248,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0001&round=1&t=2068
+main10a,2,3,chatgpt-main10a-0002,melee,,chosen claude deepseek v10 gemini,32bf1201,0,0,1,830,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0002&round=1&t=650
+main10a,3,4,chatgpt-main10a-0003,melee,,claude deepseek v10 gemini chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0003&round=1&t=0
+main10a,4,5,chatgpt-main10a-0004,melee,,deepseek v10 gemini chosen claude,32bf1201,0,0,1,1287,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0004&round=1&t=1107
+main10a,5,6,chatgpt-main10a-0005,melee,,deepseek gemini chosen v10 minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0005&round=1&t=0
+main10a,6,7,chatgpt-main10a-0006,melee,,gemini chosen v10 minimax deepseek,32bf1201,0,1,1,779,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0006&round=1&t=599
+main10a,7,8,chatgpt-main10a-0007,melee,,chosen v10 minimax deepseek gemini,32bf1201,0,1,1,868,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0007&round=1&t=688
+main10a,8,9,chatgpt-main10a-0008,melee,,v10 minimax deepseek gemini chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0008&round=1&t=0
+main10a,9,10,chatgpt-main10a-0009,melee,,minimax deepseek gemini chosen v10,32bf1201,0,0,1,142,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0009&round=1&t=0
+main10a,10,11,chatgpt-main10a-0010,melee,,deepseek gemini claude chosen v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0010&round=1&t=0
+main10a,11,12,chatgpt-main10a-0011,melee,,gemini claude chosen v10 deepseek,32bf1201,0,0,1,1064,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0011&round=1&t=884
+main10a,12,13,chatgpt-main10a-0012,melee,,claude chosen v10 deepseek gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0012&round=1&t=0
+main10a,13,14,chatgpt-main10a-0013,melee,,chosen v10 deepseek gemini claude,32bf1201,0,0,1,2323,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0013&round=1&t=2143
+main10a,14,15,chatgpt-main10a-0014,melee,,v10 deepseek gemini claude chosen,32bf1201,0,1,1,2764,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0014&round=1&t=2584
+main10a,15,16,chatgpt-main10a-0015,melee,,v10 gemini chosen deepseek minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0015&round=1&t=0
+main10a,16,17,chatgpt-main10a-0016,melee,,gemini chosen deepseek minimax v10,32bf1201,0,1,1,1052,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0016&round=1&t=872
+main10a,17,18,chatgpt-main10a-0017,melee,,chosen deepseek minimax v10 gemini,32bf1201,0,1,1,1674,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0017&round=1&t=1494
+main10a,18,19,chatgpt-main10a-0018,melee,,deepseek minimax v10 gemini chosen,32bf1201,0,2,1,2300,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0018&round=1&t=2120
+main10a,19,20,chatgpt-main10a-0019,melee,,minimax v10 gemini chosen deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0019&round=1&t=0
+main10a,20,21,chatgpt-main10a-0020,melee,,chosen claude gemini deepseek v10,32bf1201,0,1,1,2304,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0020&round=1&t=2124
+main10a,21,22,chatgpt-main10a-0021,melee,,claude gemini deepseek v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0021&round=1&t=0
+main10a,22,23,chatgpt-main10a-0022,melee,,gemini deepseek v10 chosen claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0022&round=1&t=0
+main10a,23,24,chatgpt-main10a-0023,melee,,deepseek v10 chosen claude gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0023&round=1&t=0
+main10a,24,25,chatgpt-main10a-0024,melee,,v10 chosen claude gemini deepseek,32bf1201,0,1,1,1618,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0024&round=1&t=1438
+main10a,25,26,chatgpt-main10a-0025,melee,,v10 gemini minimax chosen deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0025&round=1&t=0
+main10a,26,27,chatgpt-main10a-0026,melee,,gemini minimax chosen deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0026&round=1&t=0
+main10a,27,28,chatgpt-main10a-0027,melee,,minimax chosen deepseek v10 gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0027&round=1&t=0
+main10a,28,29,chatgpt-main10a-0028,melee,,chosen deepseek v10 gemini minimax,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0028&round=1&t=0
+main10a,29,30,chatgpt-main10a-0029,melee,,deepseek v10 gemini minimax chosen,32bf1201,0,0,1,1776,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0029&round=1&t=1596
+main10a,30,31,chatgpt-main10a-0030,melee,,claude v10 gemini chosen deepseek,32bf1201,0,1,1,5043,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0030&round=1&t=4863
+main10a,31,32,chatgpt-main10a-0031,melee,,v10 gemini chosen deepseek claude,32bf1201,0,2,1,4454,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0031&round=1&t=4274
+main10a,32,33,chatgpt-main10a-0032,melee,,gemini chosen deepseek claude v10,32bf1201,0,0,1,741,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0032&round=1&t=561
+main10a,33,34,chatgpt-main10a-0033,melee,,chosen deepseek claude v10 gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0033&round=1&t=0
+main10a,34,35,chatgpt-main10a-0034,melee,,deepseek claude v10 gemini chosen,32bf1201,0,1,1,1736,自杀 / 空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0034&round=1&t=1556
+main10a,35,36,chatgpt-main10a-0035,melee,,deepseek chosen minimax v10 gemini,32bf1201,0,1,1,3082,响应超时 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0035&round=1&t=2902
+main10a,36,37,chatgpt-main10a-0036,melee,,chosen minimax v10 gemini deepseek,32bf1201,0,0,1,917,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0036&round=1&t=737
+main10a,37,38,chatgpt-main10a-0037,melee,,minimax v10 gemini deepseek chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0037&round=1&t=0
+main10a,38,39,chatgpt-main10a-0038,melee,,v10 gemini deepseek chosen minimax,32bf1201,0,0,1,705,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0038&round=1&t=525
+main10a,39,40,chatgpt-main10a-0039,melee,,gemini deepseek chosen minimax v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0039&round=1&t=0
+main10a,40,41,chatgpt-main10a-0040,melee,,claude deepseek v10 chosen gemini,32bf1201,0,1,1,4207,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0040&round=1&t=4027
+main10a,41,42,chatgpt-main10a-0041,melee,,deepseek v10 chosen gemini claude,32bf1201,0,0,1,980,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0041&round=1&t=800
+main10a,42,43,chatgpt-main10a-0042,melee,,v10 chosen gemini claude deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0042&round=1&t=0
+main10a,43,44,chatgpt-main10a-0043,melee,,chosen gemini claude deepseek v10,32bf1201,0,2,1,3590,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0043&round=1&t=3410
+main10a,44,45,chatgpt-main10a-0044,melee,,gemini claude deepseek v10 chosen,32bf1201,0,0,1,2194,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0044&round=1&t=2014
+main10a,45,46,chatgpt-main10a-0045,melee,,deepseek minimax gemini v10 chosen,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0045&round=1&t=0
+main10a,46,47,chatgpt-main10a-0046,melee,,minimax gemini v10 chosen deepseek,32bf1201,0,0,1,997,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0046&round=1&t=817
+main10a,47,48,chatgpt-main10a-0047,melee,,gemini v10 chosen deepseek minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0047&round=1&t=0
+main10a,48,49,chatgpt-main10a-0048,melee,,v10 chosen deepseek minimax gemini,32bf1201,0,0,1,2321,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0048&round=1&t=2141
+main10a,49,50,chatgpt-main10a-0049,melee,,chosen deepseek minimax gemini v10,32bf1201,0,1,1,3095,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0049&round=1&t=2915
+main10a,50,51,chatgpt-main10a-0050,melee,,v10 claude chosen deepseek gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0050&round=1&t=0
+main10a,51,52,chatgpt-main10a-0051,melee,,claude chosen deepseek gemini v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0051&round=1&t=0
+main10a,52,53,chatgpt-main10a-0052,melee,,chosen deepseek gemini v10 claude,32bf1201,0,0,1,697,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0052&round=1&t=517
+main10a,53,54,chatgpt-main10a-0053,melee,,deepseek gemini v10 claude chosen,32bf1201,0,0,1,818,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0053&round=1&t=638
+main10a,54,55,chatgpt-main10a-0054,melee,,gemini v10 claude chosen deepseek,32bf1201,0,1,1,2524,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0054&round=1&t=2344
+main10a,55,56,chatgpt-main10a-0055,melee,,gemini chosen v10 deepseek minimax,32bf1201,0,0,1,1638,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0055&round=1&t=1458
+main10a,56,57,chatgpt-main10a-0056,melee,,chosen v10 deepseek minimax gemini,32bf1201,0,0,1,1969,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0056&round=1&t=1789
+main10a,57,58,chatgpt-main10a-0057,melee,,v10 deepseek minimax gemini chosen,32bf1201,0,3,1,1560,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0057&round=1&t=1380
+main10a,58,59,chatgpt-main10a-0058,melee,,deepseek minimax gemini chosen v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0058&round=1&t=0
+main10a,59,60,chatgpt-main10a-0059,melee,,minimax gemini chosen v10 deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0059&round=1&t=0
+main10a,60,61,chatgpt-main10a-0060,melee,,gemini claude chosen deepseek v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0060&round=1&t=0
+main10a,61,62,chatgpt-main10a-0061,melee,,claude chosen deepseek v10 gemini,32bf1201,0,1,1,2512,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0061&round=1&t=2332
+main10a,62,63,chatgpt-main10a-0062,melee,,chosen deepseek v10 gemini claude,32bf1201,0,0,1,770,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0062&round=1&t=590
+main10a,63,64,chatgpt-main10a-0063,melee,,deepseek v10 gemini claude chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0063&round=1&t=0
+main10a,64,65,chatgpt-main10a-0064,melee,,v10 gemini claude chosen deepseek,32bf1201,0,1,1,1987,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0064&round=1&t=1807
+main10a,65,66,chatgpt-main10a-0065,melee,,minimax gemini deepseek v10 chosen,32bf1201,0,2,1,1632,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0065&round=1&t=1452
+main10a,66,67,chatgpt-main10a-0066,melee,,gemini deepseek v10 chosen minimax,32bf1201,0,1,1,1524,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0066&round=1&t=1344
+main10a,67,68,chatgpt-main10a-0067,melee,,deepseek v10 chosen minimax gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0067&round=1&t=0
+main10a,68,69,chatgpt-main10a-0068,melee,,v10 chosen minimax gemini deepseek,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0068&round=1&t=0
+main10a,69,70,chatgpt-main10a-0069,melee,,chosen minimax gemini deepseek v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0069&round=1&t=0
+main10a,70,71,chatgpt-main10a-0070,melee,,v10 chosen deepseek claude gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0070&round=1&t=0
+main10a,71,72,chatgpt-main10a-0071,melee,,chosen deepseek claude gemini v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0071&round=1&t=0
+main10a,72,73,chatgpt-main10a-0072,melee,,deepseek claude gemini v10 chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0072&round=1&t=0
+main10a,73,74,chatgpt-main10a-0073,melee,,claude gemini v10 chosen deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0073&round=1&t=0
+main10a,74,75,chatgpt-main10a-0074,melee,,gemini v10 chosen deepseek claude,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0074&round=1&t=0
+main10a,75,76,chatgpt-main10a-0075,melee,,gemini deepseek chosen minimax v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0075&round=1&t=0
+main10a,76,77,chatgpt-main10a-0076,melee,,deepseek chosen minimax v10 gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0076&round=1&t=0
+main10a,77,78,chatgpt-main10a-0077,melee,,chosen minimax v10 gemini deepseek,32bf1201,0,2,1,1686,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0077&round=1&t=1506
+main10a,78,79,chatgpt-main10a-0078,melee,,minimax v10 gemini deepseek chosen,32bf1201,0,0,1,138,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0078&round=1&t=0
+main10a,79,80,chatgpt-main10a-0079,melee,,v10 gemini deepseek chosen minimax,32bf1201,0,0,1,377,空弹匣 / 死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0079&round=1&t=197
+main10a,80,81,chatgpt-main10a-0080,melee,,claude chosen deepseek v10 gemini,32bf1201,0,1,1,1631,空弹匣 / 死胡同 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0080&round=1&t=1451
+main10a,81,82,chatgpt-main10a-0081,melee,,chosen deepseek v10 gemini claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0081&round=1&t=0
+main10a,82,83,chatgpt-main10a-0082,melee,,deepseek v10 gemini claude chosen,32bf1201,0,1,1,2345,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0082&round=1&t=2165
+main10a,83,84,chatgpt-main10a-0083,melee,,v10 gemini claude chosen deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0083&round=1&t=0
+main10a,84,85,chatgpt-main10a-0084,melee,,gemini claude chosen deepseek v10,32bf1201,0,1,1,361,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0084&round=1&t=181
+main10a,85,86,chatgpt-main10a-0085,melee,,v10 gemini minimax chosen deepseek,32bf1201,0,1,1,2280,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0085&round=1&t=2100
+main10a,86,87,chatgpt-main10a-0086,melee,,gemini minimax chosen deepseek v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0086&round=1&t=0
+main10a,87,88,chatgpt-main10a-0087,melee,,minimax chosen deepseek v10 gemini,32bf1201,0,3,1,4145,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0087&round=1&t=3965
+main10a,88,89,chatgpt-main10a-0088,melee,,chosen deepseek v10 gemini minimax,32bf1201,0,2,1,1750,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0088&round=1&t=1570
+main10a,89,90,chatgpt-main10a-0089,melee,,deepseek v10 gemini minimax chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0089&round=1&t=0
+main10a,90,91,chatgpt-main10a-0090,melee,,claude chosen gemini deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0090&round=1&t=0
+main10a,91,92,chatgpt-main10a-0091,melee,,chosen gemini deepseek v10 claude,32bf1201,0,0,1,669,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0091&round=1&t=489
+main10a,92,93,chatgpt-main10a-0092,melee,,gemini deepseek v10 claude chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0092&round=1&t=0
+main10a,93,94,chatgpt-main10a-0093,melee,,deepseek v10 claude chosen gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0093&round=1&t=0
+main10a,94,95,chatgpt-main10a-0094,melee,,v10 claude chosen gemini deepseek,32bf1201,0,0,1,928,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0094&round=1&t=748
+main10a,95,96,chatgpt-main10a-0095,melee,,gemini chosen minimax deepseek v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0095&round=1&t=0
+main10a,96,97,chatgpt-main10a-0096,melee,,chosen minimax deepseek v10 gemini,32bf1201,0,0,1,1973,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0096&round=1&t=1793
+main10a,97,98,chatgpt-main10a-0097,melee,,minimax deepseek v10 gemini chosen,32bf1201,0,0,1,707,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0097&round=1&t=527
+main10a,98,99,chatgpt-main10a-0098,melee,,deepseek v10 gemini chosen minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0098&round=1&t=0
+main10a,99,100,chatgpt-main10a-0099,melee,,v10 gemini chosen minimax deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10a-0099&round=1&t=0
+main10b,0,1,chatgpt-main10b-0000,melee,,chosen gemini claude deepseek v10,32bf1201,0,0,1,2488,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0000&round=1&t=2308
+main10b,1,2,chatgpt-main10b-0001,melee,,gemini claude deepseek v10 chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0001&round=1&t=0
+main10b,2,3,chatgpt-main10b-0002,melee,,claude deepseek v10 chosen gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0002&round=1&t=0
+main10b,3,4,chatgpt-main10b-0003,melee,,deepseek v10 chosen gemini claude,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0003&round=1&t=0
+main10b,4,5,chatgpt-main10b-0004,melee,,v10 chosen gemini claude deepseek,32bf1201,0,0,1,1642,死胡同 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0004&round=1&t=1462
+main10b,5,6,chatgpt-main10b-0005,melee,,minimax deepseek v10 gemini chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0005&round=1&t=0
+main10b,6,7,chatgpt-main10b-0006,melee,,deepseek v10 gemini chosen minimax,32bf1201,0,0,1,1384,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0006&round=1&t=1204
+main10b,7,8,chatgpt-main10b-0007,melee,,v10 gemini chosen minimax deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0007&round=1&t=0
+main10b,8,9,chatgpt-main10b-0008,melee,,gemini chosen minimax deepseek v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0008&round=1&t=0
+main10b,9,10,chatgpt-main10b-0009,melee,,chosen minimax deepseek v10 gemini,32bf1201,0,1,1,1633,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0009&round=1&t=1453
+main10b,10,11,chatgpt-main10b-0010,melee,,deepseek gemini v10 claude chosen,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0010&round=1&t=0
+main10b,11,12,chatgpt-main10b-0011,melee,,gemini v10 claude chosen deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0011&round=1&t=0
+main10b,12,13,chatgpt-main10b-0012,melee,,v10 claude chosen deepseek gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0012&round=1&t=0
+main10b,13,14,chatgpt-main10b-0013,melee,,claude chosen deepseek gemini v10,32bf1201,0,2,1,1511,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0013&round=1&t=1331
+main10b,14,15,chatgpt-main10b-0014,melee,,chosen deepseek gemini v10 claude,32bf1201,0,0,1,663,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0014&round=1&t=483
+main10b,15,16,chatgpt-main10b-0015,melee,,deepseek v10 chosen gemini minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0015&round=1&t=0
+main10b,16,17,chatgpt-main10b-0016,melee,,v10 chosen gemini minimax deepseek,32bf1201,0,1,1,3075,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0016&round=1&t=2895
+main10b,17,18,chatgpt-main10b-0017,melee,,chosen gemini minimax deepseek v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0017&round=1&t=0
+main10b,18,19,chatgpt-main10b-0018,melee,,gemini minimax deepseek v10 chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0018&round=1&t=0
+main10b,19,20,chatgpt-main10b-0019,melee,,minimax deepseek v10 chosen gemini,32bf1201,0,2,1,735,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0019&round=1&t=555
+main10b,20,21,chatgpt-main10b-0020,melee,,deepseek claude gemini v10 chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0020&round=1&t=0
+main10b,21,22,chatgpt-main10b-0021,melee,,claude gemini v10 chosen deepseek,32bf1201,0,0,1,1018,空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0021&round=1&t=838
+main10b,22,23,chatgpt-main10b-0022,melee,,gemini v10 chosen deepseek claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0022&round=1&t=0
+main10b,23,24,chatgpt-main10b-0023,melee,,v10 chosen deepseek claude gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0023&round=1&t=0
+main10b,24,25,chatgpt-main10b-0024,melee,,chosen deepseek claude gemini v10,32bf1201,0,0,1,2403,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0024&round=1&t=2223
+main10b,25,26,chatgpt-main10b-0025,melee,,v10 minimax chosen deepseek gemini,32bf1201,0,0,1,346,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0025&round=1&t=166
+main10b,26,27,chatgpt-main10b-0026,melee,,minimax chosen deepseek gemini v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0026&round=1&t=0
+main10b,27,28,chatgpt-main10b-0027,melee,,chosen deepseek gemini v10 minimax,32bf1201,0,0,1,819,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0027&round=1&t=639
+main10b,28,29,chatgpt-main10b-0028,melee,,deepseek gemini v10 minimax chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0028&round=1&t=0
+main10b,29,30,chatgpt-main10b-0029,melee,,gemini v10 minimax chosen deepseek,32bf1201,0,2,1,2293,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0029&round=1&t=2113
+main10b,30,31,chatgpt-main10b-0030,melee,,claude gemini v10 deepseek chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0030&round=1&t=0
+main10b,31,32,chatgpt-main10b-0031,melee,,gemini v10 deepseek chosen claude,32bf1201,0,0,1,1654,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0031&round=1&t=1474
+main10b,32,33,chatgpt-main10b-0032,melee,,v10 deepseek chosen claude gemini,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0032&round=1&t=0
+main10b,33,34,chatgpt-main10b-0033,melee,,deepseek chosen claude gemini v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0033&round=1&t=0
+main10b,34,35,chatgpt-main10b-0034,melee,,chosen claude gemini v10 deepseek,32bf1201,0,1,1,1032,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0034&round=1&t=852
+main10b,35,36,chatgpt-main10b-0035,melee,,gemini deepseek minimax chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0035&round=1&t=0
+main10b,36,37,chatgpt-main10b-0036,melee,,deepseek minimax chosen v10 gemini,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0036&round=1&t=0
+main10b,37,38,chatgpt-main10b-0037,melee,,minimax chosen v10 gemini deepseek,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0037&round=1&t=0
+main10b,38,39,chatgpt-main10b-0038,melee,,chosen v10 gemini deepseek minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0038&round=1&t=0
+main10b,39,40,chatgpt-main10b-0039,melee,,v10 gemini deepseek minimax chosen,32bf1201,0,0,1,756,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0039&round=1&t=576
+main10b,40,41,chatgpt-main10b-0040,melee,,v10 chosen claude gemini deepseek,32bf1201,0,0,1,804,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0040&round=1&t=624
+main10b,41,42,chatgpt-main10b-0041,melee,,chosen claude gemini deepseek v10,32bf1201,0,0,1,1451,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0041&round=1&t=1271
+main10b,42,43,chatgpt-main10b-0042,melee,,claude gemini deepseek v10 chosen,32bf1201,0,2,1,1935,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0042&round=1&t=1755
+main10b,43,44,chatgpt-main10b-0043,melee,,gemini deepseek v10 chosen claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0043&round=1&t=0
+main10b,44,45,chatgpt-main10b-0044,melee,,deepseek v10 chosen claude gemini,32bf1201,0,0,1,868,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0044&round=1&t=688
+main10b,45,46,chatgpt-main10b-0045,melee,,minimax v10 deepseek gemini chosen,32bf1201,0,0,1,1062,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0045&round=1&t=882
+main10b,46,47,chatgpt-main10b-0046,melee,,v10 deepseek gemini chosen minimax,32bf1201,0,0,1,1273,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0046&round=1&t=1093
+main10b,47,48,chatgpt-main10b-0047,melee,,deepseek gemini chosen minimax v10,32bf1201,0,0,1,942,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0047&round=1&t=762
+main10b,48,49,chatgpt-main10b-0048,melee,,gemini chosen minimax v10 deepseek,32bf1201,0,1,1,1339,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0048&round=1&t=1159
+main10b,49,50,chatgpt-main10b-0049,melee,,chosen minimax v10 deepseek gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0049&round=1&t=0
+main10b,50,51,chatgpt-main10b-0050,melee,,v10 claude gemini deepseek chosen,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0050&round=1&t=0
+main10b,51,52,chatgpt-main10b-0051,melee,,claude gemini deepseek chosen v10,32bf1201,0,0,1,3212,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0051&round=1&t=3032
+main10b,52,53,chatgpt-main10b-0052,melee,,gemini deepseek chosen v10 claude,32bf1201,0,1,1,3645,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0052&round=1&t=3465
+main10b,53,54,chatgpt-main10b-0053,melee,,deepseek chosen v10 claude gemini,32bf1201,0,1,1,1877,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0053&round=1&t=1697
+main10b,54,55,chatgpt-main10b-0054,melee,,chosen v10 claude gemini deepseek,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0054&round=1&t=0
+main10b,55,56,chatgpt-main10b-0055,melee,,v10 chosen gemini minimax deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0055&round=1&t=0
+main10b,56,57,chatgpt-main10b-0056,melee,,chosen gemini minimax deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0056&round=1&t=0
+main10b,57,58,chatgpt-main10b-0057,melee,,gemini minimax deepseek v10 chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0057&round=1&t=0
+main10b,58,59,chatgpt-main10b-0058,melee,,minimax deepseek v10 chosen gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0058&round=1&t=0
+main10b,59,60,chatgpt-main10b-0059,melee,,deepseek v10 chosen gemini minimax,32bf1201,0,0,1,876,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0059&round=1&t=696
+main10b,60,61,chatgpt-main10b-0060,melee,,gemini claude v10 chosen deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0060&round=1&t=0
+main10b,61,62,chatgpt-main10b-0061,melee,,claude v10 chosen deepseek gemini,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0061&round=1&t=0
+main10b,62,63,chatgpt-main10b-0062,melee,,v10 chosen deepseek gemini claude,32bf1201,0,1,1,1762,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0062&round=1&t=1582
+main10b,63,64,chatgpt-main10b-0063,melee,,chosen deepseek gemini claude v10,32bf1201,0,2,1,1308,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0063&round=1&t=1128
+main10b,64,65,chatgpt-main10b-0064,melee,,deepseek gemini claude v10 chosen,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0064&round=1&t=0
+main10b,65,66,chatgpt-main10b-0065,melee,,gemini v10 deepseek chosen minimax,32bf1201,0,1,1,3017,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0065&round=1&t=2837
+main10b,66,67,chatgpt-main10b-0066,melee,,v10 deepseek chosen minimax gemini,32bf1201,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0066&round=1&t=0
+main10b,67,68,chatgpt-main10b-0067,melee,,deepseek chosen minimax gemini v10,32bf1201,0,0,1,1946,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0067&round=1&t=1766
+main10b,68,69,chatgpt-main10b-0068,melee,,chosen minimax gemini v10 deepseek,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0068&round=1&t=0
+main10b,69,70,chatgpt-main10b-0069,melee,,minimax gemini v10 deepseek chosen,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0069&round=1&t=0
+main10b,70,71,chatgpt-main10b-0070,melee,,gemini chosen v10 deepseek claude,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0070&round=1&t=0
+main10b,71,72,chatgpt-main10b-0071,melee,,chosen v10 deepseek claude gemini,32bf1201,0,1,1,2455,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0071&round=1&t=2275
+main10b,72,73,chatgpt-main10b-0072,melee,,v10 deepseek claude gemini chosen,32bf1201,0,1,1,325,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0072&round=1&t=145
+main10b,73,74,chatgpt-main10b-0073,melee,,deepseek claude gemini chosen v10,32bf1201,0,0,1,1554,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0073&round=1&t=1374
+main10b,74,75,chatgpt-main10b-0074,melee,,claude gemini chosen v10 deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0074&round=1&t=0
+main10b,75,76,chatgpt-main10b-0075,melee,,gemini minimax deepseek chosen v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0075&round=1&t=0
+main10b,76,77,chatgpt-main10b-0076,melee,,minimax deepseek chosen v10 gemini,32bf1201,0,0,1,992,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0076&round=1&t=812
+main10b,77,78,chatgpt-main10b-0077,melee,,deepseek chosen v10 gemini minimax,32bf1201,0,0,1,85,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0077&round=1&t=0
+main10b,78,79,chatgpt-main10b-0078,melee,,chosen v10 gemini minimax deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0078&round=1&t=0
+main10b,79,80,chatgpt-main10b-0079,melee,,v10 gemini minimax deepseek chosen,32bf1201,0,0,1,708,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0079&round=1&t=528
+main10b,80,81,chatgpt-main10b-0080,melee,,gemini chosen claude v10 deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0080&round=1&t=0
+main10b,81,82,chatgpt-main10b-0081,melee,,chosen claude v10 deepseek gemini,32bf1201,0,0,1,1515,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0081&round=1&t=1335
+main10b,82,83,chatgpt-main10b-0082,melee,,claude v10 deepseek gemini chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0082&round=1&t=0
+main10b,83,84,chatgpt-main10b-0083,melee,,v10 deepseek gemini chosen claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0083&round=1&t=0
+main10b,84,85,chatgpt-main10b-0084,melee,,deepseek gemini chosen claude v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0084&round=1&t=0
+main10b,85,86,chatgpt-main10b-0085,melee,,gemini v10 chosen minimax deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0085&round=1&t=0
+main10b,86,87,chatgpt-main10b-0086,melee,,v10 chosen minimax deepseek gemini,32bf1201,0,0,1,1489,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0086&round=1&t=1309
+main10b,87,88,chatgpt-main10b-0087,melee,,chosen minimax deepseek gemini v10,32bf1201,0,3,1,2956,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0087&round=1&t=2776
+main10b,88,89,chatgpt-main10b-0088,melee,,minimax deepseek gemini v10 chosen,32bf1201,0,0,1,637,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0088&round=1&t=457
+main10b,89,90,chatgpt-main10b-0089,melee,,deepseek gemini v10 chosen minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0089&round=1&t=0
+main10b,90,91,chatgpt-main10b-0090,melee,,v10 gemini claude chosen deepseek,32bf1201,0,0,1,2223,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0090&round=1&t=2043
+main10b,91,92,chatgpt-main10b-0091,melee,,gemini claude chosen deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0091&round=1&t=0
+main10b,92,93,chatgpt-main10b-0092,melee,,claude chosen deepseek v10 gemini,32bf1201,0,2,1,3000,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0092&round=1&t=2820
+main10b,93,94,chatgpt-main10b-0093,melee,,chosen deepseek v10 gemini claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0093&round=1&t=0
+main10b,94,95,chatgpt-main10b-0094,melee,,deepseek v10 gemini claude chosen,32bf1201,0,3,1,4155,空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0094&round=1&t=3975
+main10b,95,96,chatgpt-main10b-0095,melee,,v10 chosen gemini minimax deepseek,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0095&round=1&t=0
+main10b,96,97,chatgpt-main10b-0096,melee,,chosen gemini minimax deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0096&round=1&t=0
+main10b,97,98,chatgpt-main10b-0097,melee,,gemini minimax deepseek v10 chosen,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0097&round=1&t=0
+main10b,98,99,chatgpt-main10b-0098,melee,,minimax deepseek v10 chosen gemini,32bf1201,0,1,1,665,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0098&round=1&t=485
+main10b,99,100,chatgpt-main10b-0099,melee,,deepseek v10 chosen gemini minimax,32bf1201,0,1,1,2345,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-main10b-0099&round=1&t=2165
+old10a,0,1,chatgpt-old10a-0000,melee,,claude v10 gemini base deepseek,32bf1201,0,1,1,2166,空弹匣 / 死胡同 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0000&round=1&t=1986
+old10a,1,2,chatgpt-old10a-0001,melee,,v10 gemini base deepseek claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0001&round=1&t=0
+old10a,2,3,chatgpt-old10a-0002,melee,,gemini base deepseek claude v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0002&round=1&t=0
+old10a,3,4,chatgpt-old10a-0003,melee,,base deepseek claude v10 gemini,32bf1201,0,1,1,3640,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0003&round=1&t=3460
+old10a,4,5,chatgpt-old10a-0004,melee,,deepseek claude v10 gemini base,32bf1201,0,3,1,5148,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0004&round=1&t=4968
+old10a,5,6,chatgpt-old10a-0005,melee,,gemini deepseek base minimax v10,32bf1201,0,0,1,696,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0005&round=1&t=516
+old10a,6,7,chatgpt-old10a-0006,melee,,deepseek base minimax v10 gemini,32bf1201,0,0,1,269,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0006&round=1&t=89
+old10a,7,8,chatgpt-old10a-0007,melee,,base minimax v10 gemini deepseek,32bf1201,0,1,1,1593,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0007&round=1&t=1413
+old10a,8,9,chatgpt-old10a-0008,melee,,minimax v10 gemini deepseek base,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0008&round=1&t=0
+old10a,9,10,chatgpt-old10a-0009,melee,,v10 gemini deepseek base minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0009&round=1&t=0
+old10a,10,11,chatgpt-old10a-0010,melee,,base v10 deepseek gemini claude,32bf1201,0,2,1,2597,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0010&round=1&t=2417
+old10a,11,12,chatgpt-old10a-0011,melee,,v10 deepseek gemini claude base,32bf1201,0,1,1,3130,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0011&round=1&t=2950
+old10a,12,13,chatgpt-old10a-0012,melee,,deepseek gemini claude base v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0012&round=1&t=0
+old10a,13,14,chatgpt-old10a-0013,melee,,gemini claude base v10 deepseek,32bf1201,0,1,1,9184,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0013&round=1&t=9004
+old10a,14,15,chatgpt-old10a-0014,melee,,claude base v10 deepseek gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0014&round=1&t=0
+old10a,15,16,chatgpt-old10a-0015,melee,,deepseek v10 minimax gemini base,32bf1201,0,1,1,806,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0015&round=1&t=626
+old10a,16,17,chatgpt-old10a-0016,melee,,v10 minimax gemini base deepseek,32bf1201,0,0,1,1338,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0016&round=1&t=1158
+old10a,17,18,chatgpt-old10a-0017,melee,,minimax gemini base deepseek v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0017&round=1&t=0
+old10a,18,19,chatgpt-old10a-0018,melee,,gemini base deepseek v10 minimax,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0018&round=1&t=0
+old10a,19,20,chatgpt-old10a-0019,melee,,base deepseek v10 minimax gemini,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0019&round=1&t=0
+old10a,20,21,chatgpt-old10a-0020,melee,,v10 claude base deepseek gemini,32bf1201,0,0,1,1649,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0020&round=1&t=1469
+old10a,21,22,chatgpt-old10a-0021,melee,,claude base deepseek gemini v10,32bf1201,0,0,1,496,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0021&round=1&t=316
+old10a,22,23,chatgpt-old10a-0022,melee,,base deepseek gemini v10 claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0022&round=1&t=0
+old10a,23,24,chatgpt-old10a-0023,melee,,deepseek gemini v10 claude base,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0023&round=1&t=0
+old10a,24,25,chatgpt-old10a-0024,melee,,gemini v10 claude base deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0024&round=1&t=0
+old10a,25,26,chatgpt-old10a-0025,melee,,v10 gemini base deepseek minimax,32bf1201,0,0,1,534,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0025&round=1&t=354
+old10a,26,27,chatgpt-old10a-0026,melee,,gemini base deepseek minimax v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0026&round=1&t=0
+old10a,27,28,chatgpt-old10a-0027,melee,,base deepseek minimax v10 gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0027&round=1&t=0
+old10a,28,29,chatgpt-old10a-0028,melee,,deepseek minimax v10 gemini base,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0028&round=1&t=0
+old10a,29,30,chatgpt-old10a-0029,melee,,minimax v10 gemini base deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0029&round=1&t=0
+old10a,30,31,chatgpt-old10a-0030,melee,,v10 base gemini claude deepseek,32bf1201,0,1,1,3796,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0030&round=1&t=3616
+old10a,31,32,chatgpt-old10a-0031,melee,,base gemini claude deepseek v10,32bf1201,0,2,1,2359,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0031&round=1&t=2179
+old10a,32,33,chatgpt-old10a-0032,melee,,gemini claude deepseek v10 base,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0032&round=1&t=0
+old10a,33,34,chatgpt-old10a-0033,melee,,claude deepseek v10 base gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0033&round=1&t=0
+old10a,34,35,chatgpt-old10a-0034,melee,,deepseek v10 base gemini claude,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0034&round=1&t=0
+old10a,35,36,chatgpt-old10a-0035,melee,,gemini v10 deepseek minimax base,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0035&round=1&t=0
+old10a,36,37,chatgpt-old10a-0036,melee,,v10 deepseek minimax base gemini,32bf1201,0,1,1,985,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0036&round=1&t=805
+old10a,37,38,chatgpt-old10a-0037,melee,,deepseek minimax base gemini v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0037&round=1&t=0
+old10a,38,39,chatgpt-old10a-0038,melee,,minimax base gemini v10 deepseek,32bf1201,0,0,1,337,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0038&round=1&t=157
+old10a,39,40,chatgpt-old10a-0039,melee,,base gemini v10 deepseek minimax,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0039&round=1&t=0
+old10a,40,41,chatgpt-old10a-0040,melee,,claude deepseek gemini base v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0040&round=1&t=0
+old10a,41,42,chatgpt-old10a-0041,melee,,deepseek gemini base v10 claude,32bf1201,0,1,1,990,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0041&round=1&t=810
+old10a,42,43,chatgpt-old10a-0042,melee,,gemini base v10 claude deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0042&round=1&t=0
+old10a,43,44,chatgpt-old10a-0043,melee,,base v10 claude deepseek gemini,32bf1201,0,0,1,855,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0043&round=1&t=675
+old10a,44,45,chatgpt-old10a-0044,melee,,v10 claude deepseek gemini base,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0044&round=1&t=0
+old10a,45,46,chatgpt-old10a-0045,melee,,v10 base deepseek minimax gemini,32bf1201,0,0,1,60,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0045&round=1&t=0
+old10a,46,47,chatgpt-old10a-0046,melee,,base deepseek minimax gemini v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0046&round=1&t=0
+old10a,47,48,chatgpt-old10a-0047,melee,,deepseek minimax gemini v10 base,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0047&round=1&t=0
+old10a,48,49,chatgpt-old10a-0048,melee,,minimax gemini v10 base deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0048&round=1&t=0
+old10a,49,50,chatgpt-old10a-0049,melee,,gemini v10 base deepseek minimax,32bf1201,0,0,1,3566,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0049&round=1&t=3386
+old10a,50,51,chatgpt-old10a-0050,melee,,gemini base v10 claude deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0050&round=1&t=0
+old10a,51,52,chatgpt-old10a-0051,melee,,base v10 claude deepseek gemini,32bf1201,0,1,1,2094,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0051&round=1&t=1914
+old10a,52,53,chatgpt-old10a-0052,melee,,v10 claude deepseek gemini base,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0052&round=1&t=0
+old10a,53,54,chatgpt-old10a-0053,melee,,claude deepseek gemini base v10,32bf1201,0,0,1,807,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0053&round=1&t=627
+old10a,54,55,chatgpt-old10a-0054,melee,,deepseek gemini base v10 claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0054&round=1&t=0
+old10a,55,56,chatgpt-old10a-0055,melee,,minimax gemini v10 base deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0055&round=1&t=0
+old10a,56,57,chatgpt-old10a-0056,melee,,gemini v10 base deepseek minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0056&round=1&t=0
+old10a,57,58,chatgpt-old10a-0057,melee,,v10 base deepseek minimax gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0057&round=1&t=0
+old10a,58,59,chatgpt-old10a-0058,melee,,base deepseek minimax gemini v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0058&round=1&t=0
+old10a,59,60,chatgpt-old10a-0059,melee,,deepseek minimax gemini v10 base,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10a-0059&round=1&t=0
+old10b,0,1,chatgpt-old10b-0000,melee,,live gemini claude v10 deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0000&round=1&t=0
+old10b,1,2,chatgpt-old10b-0001,melee,,gemini claude v10 deepseek live,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0001&round=1&t=0
+old10b,2,3,chatgpt-old10b-0002,melee,,claude v10 deepseek live gemini,32bf1201,0,0,1,510,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0002&round=1&t=330
+old10b,3,4,chatgpt-old10b-0003,melee,,v10 deepseek live gemini claude,32bf1201,0,2,1,1120,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0003&round=1&t=940
+old10b,4,5,chatgpt-old10b-0004,melee,,deepseek live gemini claude v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0004&round=1&t=0
+old10b,5,6,chatgpt-old10b-0005,melee,,live deepseek gemini minimax v10,32bf1201,0,2,1,2401,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0005&round=1&t=2221
+old10b,6,7,chatgpt-old10b-0006,melee,,deepseek gemini minimax v10 live,32bf1201,0,1,1,2127,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0006&round=1&t=1947
+old10b,7,8,chatgpt-old10b-0007,melee,,gemini minimax v10 live deepseek,32bf1201,0,0,1,1020,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0007&round=1&t=840
+old10b,8,9,chatgpt-old10b-0008,melee,,minimax v10 live deepseek gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0008&round=1&t=0
+old10b,9,10,chatgpt-old10b-0009,melee,,v10 live deepseek gemini minimax,32bf1201,0,0,1,821,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0009&round=1&t=641
+old10b,10,11,chatgpt-old10b-0010,melee,,deepseek v10 claude gemini live,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0010&round=1&t=0
+old10b,11,12,chatgpt-old10b-0011,melee,,v10 claude gemini live deepseek,32bf1201,0,0,1,2129,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0011&round=1&t=1949
+old10b,12,13,chatgpt-old10b-0012,melee,,claude gemini live deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0012&round=1&t=0
+old10b,13,14,chatgpt-old10b-0013,melee,,gemini live deepseek v10 claude,32bf1201,0,1,1,1642,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0013&round=1&t=1462
+old10b,14,15,chatgpt-old10b-0014,melee,,live deepseek v10 claude gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0014&round=1&t=0
+old10b,15,16,chatgpt-old10b-0015,melee,,live v10 deepseek gemini minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0015&round=1&t=0
+old10b,16,17,chatgpt-old10b-0016,melee,,v10 deepseek gemini minimax live,32bf1201,0,1,1,3092,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0016&round=1&t=2912
+old10b,17,18,chatgpt-old10b-0017,melee,,deepseek gemini minimax live v10,32bf1201,0,0,1,2013,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0017&round=1&t=1833
+old10b,18,19,chatgpt-old10b-0018,melee,,gemini minimax live v10 deepseek,32bf1201,0,0,1,1573,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0018&round=1&t=1393
+old10b,19,20,chatgpt-old10b-0019,melee,,minimax live v10 deepseek gemini,32bf1201,0,2,1,3303,死胡同 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0019&round=1&t=3123
+old10b,20,21,chatgpt-old10b-0020,melee,,deepseek claude v10 live gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0020&round=1&t=0
+old10b,21,22,chatgpt-old10b-0021,melee,,claude v10 live gemini deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0021&round=1&t=0
+old10b,22,23,chatgpt-old10b-0022,melee,,v10 live gemini deepseek claude,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0022&round=1&t=0
+old10b,23,24,chatgpt-old10b-0023,melee,,live gemini deepseek claude v10,32bf1201,0,1,1,2841,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0023&round=1&t=2661
+old10b,24,25,chatgpt-old10b-0024,melee,,gemini deepseek claude v10 live,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0024&round=1&t=0
+old10b,25,26,chatgpt-old10b-0025,melee,,gemini minimax deepseek live v10,32bf1201,0,0,1,1590,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0025&round=1&t=1410
+old10b,26,27,chatgpt-old10b-0026,melee,,minimax deepseek live v10 gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0026&round=1&t=0
+old10b,27,28,chatgpt-old10b-0027,melee,,deepseek live v10 gemini minimax,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0027&round=1&t=0
+old10b,28,29,chatgpt-old10b-0028,melee,,live v10 gemini minimax deepseek,32bf1201,0,0,1,307,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0028&round=1&t=127
+old10b,29,30,chatgpt-old10b-0029,melee,,v10 gemini minimax deepseek live,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0029&round=1&t=0
+old10b,30,31,chatgpt-old10b-0030,melee,,claude gemini live deepseek v10,32bf1201,0,0,1,2295,空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0030&round=1&t=2115
+old10b,31,32,chatgpt-old10b-0031,melee,,gemini live deepseek v10 claude,32bf1201,0,1,1,2349,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0031&round=1&t=2169
+old10b,32,33,chatgpt-old10b-0032,melee,,live deepseek v10 claude gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0032&round=1&t=0
+old10b,33,34,chatgpt-old10b-0033,melee,,deepseek v10 claude gemini live,32bf1201,0,0,1,737,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0033&round=1&t=557
+old10b,34,35,chatgpt-old10b-0034,melee,,v10 claude gemini live deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0034&round=1&t=0
+old10b,35,36,chatgpt-old10b-0035,melee,,live minimax gemini v10 deepseek,32bf1201,0,1,1,1814,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0035&round=1&t=1634
+old10b,36,37,chatgpt-old10b-0036,melee,,minimax gemini v10 deepseek live,32bf1201,0,0,1,4407,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0036&round=1&t=4227
+old10b,37,38,chatgpt-old10b-0037,melee,,gemini v10 deepseek live minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0037&round=1&t=0
+old10b,38,39,chatgpt-old10b-0038,melee,,v10 deepseek live minimax gemini,32bf1201,0,1,1,1048,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0038&round=1&t=868
+old10b,39,40,chatgpt-old10b-0039,melee,,deepseek live minimax gemini v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0039&round=1&t=0
+old10b,40,41,chatgpt-old10b-0040,melee,,v10 deepseek gemini live claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0040&round=1&t=0
+old10b,41,42,chatgpt-old10b-0041,melee,,deepseek gemini live claude v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0041&round=1&t=0
+old10b,42,43,chatgpt-old10b-0042,melee,,gemini live claude v10 deepseek,32bf1201,0,0,1,3496,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0042&round=1&t=3316
+old10b,43,44,chatgpt-old10b-0043,melee,,live claude v10 deepseek gemini,32bf1201,0,3,1,2109,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0043&round=1&t=1929
+old10b,44,45,chatgpt-old10b-0044,melee,,claude v10 deepseek gemini live,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0044&round=1&t=0
+old10b,45,46,chatgpt-old10b-0045,melee,,live v10 minimax deepseek gemini,32bf1201,0,0,1,1439,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0045&round=1&t=1259
+old10b,46,47,chatgpt-old10b-0046,melee,,v10 minimax deepseek gemini live,32bf1201,0,1,1,1105,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0046&round=1&t=925
+old10b,47,48,chatgpt-old10b-0047,melee,,minimax deepseek gemini live v10,32bf1201,0,0,1,1437,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0047&round=1&t=1257
+old10b,48,49,chatgpt-old10b-0048,melee,,deepseek gemini live v10 minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0048&round=1&t=0
+old10b,49,50,chatgpt-old10b-0049,melee,,gemini live v10 minimax deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0049&round=1&t=0
+old10b,50,51,chatgpt-old10b-0050,melee,,claude gemini v10 deepseek live,32bf1201,0,0,1,3047,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0050&round=1&t=2867
+old10b,51,52,chatgpt-old10b-0051,melee,,gemini v10 deepseek live claude,32bf1201,0,0,1,807,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0051&round=1&t=627
+old10b,52,53,chatgpt-old10b-0052,melee,,v10 deepseek live claude gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0052&round=1&t=0
+old10b,53,54,chatgpt-old10b-0053,melee,,deepseek live claude gemini v10,32bf1201,0,0,1,116,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0053&round=1&t=0
+old10b,54,55,chatgpt-old10b-0054,melee,,live claude gemini v10 deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0054&round=1&t=0
+old10b,55,56,chatgpt-old10b-0055,melee,,v10 live gemini deepseek minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0055&round=1&t=0
+old10b,56,57,chatgpt-old10b-0056,melee,,live gemini deepseek minimax v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0056&round=1&t=0
+old10b,57,58,chatgpt-old10b-0057,melee,,gemini deepseek minimax v10 live,32bf1201,0,1,1,3122,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0057&round=1&t=2942
+old10b,58,59,chatgpt-old10b-0058,melee,,deepseek minimax v10 live gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0058&round=1&t=0
+old10b,59,60,chatgpt-old10b-0059,melee,,minimax v10 live gemini deepseek,32bf1201,0,1,1,1598,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10b-0059&round=1&t=1418
+duel10,0,1,chatgpt-duel10-0000,duel,,v10 chosen,32bf1201,0,0,1,757,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0000&round=1&t=577
+duel10,1,2,chatgpt-duel10-0001,duel,,chosen v10,32bf1201,0,0,1,325,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0001&round=1&t=145
+duel10,2,3,chatgpt-duel10-0002,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0002&round=1&t=0
+duel10,3,4,chatgpt-duel10-0003,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0003&round=1&t=0
+duel10,4,5,chatgpt-duel10-0004,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0004&round=1&t=0
+duel10,5,6,chatgpt-duel10-0005,duel,,chosen v10,32bf1201,0,0,1,1595,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0005&round=1&t=1415
+duel10,6,7,chatgpt-duel10-0006,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0006&round=1&t=0
+duel10,7,8,chatgpt-duel10-0007,duel,,chosen v10,32bf1201,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0007&round=1&t=0
+duel10,8,9,chatgpt-duel10-0008,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0008&round=1&t=0
+duel10,9,10,chatgpt-duel10-0009,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0009&round=1&t=0
+duel10,10,11,chatgpt-duel10-0010,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0010&round=1&t=0
+duel10,11,12,chatgpt-duel10-0011,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0011&round=1&t=0
+duel10,12,13,chatgpt-duel10-0012,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0012&round=1&t=0
+duel10,13,14,chatgpt-duel10-0013,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0013&round=1&t=0
+duel10,14,15,chatgpt-duel10-0014,duel,,chosen v10,32bf1201,0,0,1,1146,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0014&round=1&t=966
+duel10,15,16,chatgpt-duel10-0015,duel,,v10 chosen,32bf1201,0,0,1,236,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0015&round=1&t=56
+duel10,16,17,chatgpt-duel10-0016,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0016&round=1&t=0
+duel10,17,18,chatgpt-duel10-0017,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0017&round=1&t=0
+duel10,18,19,chatgpt-duel10-0018,duel,,v10 chosen,32bf1201,0,0,1,97,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0018&round=1&t=0
+duel10,19,20,chatgpt-duel10-0019,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0019&round=1&t=0
+duel10,20,21,chatgpt-duel10-0020,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0020&round=1&t=0
+duel10,21,22,chatgpt-duel10-0021,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0021&round=1&t=0
+duel10,22,23,chatgpt-duel10-0022,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0022&round=1&t=0
+duel10,23,24,chatgpt-duel10-0023,duel,,chosen v10,32bf1201,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0023&round=1&t=0
+duel10,24,25,chatgpt-duel10-0024,duel,,chosen v10,32bf1201,0,0,1,100,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0024&round=1&t=0
+duel10,25,26,chatgpt-duel10-0025,duel,,v10 chosen,32bf1201,0,0,1,196,死胡同 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0025&round=1&t=16
+duel10,26,27,chatgpt-duel10-0026,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0026&round=1&t=0
+duel10,27,28,chatgpt-duel10-0027,duel,,v10 chosen,32bf1201,0,0,1,703,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0027&round=1&t=523
+duel10,28,29,chatgpt-duel10-0028,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0028&round=1&t=0
+duel10,29,30,chatgpt-duel10-0029,duel,,chosen v10,32bf1201,0,0,1,161,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0029&round=1&t=0
+duel10,30,31,chatgpt-duel10-0030,duel,,v10 chosen,32bf1201,0,0,1,1023,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0030&round=1&t=843
+duel10,31,32,chatgpt-duel10-0031,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0031&round=1&t=0
+duel10,32,33,chatgpt-duel10-0032,duel,,chosen v10,32bf1201,0,0,1,2980,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0032&round=1&t=2800
+duel10,33,34,chatgpt-duel10-0033,duel,,v10 chosen,32bf1201,0,0,1,849,死胡同 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0033&round=1&t=669
+duel10,34,35,chatgpt-duel10-0034,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0034&round=1&t=0
+duel10,35,36,chatgpt-duel10-0035,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0035&round=1&t=0
+duel10,36,37,chatgpt-duel10-0036,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0036&round=1&t=0
+duel10,37,38,chatgpt-duel10-0037,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0037&round=1&t=0
+duel10,38,39,chatgpt-duel10-0038,duel,,v10 chosen,32bf1201,0,0,1,3152,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0038&round=1&t=2972
+duel10,39,40,chatgpt-duel10-0039,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0039&round=1&t=0
+duel10,40,41,chatgpt-duel10-0040,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0040&round=1&t=0
+duel10,41,42,chatgpt-duel10-0041,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0041&round=1&t=0
+duel10,42,43,chatgpt-duel10-0042,duel,,chosen v10,32bf1201,0,0,1,907,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0042&round=1&t=727
+duel10,43,44,chatgpt-duel10-0043,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0043&round=1&t=0
+duel10,44,45,chatgpt-duel10-0044,duel,,chosen v10,32bf1201,0,0,1,1386,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0044&round=1&t=1206
+duel10,45,46,chatgpt-duel10-0045,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0045&round=1&t=0
+duel10,46,47,chatgpt-duel10-0046,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0046&round=1&t=0
+duel10,47,48,chatgpt-duel10-0047,duel,,v10 chosen,32bf1201,0,0,1,492,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0047&round=1&t=312
+duel10,48,49,chatgpt-duel10-0048,duel,,chosen v10,32bf1201,0,0,1,1596,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0048&round=1&t=1416
+duel10,49,50,chatgpt-duel10-0049,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0049&round=1&t=0
+duel10,50,51,chatgpt-duel10-0050,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0050&round=1&t=0
+duel10,51,52,chatgpt-duel10-0051,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0051&round=1&t=0
+duel10,52,53,chatgpt-duel10-0052,duel,,v10 chosen,32bf1201,0,0,1,3743,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0052&round=1&t=3563
+duel10,53,54,chatgpt-duel10-0053,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0053&round=1&t=0
+duel10,54,55,chatgpt-duel10-0054,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0054&round=1&t=0
+duel10,55,56,chatgpt-duel10-0055,duel,,v10 chosen,32bf1201,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0055&round=1&t=0
+duel10,56,57,chatgpt-duel10-0056,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0056&round=1&t=0
+duel10,57,58,chatgpt-duel10-0057,duel,,v10 chosen,32bf1201,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0057&round=1&t=0
+duel10,58,59,chatgpt-duel10-0058,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0058&round=1&t=0
+duel10,59,60,chatgpt-duel10-0059,duel,,v10 chosen,32bf1201,0,0,1,149,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0059&round=1&t=0
+duel10,60,61,chatgpt-duel10-0060,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0060&round=1&t=0
+duel10,61,62,chatgpt-duel10-0061,duel,,v10 chosen,32bf1201,0,0,1,3081,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0061&round=1&t=2901
+duel10,62,63,chatgpt-duel10-0062,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0062&round=1&t=0
+duel10,63,64,chatgpt-duel10-0063,duel,,v10 chosen,32bf1201,0,0,1,582,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0063&round=1&t=402
+duel10,64,65,chatgpt-duel10-0064,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0064&round=1&t=0
+duel10,65,66,chatgpt-duel10-0065,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0065&round=1&t=0
+duel10,66,67,chatgpt-duel10-0066,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0066&round=1&t=0
+duel10,67,68,chatgpt-duel10-0067,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0067&round=1&t=0
+duel10,68,69,chatgpt-duel10-0068,duel,,v10 chosen,32bf1201,0,0,1,774,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0068&round=1&t=594
+duel10,69,70,chatgpt-duel10-0069,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0069&round=1&t=0
+duel10,70,71,chatgpt-duel10-0070,duel,,chosen v10,32bf1201,0,0,1,1041,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0070&round=1&t=861
+duel10,71,72,chatgpt-duel10-0071,duel,,v10 chosen,32bf1201,0,0,1,831,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0071&round=1&t=651
+duel10,72,73,chatgpt-duel10-0072,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0072&round=1&t=0
+duel10,73,74,chatgpt-duel10-0073,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0073&round=1&t=0
+duel10,74,75,chatgpt-duel10-0074,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0074&round=1&t=0
+duel10,75,76,chatgpt-duel10-0075,duel,,chosen v10,32bf1201,0,0,1,1536,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0075&round=1&t=1356
+duel10,76,77,chatgpt-duel10-0076,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0076&round=1&t=0
+duel10,77,78,chatgpt-duel10-0077,duel,,v10 chosen,32bf1201,0,0,1,1988,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0077&round=1&t=1808
+duel10,78,79,chatgpt-duel10-0078,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0078&round=1&t=0
+duel10,79,80,chatgpt-duel10-0079,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0079&round=1&t=0
+duel10,80,81,chatgpt-duel10-0080,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0080&round=1&t=0
+duel10,81,82,chatgpt-duel10-0081,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0081&round=1&t=0
+duel10,82,83,chatgpt-duel10-0082,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0082&round=1&t=0
+duel10,83,84,chatgpt-duel10-0083,duel,,chosen v10,32bf1201,0,0,1,303,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0083&round=1&t=123
+duel10,84,85,chatgpt-duel10-0084,duel,,chosen v10,32bf1201,0,0,1,913,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0084&round=1&t=733
+duel10,85,86,chatgpt-duel10-0085,duel,,v10 chosen,32bf1201,0,0,1,230,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0085&round=1&t=50
+duel10,86,87,chatgpt-duel10-0086,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0086&round=1&t=0
+duel10,87,88,chatgpt-duel10-0087,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0087&round=1&t=0
+duel10,88,89,chatgpt-duel10-0088,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0088&round=1&t=0
+duel10,89,90,chatgpt-duel10-0089,duel,,v10 chosen,32bf1201,0,0,1,822,空弹匣 / 死胡同 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0089&round=1&t=642
+duel10,90,91,chatgpt-duel10-0090,duel,,v10 chosen,32bf1201,0,0,1,813,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0090&round=1&t=633
+duel10,91,92,chatgpt-duel10-0091,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0091&round=1&t=0
+duel10,92,93,chatgpt-duel10-0092,duel,,chosen v10,32bf1201,0,0,1,703,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0092&round=1&t=523
+duel10,93,94,chatgpt-duel10-0093,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0093&round=1&t=0
+duel10,94,95,chatgpt-duel10-0094,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0094&round=1&t=0
+duel10,95,96,chatgpt-duel10-0095,duel,,v10 chosen,32bf1201,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0095&round=1&t=0
+duel10,96,97,chatgpt-duel10-0096,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0096&round=1&t=0
+duel10,97,98,chatgpt-duel10-0097,duel,,v10 chosen,32bf1201,0,0,1,162,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0097&round=1&t=0
+duel10,98,99,chatgpt-duel10-0098,duel,,v10 chosen,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0098&round=1&t=0
+duel10,99,100,chatgpt-duel10-0099,duel,,chosen v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-duel10-0099&round=1&t=0
+standard10A,0,1,chatgpt-standard10A-0000,paired,A,gemini v10 deepseek minimax claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0000&round=1&t=0
+standard10A,1,2,chatgpt-standard10A-0001,paired,A,v10 deepseek minimax claude gemini,32bf1201,0,0,1,1731,同图旧赢新输 / 死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0001&round=1&t=1551
+standard10A,2,3,chatgpt-standard10A-0002,paired,A,deepseek minimax claude gemini v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0002&round=1&t=0
+standard10A,3,4,chatgpt-standard10A-0003,paired,A,minimax claude gemini v10 deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0003&round=1&t=0
+standard10A,4,5,chatgpt-standard10A-0004,paired,A,claude gemini v10 deepseek minimax,32bf1201,0,1,1,1588,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0004&round=1&t=1408
+standard10A,5,6,chatgpt-standard10A-0005,paired,A,gemini minimax v10 claude deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0005&round=1&t=0
+standard10A,6,7,chatgpt-standard10A-0006,paired,A,minimax v10 claude deepseek gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0006&round=1&t=0
+standard10A,7,8,chatgpt-standard10A-0007,paired,A,v10 claude deepseek gemini minimax,32bf1201,0,0,1,751,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0007&round=1&t=571
+standard10A,8,9,chatgpt-standard10A-0008,paired,A,claude deepseek gemini minimax v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0008&round=1&t=0
+standard10A,9,10,chatgpt-standard10A-0009,paired,A,deepseek gemini minimax v10 claude,32bf1201,0,0,1,770,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0009&round=1&t=590
+standard10A,10,11,chatgpt-standard10A-0010,paired,A,minimax claude deepseek gemini v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0010&round=1&t=0
+standard10A,11,12,chatgpt-standard10A-0011,paired,A,claude deepseek gemini v10 minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0011&round=1&t=0
+standard10A,12,13,chatgpt-standard10A-0012,paired,A,deepseek gemini v10 minimax claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0012&round=1&t=0
+standard10A,13,14,chatgpt-standard10A-0013,paired,A,gemini v10 minimax claude deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0013&round=1&t=0
+standard10A,14,15,chatgpt-standard10A-0014,paired,A,v10 minimax claude deepseek gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0014&round=1&t=0
+standard10A,15,16,chatgpt-standard10A-0015,paired,A,v10 deepseek claude gemini minimax,32bf1201,0,3,1,1465,同图旧赢新输 / 空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0015&round=1&t=1285
+standard10A,16,17,chatgpt-standard10A-0016,paired,A,deepseek claude gemini minimax v10,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0016&round=1&t=0
+standard10A,17,18,chatgpt-standard10A-0017,paired,A,claude gemini minimax v10 deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0017&round=1&t=0
+standard10A,18,19,chatgpt-standard10A-0018,paired,A,gemini minimax v10 deepseek claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0018&round=1&t=0
+standard10A,19,20,chatgpt-standard10A-0019,paired,A,minimax v10 deepseek claude gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0019&round=1&t=0
+standard10A,20,21,chatgpt-standard10A-0020,paired,A,deepseek minimax v10 claude gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0020&round=1&t=0
+standard10A,21,22,chatgpt-standard10A-0021,paired,A,minimax v10 claude gemini deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0021&round=1&t=0
+standard10A,22,23,chatgpt-standard10A-0022,paired,A,v10 claude gemini deepseek minimax,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0022&round=1&t=0
+standard10A,23,24,chatgpt-standard10A-0023,paired,A,claude gemini deepseek minimax v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0023&round=1&t=0
+standard10A,24,25,chatgpt-standard10A-0024,paired,A,gemini deepseek minimax v10 claude,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0024&round=1&t=0
+standard10A,25,26,chatgpt-standard10A-0025,paired,A,gemini claude deepseek v10 minimax,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0025&round=1&t=0
+standard10A,26,27,chatgpt-standard10A-0026,paired,A,claude deepseek v10 minimax gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0026&round=1&t=0
+standard10A,27,28,chatgpt-standard10A-0027,paired,A,deepseek v10 minimax gemini claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0027&round=1&t=0
+standard10A,28,29,chatgpt-standard10A-0028,paired,A,v10 minimax gemini claude deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0028&round=1&t=0
+standard10A,29,30,chatgpt-standard10A-0029,paired,A,minimax gemini claude deepseek v10,32bf1201,0,1,1,1774,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0029&round=1&t=1594
+standard10A,30,31,chatgpt-standard10A-0030,paired,A,gemini v10 deepseek claude minimax,32bf1201,0,0,1,2384,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0030&round=1&t=2204
+standard10A,31,32,chatgpt-standard10A-0031,paired,A,v10 deepseek claude minimax gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0031&round=1&t=0
+standard10A,32,33,chatgpt-standard10A-0032,paired,A,deepseek claude minimax gemini v10,32bf1201,0,1,1,1026,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0032&round=1&t=846
+standard10A,33,34,chatgpt-standard10A-0033,paired,A,claude minimax gemini v10 deepseek,32bf1201,0,1,1,861,同图旧赢新输 / 自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0033&round=1&t=681
+standard10A,34,35,chatgpt-standard10A-0034,paired,A,minimax gemini v10 deepseek claude,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0034&round=1&t=0
+standard10A,35,36,chatgpt-standard10A-0035,paired,A,gemini claude v10 deepseek minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0035&round=1&t=0
+standard10A,36,37,chatgpt-standard10A-0036,paired,A,claude v10 deepseek minimax gemini,32bf1201,0,0,1,527,同图旧赢新输 / 死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0036&round=1&t=347
+standard10A,37,38,chatgpt-standard10A-0037,paired,A,v10 deepseek minimax gemini claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0037&round=1&t=0
+standard10A,38,39,chatgpt-standard10A-0038,paired,A,deepseek minimax gemini claude v10,32bf1201,0,2,1,2111,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0038&round=1&t=1931
+standard10A,39,40,chatgpt-standard10A-0039,paired,A,minimax gemini claude v10 deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0039&round=1&t=0
+standard10A,40,41,chatgpt-standard10A-0040,paired,A,deepseek minimax v10 claude gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0040&round=1&t=0
+standard10A,41,42,chatgpt-standard10A-0041,paired,A,minimax v10 claude gemini deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0041&round=1&t=0
+standard10A,42,43,chatgpt-standard10A-0042,paired,A,v10 claude gemini deepseek minimax,32bf1201,0,2,1,2526,同图旧赢新输 / 空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0042&round=1&t=2346
+standard10A,43,44,chatgpt-standard10A-0043,paired,A,claude gemini deepseek minimax v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0043&round=1&t=0
+standard10A,44,45,chatgpt-standard10A-0044,paired,A,gemini deepseek minimax v10 claude,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0044&round=1&t=0
+standard10A,45,46,chatgpt-standard10A-0045,paired,A,deepseek gemini minimax v10 claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0045&round=1&t=0
+standard10A,46,47,chatgpt-standard10A-0046,paired,A,gemini minimax v10 claude deepseek,32bf1201,0,1,1,993,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0046&round=1&t=813
+standard10A,47,48,chatgpt-standard10A-0047,paired,A,minimax v10 claude deepseek gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0047&round=1&t=0
+standard10A,48,49,chatgpt-standard10A-0048,paired,A,v10 claude deepseek gemini minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0048&round=1&t=0
+standard10A,49,50,chatgpt-standard10A-0049,paired,A,claude deepseek gemini minimax v10,32bf1201,0,1,1,1625,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0049&round=1&t=1445
+standard10A,50,51,chatgpt-standard10A-0050,paired,A,claude v10 gemini deepseek minimax,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0050&round=1&t=0
+standard10A,51,52,chatgpt-standard10A-0051,paired,A,v10 gemini deepseek minimax claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0051&round=1&t=0
+standard10A,52,53,chatgpt-standard10A-0052,paired,A,gemini deepseek minimax claude v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0052&round=1&t=0
+standard10A,53,54,chatgpt-standard10A-0053,paired,A,deepseek minimax claude v10 gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0053&round=1&t=0
+standard10A,54,55,chatgpt-standard10A-0054,paired,A,minimax claude v10 gemini deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0054&round=1&t=0
+standard10A,55,56,chatgpt-standard10A-0055,paired,A,claude gemini v10 minimax deepseek,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0055&round=1&t=0
+standard10A,56,57,chatgpt-standard10A-0056,paired,A,gemini v10 minimax deepseek claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0056&round=1&t=0
+standard10A,57,58,chatgpt-standard10A-0057,paired,A,v10 minimax deepseek claude gemini,32bf1201,0,1,1,878,同图旧赢新输 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0057&round=1&t=698
+standard10A,58,59,chatgpt-standard10A-0058,paired,A,minimax deepseek claude gemini v10,32bf1201,0,1,1,2237,同图旧赢新输 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0058&round=1&t=2057
+standard10A,59,60,chatgpt-standard10A-0059,paired,A,deepseek claude gemini v10 minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0059&round=1&t=0
+standard10A,60,61,chatgpt-standard10A-0060,paired,A,claude minimax gemini v10 deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0060&round=1&t=0
+standard10A,61,62,chatgpt-standard10A-0061,paired,A,minimax gemini v10 deepseek claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0061&round=1&t=0
+standard10A,62,63,chatgpt-standard10A-0062,paired,A,gemini v10 deepseek claude minimax,32bf1201,0,1,1,635,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0062&round=1&t=455
+standard10A,63,64,chatgpt-standard10A-0063,paired,A,v10 deepseek claude minimax gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0063&round=1&t=0
+standard10A,64,65,chatgpt-standard10A-0064,paired,A,deepseek claude minimax gemini v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0064&round=1&t=0
+standard10A,65,66,chatgpt-standard10A-0065,paired,A,deepseek gemini minimax claude v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0065&round=1&t=0
+standard10A,66,67,chatgpt-standard10A-0066,paired,A,gemini minimax claude v10 deepseek,32bf1201,0,0,1,836,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0066&round=1&t=656
+standard10A,67,68,chatgpt-standard10A-0067,paired,A,minimax claude v10 deepseek gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0067&round=1&t=0
+standard10A,68,69,chatgpt-standard10A-0068,paired,A,claude v10 deepseek gemini minimax,32bf1201,0,0,1,134,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0068&round=1&t=0
+standard10A,69,70,chatgpt-standard10A-0069,paired,A,v10 deepseek gemini minimax claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0069&round=1&t=0
+standard10A,70,71,chatgpt-standard10A-0070,paired,A,v10 claude gemini minimax deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0070&round=1&t=0
+standard10A,71,72,chatgpt-standard10A-0071,paired,A,claude gemini minimax deepseek v10,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0071&round=1&t=0
+standard10A,72,73,chatgpt-standard10A-0072,paired,A,gemini minimax deepseek v10 claude,32bf1201,0,1,1,1069,同图旧赢新输 / 死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0072&round=1&t=889
+standard10A,73,74,chatgpt-standard10A-0073,paired,A,minimax deepseek v10 claude gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0073&round=1&t=0
+standard10A,74,75,chatgpt-standard10A-0074,paired,A,deepseek v10 claude gemini minimax,32bf1201,0,1,1,620,同图旧赢新输 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0074&round=1&t=440
+standard10A,75,76,chatgpt-standard10A-0075,paired,A,gemini minimax deepseek claude v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0075&round=1&t=0
+standard10A,76,77,chatgpt-standard10A-0076,paired,A,minimax deepseek claude v10 gemini,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0076&round=1&t=0
+standard10A,77,78,chatgpt-standard10A-0077,paired,A,deepseek claude v10 gemini minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0077&round=1&t=0
+standard10A,78,79,chatgpt-standard10A-0078,paired,A,claude v10 gemini minimax deepseek,32bf1201,0,1,1,708,同图旧赢新输 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0078&round=1&t=528
+standard10A,79,80,chatgpt-standard10A-0079,paired,A,v10 gemini minimax deepseek claude,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0079&round=1&t=0
+standard10A,80,81,chatgpt-standard10A-0080,paired,A,minimax gemini v10 claude deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0080&round=1&t=0
+standard10A,81,82,chatgpt-standard10A-0081,paired,A,gemini v10 claude deepseek minimax,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0081&round=1&t=0
+standard10A,82,83,chatgpt-standard10A-0082,paired,A,v10 claude deepseek minimax gemini,32bf1201,0,1,1,792,拾取后3秒内爆裂弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0082&round=1&t=612
+standard10A,83,84,chatgpt-standard10A-0083,paired,A,claude deepseek minimax gemini v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0083&round=1&t=0
+standard10A,84,85,chatgpt-standard10A-0084,paired,A,deepseek minimax gemini v10 claude,32bf1201,0,3,1,2307,同图旧赢新输 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0084&round=1&t=2127
+standard10A,85,86,chatgpt-standard10A-0085,paired,A,v10 claude gemini minimax deepseek,32bf1201,0,1,1,312,同图旧赢新输 / 空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0085&round=1&t=132
+standard10A,86,87,chatgpt-standard10A-0086,paired,A,claude gemini minimax deepseek v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0086&round=1&t=0
+standard10A,87,88,chatgpt-standard10A-0087,paired,A,gemini minimax deepseek v10 claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0087&round=1&t=0
+standard10A,88,89,chatgpt-standard10A-0088,paired,A,minimax deepseek v10 claude gemini,32bf1201,0,1,1,1576,同图旧赢新输 / 拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0088&round=1&t=1396
+standard10A,89,90,chatgpt-standard10A-0089,paired,A,deepseek v10 claude gemini minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0089&round=1&t=0
+standard10A,90,91,chatgpt-standard10A-0090,paired,A,minimax claude deepseek gemini v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0090&round=1&t=0
+standard10A,91,92,chatgpt-standard10A-0091,paired,A,claude deepseek gemini v10 minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0091&round=1&t=0
+standard10A,92,93,chatgpt-standard10A-0092,paired,A,deepseek gemini v10 minimax claude,32bf1201,0,0,1,1634,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0092&round=1&t=1454
+standard10A,93,94,chatgpt-standard10A-0093,paired,A,gemini v10 minimax claude deepseek,32bf1201,0,0,1,606,自杀,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0093&round=1&t=426
+standard10A,94,95,chatgpt-standard10A-0094,paired,A,v10 minimax claude deepseek gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0094&round=1&t=0
+standard10A,95,96,chatgpt-standard10A-0095,paired,A,v10 claude gemini deepseek minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0095&round=1&t=0
+standard10A,96,97,chatgpt-standard10A-0096,paired,A,claude gemini deepseek minimax v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0096&round=1&t=0
+standard10A,97,98,chatgpt-standard10A-0097,paired,A,gemini deepseek minimax v10 claude,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0097&round=1&t=0
+standard10A,98,99,chatgpt-standard10A-0098,paired,A,deepseek minimax v10 claude gemini,32bf1201,0,0,1,1087,同图旧赢新输 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0098&round=1&t=907
+standard10A,99,100,chatgpt-standard10A-0099,paired,A,minimax v10 claude gemini deepseek,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10A-0099&round=1&t=0
+standard10B,0,1,chatgpt-standard10B-0000,paired,B,gemini chosen deepseek minimax claude,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0000&round=1&t=0
+standard10B,1,2,chatgpt-standard10B-0001,paired,B,chosen deepseek minimax claude gemini,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0001&round=1&t=0
+standard10B,2,3,chatgpt-standard10B-0002,paired,B,deepseek minimax claude gemini chosen,331de3a1,0,0,1,2607,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0002&round=1&t=2427
+standard10B,3,4,chatgpt-standard10B-0003,paired,B,minimax claude gemini chosen deepseek,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0003&round=1&t=0
+standard10B,4,5,chatgpt-standard10B-0004,paired,B,claude gemini chosen deepseek minimax,331de3a1,1,4,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0004&round=1&t=0
+standard10B,5,6,chatgpt-standard10B-0005,paired,B,gemini minimax chosen claude deepseek,331de3a1,0,1,1,2179,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0005&round=1&t=1999
+standard10B,6,7,chatgpt-standard10B-0006,paired,B,minimax chosen claude deepseek gemini,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0006&round=1&t=0
+standard10B,7,8,chatgpt-standard10B-0007,paired,B,chosen claude deepseek gemini minimax,331de3a1,0,0,1,1688,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0007&round=1&t=1508
+standard10B,8,9,chatgpt-standard10B-0008,paired,B,claude deepseek gemini minimax chosen,331de3a1,0,0,1,1582,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0008&round=1&t=1402
+standard10B,9,10,chatgpt-standard10B-0009,paired,B,deepseek gemini minimax chosen claude,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0009&round=1&t=0
+standard10B,10,11,chatgpt-standard10B-0010,paired,B,minimax claude deepseek gemini chosen,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0010&round=1&t=0
+standard10B,11,12,chatgpt-standard10B-0011,paired,B,claude deepseek gemini chosen minimax,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0011&round=1&t=0
+standard10B,12,13,chatgpt-standard10B-0012,paired,B,deepseek gemini chosen minimax claude,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0012&round=1&t=0
+standard10B,13,14,chatgpt-standard10B-0013,paired,B,gemini chosen minimax claude deepseek,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0013&round=1&t=0
+standard10B,14,15,chatgpt-standard10B-0014,paired,B,chosen minimax claude deepseek gemini,331de3a1,0,0,1,675,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0014&round=1&t=495
+standard10B,15,16,chatgpt-standard10B-0015,paired,B,chosen deepseek claude gemini minimax,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0015&round=1&t=0
+standard10B,16,17,chatgpt-standard10B-0016,paired,B,deepseek claude gemini minimax chosen,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0016&round=1&t=0
+standard10B,17,18,chatgpt-standard10B-0017,paired,B,claude gemini minimax chosen deepseek,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0017&round=1&t=0
+standard10B,18,19,chatgpt-standard10B-0018,paired,B,gemini minimax chosen deepseek claude,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0018&round=1&t=0
+standard10B,19,20,chatgpt-standard10B-0019,paired,B,minimax chosen deepseek claude gemini,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0019&round=1&t=0
+standard10B,20,21,chatgpt-standard10B-0020,paired,B,deepseek minimax chosen claude gemini,331de3a1,0,1,1,2525,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0020&round=1&t=2345
+standard10B,21,22,chatgpt-standard10B-0021,paired,B,minimax chosen claude gemini deepseek,331de3a1,0,0,1,950,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0021&round=1&t=770
+standard10B,22,23,chatgpt-standard10B-0022,paired,B,chosen claude gemini deepseek minimax,331de3a1,0,0,1,1279,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0022&round=1&t=1099
+standard10B,23,24,chatgpt-standard10B-0023,paired,B,claude gemini deepseek minimax chosen,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0023&round=1&t=0
+standard10B,24,25,chatgpt-standard10B-0024,paired,B,gemini deepseek minimax chosen claude,331de3a1,0,2,1,5897,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0024&round=1&t=5717
+standard10B,25,26,chatgpt-standard10B-0025,paired,B,gemini claude deepseek chosen minimax,331de3a1,0,1,1,940,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0025&round=1&t=760
+standard10B,26,27,chatgpt-standard10B-0026,paired,B,claude deepseek chosen minimax gemini,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0026&round=1&t=0
+standard10B,27,28,chatgpt-standard10B-0027,paired,B,deepseek chosen minimax gemini claude,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0027&round=1&t=0
+standard10B,28,29,chatgpt-standard10B-0028,paired,B,chosen minimax gemini claude deepseek,331de3a1,0,2,1,1561,空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0028&round=1&t=1381
+standard10B,29,30,chatgpt-standard10B-0029,paired,B,minimax gemini claude deepseek chosen,331de3a1,0,1,1,3058,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0029&round=1&t=2878
+standard10B,30,31,chatgpt-standard10B-0030,paired,B,gemini chosen deepseek claude minimax,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0030&round=1&t=0
+standard10B,31,32,chatgpt-standard10B-0031,paired,B,chosen deepseek claude minimax gemini,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0031&round=1&t=0
+standard10B,32,33,chatgpt-standard10B-0032,paired,B,deepseek claude minimax gemini chosen,331de3a1,0,0,1,865,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0032&round=1&t=685
+standard10B,33,34,chatgpt-standard10B-0033,paired,B,claude minimax gemini chosen deepseek,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0033&round=1&t=0
+standard10B,34,35,chatgpt-standard10B-0034,paired,B,minimax gemini chosen deepseek claude,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0034&round=1&t=0
+standard10B,35,36,chatgpt-standard10B-0035,paired,B,gemini claude chosen deepseek minimax,331de3a1,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0035&round=1&t=0
+standard10B,36,37,chatgpt-standard10B-0036,paired,B,claude chosen deepseek minimax gemini,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0036&round=1&t=0
+standard10B,37,38,chatgpt-standard10B-0037,paired,B,chosen deepseek minimax gemini claude,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0037&round=1&t=0
+standard10B,38,39,chatgpt-standard10B-0038,paired,B,deepseek minimax gemini claude chosen,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0038&round=1&t=0
+standard10B,39,40,chatgpt-standard10B-0039,paired,B,minimax gemini claude chosen deepseek,331de3a1,0,2,1,2333,自杀 / 空弹匣,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0039&round=1&t=2153
+standard10B,40,41,chatgpt-standard10B-0040,paired,B,deepseek minimax chosen claude gemini,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0040&round=1&t=0
+standard10B,41,42,chatgpt-standard10B-0041,paired,B,minimax chosen claude gemini deepseek,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0041&round=1&t=0
+standard10B,42,43,chatgpt-standard10B-0042,paired,B,chosen claude gemini deepseek minimax,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0042&round=1&t=0
+standard10B,43,44,chatgpt-standard10B-0043,paired,B,claude gemini deepseek minimax chosen,331de3a1,0,2,1,1238,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0043&round=1&t=1058
+standard10B,44,45,chatgpt-standard10B-0044,paired,B,gemini deepseek minimax chosen claude,331de3a1,0,1,1,949,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0044&round=1&t=769
+standard10B,45,46,chatgpt-standard10B-0045,paired,B,deepseek gemini minimax chosen claude,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0045&round=1&t=0
+standard10B,46,47,chatgpt-standard10B-0046,paired,B,gemini minimax chosen claude deepseek,331de3a1,1,4,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0046&round=1&t=0
+standard10B,47,48,chatgpt-standard10B-0047,paired,B,minimax chosen claude deepseek gemini,331de3a1,0,1,1,1823,死胡同,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0047&round=1&t=1643
+standard10B,48,49,chatgpt-standard10B-0048,paired,B,chosen claude deepseek gemini minimax,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0048&round=1&t=0
+standard10B,49,50,chatgpt-standard10B-0049,paired,B,claude deepseek gemini minimax chosen,331de3a1,0,1,1,1684,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0049&round=1&t=1504
+standard10B,50,51,chatgpt-standard10B-0050,paired,B,claude chosen gemini deepseek minimax,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0050&round=1&t=0
+standard10B,51,52,chatgpt-standard10B-0051,paired,B,chosen gemini deepseek minimax claude,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0051&round=1&t=0
+standard10B,52,53,chatgpt-standard10B-0052,paired,B,gemini deepseek minimax claude chosen,331de3a1,0,1,1,1780,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0052&round=1&t=1600
+standard10B,53,54,chatgpt-standard10B-0053,paired,B,deepseek minimax claude chosen gemini,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0053&round=1&t=0
+standard10B,54,55,chatgpt-standard10B-0054,paired,B,minimax claude chosen gemini deepseek,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0054&round=1&t=0
+standard10B,55,56,chatgpt-standard10B-0055,paired,B,claude gemini chosen minimax deepseek,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0055&round=1&t=0
+standard10B,56,57,chatgpt-standard10B-0056,paired,B,gemini chosen minimax deepseek claude,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0056&round=1&t=0
+standard10B,57,58,chatgpt-standard10B-0057,paired,B,chosen minimax deepseek claude gemini,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0057&round=1&t=0
+standard10B,58,59,chatgpt-standard10B-0058,paired,B,minimax deepseek claude gemini chosen,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0058&round=1&t=0
+standard10B,59,60,chatgpt-standard10B-0059,paired,B,deepseek claude gemini chosen minimax,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0059&round=1&t=0
+standard10B,60,61,chatgpt-standard10B-0060,paired,B,claude minimax gemini chosen deepseek,331de3a1,0,2,1,4922,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0060&round=1&t=4742
+standard10B,61,62,chatgpt-standard10B-0061,paired,B,minimax gemini chosen deepseek claude,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0061&round=1&t=0
+standard10B,62,63,chatgpt-standard10B-0062,paired,B,gemini chosen deepseek claude minimax,331de3a1,0,2,1,4849,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0062&round=1&t=4669
+standard10B,63,64,chatgpt-standard10B-0063,paired,B,chosen deepseek claude minimax gemini,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0063&round=1&t=0
+standard10B,64,65,chatgpt-standard10B-0064,paired,B,deepseek claude minimax gemini chosen,331de3a1,0,1,1,3235,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0064&round=1&t=3055
+standard10B,65,66,chatgpt-standard10B-0065,paired,B,deepseek gemini minimax claude chosen,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0065&round=1&t=0
+standard10B,66,67,chatgpt-standard10B-0066,paired,B,gemini minimax claude chosen deepseek,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0066&round=1&t=0
+standard10B,67,68,chatgpt-standard10B-0067,paired,B,minimax claude chosen deepseek gemini,331de3a1,0,0,1,693,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0067&round=1&t=513
+standard10B,68,69,chatgpt-standard10B-0068,paired,B,claude chosen deepseek gemini minimax,331de3a1,0,0,1,134,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0068&round=1&t=0
+standard10B,69,70,chatgpt-standard10B-0069,paired,B,chosen deepseek gemini minimax claude,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0069&round=1&t=0
+standard10B,70,71,chatgpt-standard10B-0070,paired,B,chosen claude gemini minimax deepseek,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0070&round=1&t=0
+standard10B,71,72,chatgpt-standard10B-0071,paired,B,claude gemini minimax deepseek chosen,331de3a1,0,1,1,736,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0071&round=1&t=556
+standard10B,72,73,chatgpt-standard10B-0072,paired,B,gemini minimax deepseek chosen claude,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0072&round=1&t=0
+standard10B,73,74,chatgpt-standard10B-0073,paired,B,minimax deepseek chosen claude gemini,331de3a1,0,0,1,223,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0073&round=1&t=43
+standard10B,74,75,chatgpt-standard10B-0074,paired,B,deepseek chosen claude gemini minimax,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0074&round=1&t=0
+standard10B,75,76,chatgpt-standard10B-0075,paired,B,gemini minimax deepseek claude chosen,331de3a1,0,2,1,2462,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0075&round=1&t=2282
+standard10B,76,77,chatgpt-standard10B-0076,paired,B,minimax deepseek claude chosen gemini,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0076&round=1&t=0
+standard10B,77,78,chatgpt-standard10B-0077,paired,B,deepseek claude chosen gemini minimax,331de3a1,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0077&round=1&t=0
+standard10B,78,79,chatgpt-standard10B-0078,paired,B,claude chosen gemini minimax deepseek,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0078&round=1&t=0
+standard10B,79,80,chatgpt-standard10B-0079,paired,B,chosen gemini minimax deepseek claude,331de3a1,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0079&round=1&t=0
+standard10B,80,81,chatgpt-standard10B-0080,paired,B,minimax gemini chosen claude deepseek,331de3a1,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0080&round=1&t=0
+standard10B,81,82,chatgpt-standard10B-0081,paired,B,gemini chosen claude deepseek minimax,331de3a1,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0081&round=1&t=0
+standard10B,82,83,chatgpt-standard10B-0082,paired,B,chosen claude deepseek minimax gemini,331de3a1,0,1,1,2980,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0082&round=1&t=2800
+standard10B,83,84,chatgpt-standard10B-0083,paired,B,claude deepseek minimax gemini chosen,331de3a1,0,1,1,1382,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0083&round=1&t=1202
+standard10B,84,85,chatgpt-standard10B-0084,paired,B,deepseek minimax gemini chosen claude,331de3a1,1,1,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0084&round=1&t=0
+standard10B,85,86,chatgpt-standard10B-0085,paired,B,chosen claude gemini minimax deepseek,331de3a1,1,3,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0085&round=1&t=0
+standard10B,86,87,chatgpt-standard10B-0086,paired,B,claude gemini minimax deepseek chosen,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0086&round=1&t=0
+standard10B,87,88,chatgpt-standard10B-0087,paired,B,gemini minimax deepseek chosen claude,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0087&round=1&t=0
+standard10B,88,89,chatgpt-standard10B-0088,paired,B,minimax deepseek chosen claude gemini,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0088&round=1&t=0
+standard10B,89,90,chatgpt-standard10B-0089,paired,B,deepseek chosen claude gemini minimax,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0089&round=1&t=0
+standard10B,90,91,chatgpt-standard10B-0090,paired,B,minimax claude deepseek gemini chosen,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0090&round=1&t=0
+standard10B,91,92,chatgpt-standard10B-0091,paired,B,claude deepseek gemini chosen minimax,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0091&round=1&t=0
+standard10B,92,93,chatgpt-standard10B-0092,paired,B,deepseek gemini chosen minimax claude,331de3a1,0,1,1,1572,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0092&round=1&t=1392
+standard10B,93,94,chatgpt-standard10B-0093,paired,B,gemini chosen minimax claude deepseek,331de3a1,0,2,1,5233,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0093&round=1&t=5053
+standard10B,94,95,chatgpt-standard10B-0094,paired,B,chosen minimax claude deepseek gemini,331de3a1,1,4,0,0,响应超时,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0094&round=1&t=0
+standard10B,95,96,chatgpt-standard10B-0095,paired,B,chosen claude gemini deepseek minimax,331de3a1,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0095&round=1&t=0
+standard10B,96,97,chatgpt-standard10B-0096,paired,B,claude gemini deepseek minimax chosen,331de3a1,0,1,1,2995,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0096&round=1&t=2815
+standard10B,97,98,chatgpt-standard10B-0097,paired,B,gemini deepseek minimax chosen claude,331de3a1,1,0,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0097&round=1&t=0
+standard10B,98,99,chatgpt-standard10B-0098,paired,B,deepseek minimax chosen claude gemini,331de3a1,1,2,0,0,同图旧赢新输,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0098&round=1&t=0
+standard10B,99,100,chatgpt-standard10B-0099,paired,B,minimax chosen claude gemini deepseek,331de3a1,0,1,1,2878,拾取后3秒内手控弹致死,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-standard10B-0099&round=1&t=2698
+old10c,0,1,chatgpt-old10c-0000,melee,,v10 gemini live claude deepseek,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0000&round=1&t=0
+old10c,1,2,chatgpt-old10c-0001,melee,,gemini live claude deepseek v10,32bf1201,0,1,1,3539,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0001&round=1&t=3359
+old10c,2,3,chatgpt-old10c-0002,melee,,live claude deepseek v10 gemini,32bf1201,1,4,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0002&round=1&t=0
+old10c,3,4,chatgpt-old10c-0003,melee,,claude deepseek v10 gemini live,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0003&round=1&t=0
+old10c,4,5,chatgpt-old10c-0004,melee,,deepseek v10 gemini live claude,32bf1201,0,0,1,1669,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0004&round=1&t=1489
+old10c,5,6,chatgpt-old10c-0005,melee,,gemini deepseek v10 minimax live,32bf1201,0,0,1,3048,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0005&round=1&t=2868
+old10c,6,7,chatgpt-old10c-0006,melee,,deepseek v10 minimax live gemini,32bf1201,1,1,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0006&round=1&t=0
+old10c,7,8,chatgpt-old10c-0007,melee,,v10 minimax live gemini deepseek,32bf1201,0,1,1,1686,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0007&round=1&t=1506
+old10c,8,9,chatgpt-old10c-0008,melee,,minimax live gemini deepseek v10,32bf1201,1,2,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0008&round=1&t=0
+old10c,9,10,chatgpt-old10c-0009,melee,,live gemini deepseek v10 minimax,32bf1201,0,0,1,1563,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0009&round=1&t=1383
+old10c,10,11,chatgpt-old10c-0010,melee,,v10 live deepseek gemini claude,32bf1201,0,2,1,1307,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0010&round=1&t=1127
+old10c,11,12,chatgpt-old10c-0011,melee,,live deepseek gemini claude v10,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0011&round=1&t=0
+old10c,12,13,chatgpt-old10c-0012,melee,,deepseek gemini claude v10 live,32bf1201,0,0,1,638,空弹匣 / 零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0012&round=1&t=458
+old10c,13,14,chatgpt-old10c-0013,melee,,gemini claude v10 live deepseek,32bf1201,0,0,1,1472,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0013&round=1&t=1292
+old10c,14,15,chatgpt-old10c-0014,melee,,claude v10 live deepseek gemini,32bf1201,0,1,1,2812,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0014&round=1&t=2632
+old10c,15,16,chatgpt-old10c-0015,melee,,minimax deepseek v10 live gemini,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0015&round=1&t=0
+old10c,16,17,chatgpt-old10c-0016,melee,,deepseek v10 live gemini minimax,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0016&round=1&t=0
+old10c,17,18,chatgpt-old10c-0017,melee,,v10 live gemini minimax deepseek,32bf1201,1,3,0,0,,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0017&round=1&t=0
+old10c,18,19,chatgpt-old10c-0018,melee,,live gemini minimax deepseek v10,32bf1201,0,2,1,2167,零反弹直击,http://127.0.0.1:8766/replay?db=lab&id=chatgpt-old10c-0018&round=1&t=1987

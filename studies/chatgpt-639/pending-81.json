@@ -1,0 +1,1136 @@
+[
+  {
+    "tag": "old10c",
+    "i": 19,
+    "seed": 2721771052136214,
+    "names": [
+      "gemini",
+      "minimax",
+      "deepseek",
+      "v10",
+      "live"
+    ],
+    "mapseed": 9314914723644310397,
+    "itemseed": 2010118120542702114
+  },
+  {
+    "tag": "old10c",
+    "i": 20,
+    "seed": 2424224445014483,
+    "names": [
+      "v10",
+      "live",
+      "claude",
+      "gemini",
+      "deepseek"
+    ],
+    "mapseed": 16573154501598059053,
+    "itemseed": 4308470877290243904
+  },
+  {
+    "tag": "old10c",
+    "i": 21,
+    "seed": 3098775985799245,
+    "names": [
+      "live",
+      "claude",
+      "gemini",
+      "deepseek",
+      "v10"
+    ],
+    "mapseed": 14791101191622351051,
+    "itemseed": 7537187717184586788
+  },
+  {
+    "tag": "old10c",
+    "i": 22,
+    "seed": 2544661018328963,
+    "names": [
+      "claude",
+      "gemini",
+      "deepseek",
+      "v10",
+      "live"
+    ],
+    "mapseed": 5418556651956419363,
+    "itemseed": 18021438406473681734
+  },
+  {
+    "tag": "old10c",
+    "i": 23,
+    "seed": 4289016310944453,
+    "names": [
+      "gemini",
+      "deepseek",
+      "v10",
+      "live",
+      "claude"
+    ],
+    "mapseed": 17608089844229534609,
+    "itemseed": 16797304570866811985
+  },
+  {
+    "tag": "old10c",
+    "i": 24,
+    "seed": 1014664419644025,
+    "names": [
+      "deepseek",
+      "v10",
+      "live",
+      "claude",
+      "gemini"
+    ],
+    "mapseed": 7659574346014595663,
+    "itemseed": 10821361240009150861
+  },
+  {
+    "tag": "old10c",
+    "i": 25,
+    "seed": 1045365683634240,
+    "names": [
+      "gemini",
+      "live",
+      "minimax",
+      "deepseek",
+      "v10"
+    ],
+    "mapseed": 14203973835079171596,
+    "itemseed": 11813942996376216462
+  },
+  {
+    "tag": "old10c",
+    "i": 26,
+    "seed": 2069637718885940,
+    "names": [
+      "live",
+      "minimax",
+      "deepseek",
+      "v10",
+      "gemini"
+    ],
+    "mapseed": 5499127602847366908,
+    "itemseed": 7601876714644286166
+  },
+  {
+    "tag": "old10c",
+    "i": 27,
+    "seed": 1003286778934663,
+    "names": [
+      "minimax",
+      "deepseek",
+      "v10",
+      "gemini",
+      "live"
+    ],
+    "mapseed": 7468771657016461896,
+    "itemseed": 9380009281768412591
+  },
+  {
+    "tag": "old10c",
+    "i": 28,
+    "seed": 3780083873229314,
+    "names": [
+      "deepseek",
+      "v10",
+      "gemini",
+      "live",
+      "minimax"
+    ],
+    "mapseed": 12619258540456267204,
+    "itemseed": 9105691018924354416
+  },
+  {
+    "tag": "old10c",
+    "i": 29,
+    "seed": 3893891799029449,
+    "names": [
+      "v10",
+      "gemini",
+      "live",
+      "minimax",
+      "deepseek"
+    ],
+    "mapseed": 3564488337785050443,
+    "itemseed": 14314592990413480600
+  },
+  {
+    "tag": "old10c",
+    "i": 30,
+    "seed": 525708568800186,
+    "names": [
+      "claude",
+      "gemini",
+      "deepseek",
+      "live",
+      "v10"
+    ],
+    "mapseed": 15049831328012344646,
+    "itemseed": 17611407252570531157
+  },
+  {
+    "tag": "old10c",
+    "i": 31,
+    "seed": 1629220246205643,
+    "names": [
+      "gemini",
+      "deepseek",
+      "live",
+      "v10",
+      "claude"
+    ],
+    "mapseed": 9393156848695216661,
+    "itemseed": 13206906117648435552
+  },
+  {
+    "tag": "old10c",
+    "i": 32,
+    "seed": 2910046869166537,
+    "names": [
+      "deepseek",
+      "live",
+      "v10",
+      "claude",
+      "gemini"
+    ],
+    "mapseed": 17421616832854429680,
+    "itemseed": 17095352974601712904
+  },
+  {
+    "tag": "old10c",
+    "i": 33,
+    "seed": 3069329611576013,
+    "names": [
+      "live",
+      "v10",
+      "claude",
+      "gemini",
+      "deepseek"
+    ],
+    "mapseed": 9730948311541311987,
+    "itemseed": 5341682993559639347
+  },
+  {
+    "tag": "old10c",
+    "i": 34,
+    "seed": 246866243977326,
+    "names": [
+      "v10",
+      "claude",
+      "gemini",
+      "deepseek",
+      "live"
+    ],
+    "mapseed": 16208469454167293255,
+    "itemseed": 17900173615410247166
+  },
+  {
+    "tag": "old10c",
+    "i": 35,
+    "seed": 4278480889556645,
+    "names": [
+      "deepseek",
+      "v10",
+      "gemini",
+      "live",
+      "minimax"
+    ],
+    "mapseed": 14198146206539232096,
+    "itemseed": 11142711513939665316
+  },
+  {
+    "tag": "old10c",
+    "i": 36,
+    "seed": 4468981021299369,
+    "names": [
+      "v10",
+      "gemini",
+      "live",
+      "minimax",
+      "deepseek"
+    ],
+    "mapseed": 12598149025645198834,
+    "itemseed": 4278868048128972622
+  },
+  {
+    "tag": "old10c",
+    "i": 37,
+    "seed": 1578081753570949,
+    "names": [
+      "gemini",
+      "live",
+      "minimax",
+      "deepseek",
+      "v10"
+    ],
+    "mapseed": 17144644102629202869,
+    "itemseed": 13379926379803963313
+  },
+  {
+    "tag": "old10c",
+    "i": 38,
+    "seed": 3410808753669669,
+    "names": [
+      "live",
+      "minimax",
+      "deepseek",
+      "v10",
+      "gemini"
+    ],
+    "mapseed": 868254553741120530,
+    "itemseed": 4889757987703749210
+  },
+  {
+    "tag": "old10c",
+    "i": 39,
+    "seed": 3286147690207575,
+    "names": [
+      "minimax",
+      "deepseek",
+      "v10",
+      "gemini",
+      "live"
+    ],
+    "mapseed": 3262897139848625952,
+    "itemseed": 16820878313270834580
+  },
+  {
+    "tag": "old10c",
+    "i": 40,
+    "seed": 1156246138622019,
+    "names": [
+      "claude",
+      "gemini",
+      "live",
+      "v10",
+      "deepseek"
+    ],
+    "mapseed": 9511755217664370948,
+    "itemseed": 8964692979905754474
+  },
+  {
+    "tag": "old10c",
+    "i": 41,
+    "seed": 2624738905620755,
+    "names": [
+      "gemini",
+      "live",
+      "v10",
+      "deepseek",
+      "claude"
+    ],
+    "mapseed": 3225289288039521211,
+    "itemseed": 7417659186112816780
+  },
+  {
+    "tag": "old10c",
+    "i": 42,
+    "seed": 593993906822676,
+    "names": [
+      "live",
+      "v10",
+      "deepseek",
+      "claude",
+      "gemini"
+    ],
+    "mapseed": 10614790913038048522,
+    "itemseed": 4139521794682871925
+  },
+  {
+    "tag": "old10c",
+    "i": 43,
+    "seed": 4025115368953006,
+    "names": [
+      "v10",
+      "deepseek",
+      "claude",
+      "gemini",
+      "live"
+    ],
+    "mapseed": 16396847040906307273,
+    "itemseed": 11770330332929915085
+  },
+  {
+    "tag": "old10c",
+    "i": 44,
+    "seed": 2159184005550906,
+    "names": [
+      "deepseek",
+      "claude",
+      "gemini",
+      "live",
+      "v10"
+    ],
+    "mapseed": 507370174044658847,
+    "itemseed": 12351799405241485827
+  },
+  {
+    "tag": "old10c",
+    "i": 45,
+    "seed": 1225634238903425,
+    "names": [
+      "gemini",
+      "v10",
+      "deepseek",
+      "live",
+      "minimax"
+    ],
+    "mapseed": 16741516468314006945,
+    "itemseed": 7359859528649880965
+  },
+  {
+    "tag": "old10c",
+    "i": 46,
+    "seed": 455161970032680,
+    "names": [
+      "v10",
+      "deepseek",
+      "live",
+      "minimax",
+      "gemini"
+    ],
+    "mapseed": 3024736265968048966,
+    "itemseed": 14256966474417756580
+  },
+  {
+    "tag": "old10c",
+    "i": 47,
+    "seed": 431125160379666,
+    "names": [
+      "deepseek",
+      "live",
+      "minimax",
+      "gemini",
+      "v10"
+    ],
+    "mapseed": 16202109713028657283,
+    "itemseed": 2739409186465835957
+  },
+  {
+    "tag": "old10c",
+    "i": 48,
+    "seed": 4318874433715641,
+    "names": [
+      "live",
+      "minimax",
+      "gemini",
+      "v10",
+      "deepseek"
+    ],
+    "mapseed": 16941700563954198957,
+    "itemseed": 1021185430130186237
+  },
+  {
+    "tag": "old10c",
+    "i": 49,
+    "seed": 3028805759723781,
+    "names": [
+      "minimax",
+      "gemini",
+      "v10",
+      "deepseek",
+      "live"
+    ],
+    "mapseed": 16673502818790956784,
+    "itemseed": 10733521823892467002
+  },
+  {
+    "tag": "old10c",
+    "i": 50,
+    "seed": 4093155450431499,
+    "names": [
+      "deepseek",
+      "gemini",
+      "live",
+      "v10",
+      "claude"
+    ],
+    "mapseed": 14486755394864310584,
+    "itemseed": 6292194520145325424
+  },
+  {
+    "tag": "old10c",
+    "i": 51,
+    "seed": 2066698751896847,
+    "names": [
+      "gemini",
+      "live",
+      "v10",
+      "claude",
+      "deepseek"
+    ],
+    "mapseed": 9353541195596241408,
+    "itemseed": 5635006790501809538
+  },
+  {
+    "tag": "old10c",
+    "i": 52,
+    "seed": 3740307642985592,
+    "names": [
+      "live",
+      "v10",
+      "claude",
+      "deepseek",
+      "gemini"
+    ],
+    "mapseed": 11712056023980481675,
+    "itemseed": 17948341575291108024
+  },
+  {
+    "tag": "old10c",
+    "i": 53,
+    "seed": 1691926732985616,
+    "names": [
+      "v10",
+      "claude",
+      "deepseek",
+      "gemini",
+      "live"
+    ],
+    "mapseed": 5437416327205531702,
+    "itemseed": 10382614880021145268
+  },
+  {
+    "tag": "old10c",
+    "i": 54,
+    "seed": 484531301177771,
+    "names": [
+      "claude",
+      "deepseek",
+      "gemini",
+      "live",
+      "v10"
+    ],
+    "mapseed": 15294725773716332388,
+    "itemseed": 3598020261525531866
+  },
+  {
+    "tag": "old10c",
+    "i": 55,
+    "seed": 1029543805901769,
+    "names": [
+      "v10",
+      "deepseek",
+      "gemini",
+      "minimax",
+      "live"
+    ],
+    "mapseed": 10969387103019413261,
+    "itemseed": 12485021753404012469
+  },
+  {
+    "tag": "old10c",
+    "i": 56,
+    "seed": 1424613020180858,
+    "names": [
+      "deepseek",
+      "gemini",
+      "minimax",
+      "live",
+      "v10"
+    ],
+    "mapseed": 17975354782915053770,
+    "itemseed": 4918189958555078937
+  },
+  {
+    "tag": "old10c",
+    "i": 57,
+    "seed": 4463526564660042,
+    "names": [
+      "gemini",
+      "minimax",
+      "live",
+      "v10",
+      "deepseek"
+    ],
+    "mapseed": 9568062836538580343,
+    "itemseed": 13698054911956966552
+  },
+  {
+    "tag": "old10c",
+    "i": 58,
+    "seed": 543358196072977,
+    "names": [
+      "minimax",
+      "live",
+      "v10",
+      "deepseek",
+      "gemini"
+    ],
+    "mapseed": 9663881723805040117,
+    "itemseed": 16818716955678223357
+  },
+  {
+    "tag": "old10c",
+    "i": 59,
+    "seed": 2920006172823310,
+    "names": [
+      "live",
+      "v10",
+      "deepseek",
+      "gemini",
+      "minimax"
+    ],
+    "mapseed": 11773999531199209721,
+    "itemseed": 12752495717495755679
+  },
+  {
+    "tag": "old10c",
+    "i": 60,
+    "seed": 3283384269151364,
+    "names": [
+      "v10",
+      "gemini",
+      "claude",
+      "deepseek",
+      "live"
+    ],
+    "mapseed": 11475218521088467701,
+    "itemseed": 17604044688745261459
+  },
+  {
+    "tag": "old10c",
+    "i": 61,
+    "seed": 3017175347776253,
+    "names": [
+      "gemini",
+      "claude",
+      "deepseek",
+      "live",
+      "v10"
+    ],
+    "mapseed": 3679834064712191919,
+    "itemseed": 9596855904339816158
+  },
+  {
+    "tag": "old10c",
+    "i": 62,
+    "seed": 1587646758400018,
+    "names": [
+      "claude",
+      "deepseek",
+      "live",
+      "v10",
+      "gemini"
+    ],
+    "mapseed": 17118731151592181130,
+    "itemseed": 16022910056503855220
+  },
+  {
+    "tag": "old10c",
+    "i": 63,
+    "seed": 3886376150190065,
+    "names": [
+      "deepseek",
+      "live",
+      "v10",
+      "gemini",
+      "claude"
+    ],
+    "mapseed": 9495002100118047171,
+    "itemseed": 11214219415467017319
+  },
+  {
+    "tag": "old10c",
+    "i": 64,
+    "seed": 1130576910822780,
+    "names": [
+      "live",
+      "v10",
+      "gemini",
+      "claude",
+      "deepseek"
+    ],
+    "mapseed": 13243293015737745415,
+    "itemseed": 14248348360616026983
+  },
+  {
+    "tag": "old10c",
+    "i": 65,
+    "seed": 2568654532522491,
+    "names": [
+      "deepseek",
+      "live",
+      "minimax",
+      "v10",
+      "gemini"
+    ],
+    "mapseed": 4343701851959354904,
+    "itemseed": 6689288525243669622
+  },
+  {
+    "tag": "old10c",
+    "i": 66,
+    "seed": 1306858082253110,
+    "names": [
+      "live",
+      "minimax",
+      "v10",
+      "gemini",
+      "deepseek"
+    ],
+    "mapseed": 14155168922697842972,
+    "itemseed": 8439376564736887449
+  },
+  {
+    "tag": "old10c",
+    "i": 67,
+    "seed": 706111461234404,
+    "names": [
+      "minimax",
+      "v10",
+      "gemini",
+      "deepseek",
+      "live"
+    ],
+    "mapseed": 9159254949530856889,
+    "itemseed": 7426746052591666613
+  },
+  {
+    "tag": "old10c",
+    "i": 68,
+    "seed": 611232790943456,
+    "names": [
+      "v10",
+      "gemini",
+      "deepseek",
+      "live",
+      "minimax"
+    ],
+    "mapseed": 17160591958584968752,
+    "itemseed": 2703253526537220253
+  },
+  {
+    "tag": "old10c",
+    "i": 69,
+    "seed": 4361149268979775,
+    "names": [
+      "gemini",
+      "deepseek",
+      "live",
+      "minimax",
+      "v10"
+    ],
+    "mapseed": 5463175868685504852,
+    "itemseed": 17201877159666507771
+  },
+  {
+    "tag": "old10c",
+    "i": 70,
+    "seed": 3728825353539931,
+    "names": [
+      "gemini",
+      "v10",
+      "deepseek",
+      "claude",
+      "live"
+    ],
+    "mapseed": 7039535775053882922,
+    "itemseed": 14410480555741231379
+  },
+  {
+    "tag": "old10c",
+    "i": 71,
+    "seed": 2813207798709375,
+    "names": [
+      "v10",
+      "deepseek",
+      "claude",
+      "live",
+      "gemini"
+    ],
+    "mapseed": 16571144455278628807,
+    "itemseed": 8336366954709115705
+  },
+  {
+    "tag": "old10c",
+    "i": 72,
+    "seed": 2859196671854704,
+    "names": [
+      "deepseek",
+      "claude",
+      "live",
+      "gemini",
+      "v10"
+    ],
+    "mapseed": 3361919588129304473,
+    "itemseed": 6598076480681771275
+  },
+  {
+    "tag": "old10c",
+    "i": 73,
+    "seed": 2987445860517691,
+    "names": [
+      "claude",
+      "live",
+      "gemini",
+      "v10",
+      "deepseek"
+    ],
+    "mapseed": 13728877925433639111,
+    "itemseed": 621186882506803723
+  },
+  {
+    "tag": "old10c",
+    "i": 74,
+    "seed": 1514156940596202,
+    "names": [
+      "live",
+      "gemini",
+      "v10",
+      "deepseek",
+      "claude"
+    ],
+    "mapseed": 4883348946834324687,
+    "itemseed": 15366665498727478453
+  },
+  {
+    "tag": "old10c",
+    "i": 75,
+    "seed": 4159518371402960,
+    "names": [
+      "gemini",
+      "deepseek",
+      "v10",
+      "live",
+      "minimax"
+    ],
+    "mapseed": 1171759059912760876,
+    "itemseed": 7135579385227147923
+  },
+  {
+    "tag": "old10c",
+    "i": 76,
+    "seed": 3524285683087113,
+    "names": [
+      "deepseek",
+      "v10",
+      "live",
+      "minimax",
+      "gemini"
+    ],
+    "mapseed": 10576287100767765620,
+    "itemseed": 6765091382871985322
+  },
+  {
+    "tag": "old10c",
+    "i": 77,
+    "seed": 2187328131548571,
+    "names": [
+      "v10",
+      "live",
+      "minimax",
+      "gemini",
+      "deepseek"
+    ],
+    "mapseed": 15502629799509283184,
+    "itemseed": 4918066978343425882
+  },
+  {
+    "tag": "old10c",
+    "i": 78,
+    "seed": 3120414000899513,
+    "names": [
+      "live",
+      "minimax",
+      "gemini",
+      "deepseek",
+      "v10"
+    ],
+    "mapseed": 748111059878050863,
+    "itemseed": 2446054496983129316
+  },
+  {
+    "tag": "old10c",
+    "i": 79,
+    "seed": 2273100401304758,
+    "names": [
+      "minimax",
+      "gemini",
+      "deepseek",
+      "v10",
+      "live"
+    ],
+    "mapseed": 4841766814696659525,
+    "itemseed": 3091766230628996728
+  },
+  {
+    "tag": "old10c",
+    "i": 80,
+    "seed": 4224507995187564,
+    "names": [
+      "v10",
+      "claude",
+      "gemini",
+      "live",
+      "deepseek"
+    ],
+    "mapseed": 1549722220948139187,
+    "itemseed": 7629190294304334229
+  },
+  {
+    "tag": "old10c",
+    "i": 81,
+    "seed": 1846117050310295,
+    "names": [
+      "claude",
+      "gemini",
+      "live",
+      "deepseek",
+      "v10"
+    ],
+    "mapseed": 10370327525210581986,
+    "itemseed": 7704620314533992066
+  },
+  {
+    "tag": "old10c",
+    "i": 82,
+    "seed": 2912777662154507,
+    "names": [
+      "gemini",
+      "live",
+      "deepseek",
+      "v10",
+      "claude"
+    ],
+    "mapseed": 8032569647130768693,
+    "itemseed": 3963426428091880023
+  },
+  {
+    "tag": "old10c",
+    "i": 83,
+    "seed": 2056435321917005,
+    "names": [
+      "live",
+      "deepseek",
+      "v10",
+      "claude",
+      "gemini"
+    ],
+    "mapseed": 18145748889102388154,
+    "itemseed": 2526318965174823420
+  },
+  {
+    "tag": "old10c",
+    "i": 84,
+    "seed": 3782375485345401,
+    "names": [
+      "deepseek",
+      "v10",
+      "claude",
+      "gemini",
+      "live"
+    ],
+    "mapseed": 15551610911619173313,
+    "itemseed": 2109671583892403521
+  },
+  {
+    "tag": "old10c",
+    "i": 85,
+    "seed": 4488701200744275,
+    "names": [
+      "deepseek",
+      "live",
+      "minimax",
+      "gemini",
+      "v10"
+    ],
+    "mapseed": 9481732918008452019,
+    "itemseed": 15933040363335580937
+  },
+  {
+    "tag": "old10c",
+    "i": 86,
+    "seed": 1797762529860194,
+    "names": [
+      "live",
+      "minimax",
+      "gemini",
+      "v10",
+      "deepseek"
+    ],
+    "mapseed": 10301781294938731787,
+    "itemseed": 3970896969003816082
+  },
+  {
+    "tag": "old10c",
+    "i": 87,
+    "seed": 4466270520107001,
+    "names": [
+      "minimax",
+      "gemini",
+      "v10",
+      "deepseek",
+      "live"
+    ],
+    "mapseed": 6448883537819347558,
+    "itemseed": 15362700010461184224
+  },
+  {
+    "tag": "old10c",
+    "i": 88,
+    "seed": 3031361354448283,
+    "names": [
+      "gemini",
+      "v10",
+      "deepseek",
+      "live",
+      "minimax"
+    ],
+    "mapseed": 596228403405345210,
+    "itemseed": 12664577765613691394
+  },
+  {
+    "tag": "old10c",
+    "i": 89,
+    "seed": 3718528543153924,
+    "names": [
+      "v10",
+      "deepseek",
+      "live",
+      "minimax",
+      "gemini"
+    ],
+    "mapseed": 9439561009547133458,
+    "itemseed": 17963453464039174213
+  },
+  {
+    "tag": "old10c",
+    "i": 90,
+    "seed": 596561511045781,
+    "names": [
+      "live",
+      "deepseek",
+      "v10",
+      "claude",
+      "gemini"
+    ],
+    "mapseed": 16408586391755278076,
+    "itemseed": 7002346809801921835
+  },
+  {
+    "tag": "old10c",
+    "i": 91,
+    "seed": 2601334126773048,
+    "names": [
+      "deepseek",
+      "v10",
+      "claude",
+      "gemini",
+      "live"
+    ],
+    "mapseed": 14632290577002358953,
+    "itemseed": 11689729110867398016
+  },
+  {
+    "tag": "old10c",
+    "i": 92,
+    "seed": 3907203754112014,
+    "names": [
+      "v10",
+      "claude",
+      "gemini",
+      "live",
+      "deepseek"
+    ],
+    "mapseed": 8028114311855329983,
+    "itemseed": 6248921195147246878
+  },
+  {
+    "tag": "old10c",
+    "i": 93,
+    "seed": 428562791154434,
+    "names": [
+      "claude",
+      "gemini",
+      "live",
+      "deepseek",
+      "v10"
+    ],
+    "mapseed": 1178613556531864022,
+    "itemseed": 2597873957259071441
+  },
+  {
+    "tag": "old10c",
+    "i": 94,
+    "seed": 4175549760987717,
+    "names": [
+      "gemini",
+      "live",
+      "deepseek",
+      "v10",
+      "claude"
+    ],
+    "mapseed": 7837845810195806142,
+    "itemseed": 4509472592088499690
+  },
+  {
+    "tag": "old10c",
+    "i": 95,
+    "seed": 4451835421646793,
+    "names": [
+      "deepseek",
+      "live",
+      "v10",
+      "minimax",
+      "gemini"
+    ],
+    "mapseed": 16972437125009182866,
+    "itemseed": 1875886396912887024
+  },
+  {
+    "tag": "old10c",
+    "i": 96,
+    "seed": 3474659521072997,
+    "names": [
+      "live",
+      "v10",
+      "minimax",
+      "gemini",
+      "deepseek"
+    ],
+    "mapseed": 64520595764205019,
+    "itemseed": 11829783617800370375
+  },
+  {
+    "tag": "old10c",
+    "i": 97,
+    "seed": 2012197303753013,
+    "names": [
+      "v10",
+      "minimax",
+      "gemini",
+      "deepseek",
+      "live"
+    ],
+    "mapseed": 6496971406235530970,
+    "itemseed": 11044955701544955835
+  },
+  {
+    "tag": "old10c",
+    "i": 98,
+    "seed": 804805269733049,
+    "names": [
+      "minimax",
+      "gemini",
+      "deepseek",
+      "live",
+      "v10"
+    ],
+    "mapseed": 10677224815349968225,
+    "itemseed": 13303517494896339493
+  },
+  {
+    "tag": "old10c",
+    "i": 99,
+    "seed": 1691634815521646,
+    "names": [
+      "gemini",
+      "deepseek",
+      "live",
+      "v10",
+      "minimax"
+    ],
+    "mapseed": 14346549878701387349,
+    "itemseed": 9010112089099224478
+  }
+]

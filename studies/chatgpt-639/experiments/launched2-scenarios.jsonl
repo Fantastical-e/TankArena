@@ -1,0 +1,208 @@
+{"j": 0, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 40, "time": 70, "manual": 1, "range": 97, "ms": 164.1734669683501, "n": 130}}
+{"j": 0, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 93, "time": 45, "manual": 1, "range": 50, "K": 1, "KS": 1, "kill_frag": 1, "ms": 145.2284599581617, "n": 126}}
+{"j": 1, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 22, "time": 31, "manual": 1, "range": 28, "K": 1, "KS": 1, "kill_frag": 1, "ms": 114.40441501326859, "n": 75}}
+{"j": 1, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 46, "time": 37, "manual": 1, "range": 46, "K": 1, "KS": 1, "kill_frag": 1, "ms": 165.54283002915327, "n": 122}}
+{"j": 2, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 187, "time": 43, "manual": 1, "range": 51, "K": 1, "KS": 1, "kill_frag": 1, "ms": 146.77416502672713, "n": 139}}
+{"j": 2, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 302, "ms": 312.74265899992315, "n": 204}}
+{"j": 3, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 177, "time": 47, "manual": 1, "range": 91, "ms": 609.579046984436, "n": 229}}
+{"j": 3, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 180, "time": 107, "lifetime": 1, "range": 178, "ms": 727.3223309603054, "n": 284}}
+{"j": 4, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 49, "time": 107, "lifetime": 1, "range": 126, "ms": 401.02755100815557, "n": 180}}
+{"j": 4, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 171, "time": 38, "manual": 1, "range": 68, "ms": 524.8047520290129, "n": 213}}
+{"j": 5, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 10, "time": 30, "manual": 1, "range": 77, "K": 1, "KS": 1, "kill_frag": 1, "ms": 274.7555849782657, "n": 71}}
+{"j": 5, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 10, "time": 30, "manual": 1, "range": 77, "K": 1, "KS": 1, "kill_frag": 1, "ms": 228.368288022466, "n": 71}}
+{"j": 6, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 71, "time": 41, "manual": 1, "range": 64, "ms": 202.5739979435457, "n": 103}}
+{"j": 6, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 77, "time": 105, "manual": 1, "range": 319, "ms": 348.5466360216378, "n": 168}}
+{"j": 7, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 172, "time": 71, "manual": 1, "range": 130, "ms": 217.531921043701, "n": 166}}
+{"j": 7, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 271, "time": 38, "manual": 1, "range": 47, "K": 1, "KS": 1, "kill_frag": 1, "ms": 290.15703597542597, "n": 209}}
+{"j": 8, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 159, "time": 47, "manual": 1, "range": 134, "ms": 339.85678695171373, "n": 177}}
+{"j": 8, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 170, "time": 16, "manual": 1, "range": 70, "ms": 320.6197859835811, "n": 164}}
+{"j": 9, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 59, "time": 14, "manual": 1, "range": 95, "K": 1, "KS": 1, "kill_frag": 1, "ms": 223.2165000095847, "n": 97}}
+{"j": 9, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 72, "time": 31, "manual": 1, "range": 63, "K": 1, "KS": 1, "kill_frag": 1, "ms": 258.4638719854411, "n": 122}}
+{"j": 10, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 147, "time": 70, "manual": 1, "range": 104, "ms": 291.3304190442432, "n": 189}}
+{"j": 10, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 229, "time": 60, "manual": 1, "range": 85, "K": 1, "KS": 1, "kill_frag": 1, "ms": 406.56258701346815, "n": 238}}
+{"j": 11, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 274, "time": 53, "manual": 1, "range": 54, "K": 1, "KS": 1, "kill_frag": 1, "ms": 654.9383809469873, "n": 270}}
+{"j": 11, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 464.7399150344427, "n": 228}}
+{"j": 12, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 19, "time": 49, "manual": 1, "range": 98, "K": 1, "KS": 1, "kill_frag": 1, "ms": 324.98578997910954, "n": 113}}
+{"j": 12, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 20, "time": 52, "manual": 1, "range": 58, "K": 1, "KS": 1, "kill_frag": 1, "ms": 371.72962502518203, "n": 114}}
+{"j": 13, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 6, "time": 70, "manual": 1, "range": 177, "ms": 309.77912095113425, "n": 110}}
+{"j": 13, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 7, "time": 104, "manual": 1, "range": 79, "K": 1, "KS": 1, "kill_frag": 1, "ms": 422.689254002762, "n": 148}}
+{"j": 14, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 16, "time": 36, "manual": 1, "range": 86, "ms": 253.90608199086273, "n": 76}}
+{"j": 14, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 16, "time": 36, "manual": 1, "range": 86, "ms": 246.83150197961368, "n": 76}}
+{"j": 15, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 28, "manual": 1, "range": 140, "K": 1, "KS": 1, "kill_frag": 1, "ms": 181.28066400095122, "n": 62}}
+{"j": 15, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 17, "time": 20, "manual": 1, "range": 94, "K": 1, "KS": 1, "kill_frag": 1, "ms": 226.2823330311221, "n": 75}}
+{"j": 16, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 28, "time": 58, "manual": 1, "range": 54, "K": 1, "KS": 1, "kill_frag": 1, "ms": 372.69012806063984, "n": 106}}
+{"j": 16, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 42, "time": 60, "manual": 1, "range": 50, "K": 1, "KS": 1, "kill_frag": 1, "ms": 397.71341398591176, "n": 120}}
+{"j": 17, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 35, "time": 53, "manual": 1, "range": 57, "K": 1, "KS": 1, "kill_frag": 1, "ms": 298.5321699961787, "n": 113}}
+{"j": 17, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 75, "time": 22, "manual": 1, "range": 50, "K": 1, "KS": 1, "kill_frag": 1, "ms": 238.7679170278716, "n": 105}}
+{"j": 18, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 78, "time": 44, "manual": 1, "range": 92, "ms": 381.41016798181226, "n": 133}}
+{"j": 18, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 78, "time": 44, "manual": 1, "range": 92, "ms": 481.6929189619259, "n": 133}}
+{"j": 19, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 55, "time": 44, "manual": 1, "range": 82, "ms": 336.0407020372804, "n": 131}}
+{"j": 19, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 80, "time": 99, "manual": 1, "range": 254, "ms": 466.87207604554715, "n": 216}}
+{"j": 20, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 25, "time": 70, "manual": 1, "range": 293, "ms": 199.97445197805064, "n": 115}}
+{"j": 20, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 101, "time": 74, "manual": 1, "range": 52, "K": 1, "KS": 1, "kill_frag": 1, "ms": 257.62999500148, "n": 179}}
+{"j": 21, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 160, "time": 69, "manual": 1, "range": 54, "K": 1, "KS": 1, "kill_frag": 1, "ms": 274.9030879349448, "n": 185}}
+{"j": 21, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 160, "time": 91, "manual": 1, "range": 112, "ms": 269.54425505391555, "n": 212}}
+{"j": 22, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 70, "time": 23, "manual": 1, "range": 81, "K": 1, "KS": 1, "kill_frag": 1, "ms": 268.59275300375884, "n": 98}}
+{"j": 22, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 129, "time": 54, "manual": 1, "range": 41, "K": 1, "KS": 1, "kill_frag": 1, "ms": 420.5832189763896, "n": 168}}
+{"j": 23, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 472.1917870629113, "n": 234}}
+{"j": 23, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 197, "time": 17, "manual": 1, "range": 56, "K": 1, "KS": 1, "kill_frag": 1, "ms": 378.76712800061796, "n": 202}}
+{"j": 24, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 9, "time": 7, "manual": 1, "range": 93, "ms": 118.66225098492578, "n": 50}}
+{"j": 24, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 34, "time": 8, "manual": 1, "range": 107, "ms": 151.03166602057172, "n": 70}}
+{"j": 25, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 77, "time": 27, "manual": 1, "range": 58, "K": 1, "KS": 1, "kill_frag": 1, "ms": 177.26550002407748, "n": 123}}
+{"j": 25, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 100, "time": 36, "manual": 1, "range": 49, "K": 1, "KS": 1, "kill_frag": 1, "ms": 218.21953797189053, "n": 149}}
+{"j": 26, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 77, "time": 83, "manual": 1, "range": 152, "ms": 289.7027790750144, "n": 172}}
+{"j": 26, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 77, "time": 83, "manual": 1, "range": 152, "ms": 281.89125801145565, "n": 172}}
+{"j": 27, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 245, "time": 72, "manual": 1, "range": 132, "ms": 368.2114139883197, "n": 243}}
+{"j": 27, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 220, "time": 14, "manual": 1, "range": 42, "K": 1, "KS": 1, "kill_frag": 1, "ms": 246.35063501045806, "n": 185}}
+{"j": 28, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 58, "time": 64, "manual": 1, "range": 73, "ms": 329.6963709726697, "n": 141}}
+{"j": 28, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 94, "time": 35, "manual": 1, "range": 48, "K": 1, "KS": 1, "kill_frag": 1, "ms": 299.12550199514953, "n": 141}}
+{"j": 29, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 37, "manual": 1, "range": 71, "ms": 124.15374800912105, "n": 74}}
+{"j": 29, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 37, "manual": 1, "range": 71, "ms": 123.63470301352208, "n": 74}}
+{"j": 30, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 76, "time": 66, "manual": 1, "range": 107, "ms": 251.57470504927915, "n": 152}}
+{"j": 30, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 181, "time": 6, "manual": 1, "range": 65, "ms": 322.99428695841925, "n": 181}}
+{"j": 31, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 58, "time": 70, "manual": 1, "range": 122, "ms": 399.2555429431377, "n": 160}}
+{"j": 31, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 58, "time": 70, "manual": 1, "range": 122, "ms": 414.1890519676963, "n": 160}}
+{"j": 32, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 8, "time": 15, "manual": 1, "range": 52, "K": 1, "KS": 1, "kill_frag": 1, "ms": 158.25054299057228, "n": 54}}
+{"j": 32, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 16, "time": 24, "manual": 1, "range": 50, "ms": 322.63779198547127, "n": 83}}
+{"j": 33, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 41, "time": 17, "manual": 1, "range": 81, "K": 2, "KS": 2, "kill_frag": 2, "ms": 150.12329199817032, "n": 67}}
+{"j": 33, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 55, "time": 8, "manual": 1, "range": 53, "K": 2, "KS": 2, "kill_frag": 2, "ms": 175.01574897323735, "n": 79}}
+{"j": 34, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 100, "time": 26, "manual": 1, "range": 49, "K": 1, "KS": 1, "kill_frag": 1, "ms": 358.5837960417848, "n": 142}}
+{"j": 34, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 118, "time": 51, "manual": 1, "range": 49, "K": 1, "KS": 1, "kill_frag": 1, "ms": 383.2415509968996, "n": 178}}
+{"j": 35, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 25, "time": 18, "manual": 1, "range": 79, "ms": 270.09275397722377, "n": 86}}
+{"j": 35, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 25, "time": 18, "manual": 1, "range": 79, "ms": 260.9529169931193, "n": 86}}
+{"j": 36, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 16, "time": 28, "manual": 1, "range": 116, "K": 1, "KS": 1, "kill_frag": 1, "ms": 252.89654500375036, "n": 80}}
+{"j": 36, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 20, "time": 53, "manual": 1, "range": 47, "K": 1, "KS": 1, "kill_frag": 1, "ms": 271.7818720266223, "n": 108}}
+{"j": 37, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 19, "manual": 1, "range": 59, "K": 1, "KS": 1, "kill_frag": 1, "ms": 189.2028750226018, "n": 55}}
+{"j": 37, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 19, "manual": 1, "range": 59, "K": 1, "KS": 1, "kill_frag": 1, "ms": 188.1102079860284, "n": 55}}
+{"j": 38, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 17, "time": 40, "manual": 1, "range": 85, "ms": 189.1494169831276, "n": 96}}
+{"j": 38, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 19, "time": 29, "manual": 1, "range": 55, "ms": 180.95183002151316, "n": 85}}
+{"j": 39, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 30, "time": 48, "manual": 1, "range": 94, "ms": 199.4875820382731, "n": 115}}
+{"j": 39, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 64, "time": 87, "manual": 1, "range": 125, "ms": 274.8153290376649, "n": 171}}
+{"j": 40, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 45, "time": 56, "manual": 1, "range": 116, "ms": 265.78221405361546, "n": 141}}
+{"j": 40, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 54, "time": 52, "manual": 1, "range": 124, "ms": 287.9418330703629, "n": 143}}
+{"j": 41, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 277, "time": 26, "manual": 1, "range": 133, "ms": 274.05991406703833, "n": 169}}
+{"j": 41, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 276, "time": 9, "manual": 1, "range": 30, "K": 1, "KS": 1, "kill_frag": 1, "ms": 205.68929094588384, "n": 154}}
+{"j": 42, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 248, "time": 29, "manual": 1, "range": 125, "ms": 383.89320397982374, "n": 211}}
+{"j": 42, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 277, "time": 33, "manual": 1, "range": 52, "K": 1, "KS": 1, "kill_frag": 1, "ms": 364.83896295248996, "n": 237}}
+{"j": 43, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 9, "manual": 1, "range": 28, "K": 1, "KS": 1, "kill_frag": 1, "ms": 113.02779298421228, "n": 42}}
+{"j": 43, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 9, "manual": 1, "range": 386, "K": 1, "KS": 1, "kill_frag": 1, "ms": 113.58199798269197, "n": 40}}
+{"j": 44, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 113, "time": 73, "manual": 1, "range": 52, "K": 1, "KS": 1, "kill_frag": 1, "ms": 289.5893849854474, "n": 189}}
+{"j": 44, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 161, "time": 61, "manual": 1, "range": 115, "ms": 434.2267849788186, "n": 214}}
+{"j": 45, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 186, "time": 7, "manual": 1, "range": 81, "ms": 357.177365993266, "n": 180}}
+{"j": 45, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 262, "time": 37, "manual": 1, "range": 51, "ms": 372.8793790069176, "n": 243}}
+{"j": 46, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 169, "time": 53, "manual": 1, "range": 111, "ms": 282.1581659372896, "n": 180}}
+{"j": 46, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 170, "time": 45, "manual": 1, "range": 46, "K": 1, "KS": 1, "kill_frag": 1, "ms": 234.88091798935784, "n": 163}}
+{"j": 47, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 242, "time": 21, "manual": 1, "range": 105, "ms": 388.95553507609293, "n": 227}}
+{"j": 47, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 248, "time": 75, "manual": 1, "range": 29, "K": 1, "KS": 1, "kill_frag": 1, "ms": 590.165178051393, "n": 285}}
+{"j": 48, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 89, "time": 36, "manual": 1, "range": 55, "K": 1, "KS": 1, "kill_frag": 1, "ms": 277.37258197157644, "n": 126}}
+{"j": 48, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 93, "time": 33, "manual": 1, "range": 55, "K": 1, "KS": 1, "kill_frag": 1, "ms": 288.74036900378997, "n": 128}}
+{"j": 49, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 123, "time": 27, "manual": 1, "range": 25, "K": 2, "KS": 2, "kill_frag": 2, "ms": 382.0381259720307, "n": 173}}
+{"j": 49, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 148, "time": 107, "lifetime": 1, "range": 179, "ms": 696.1328390534618, "n": 277}}
+{"j": 50, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 115, "time": 49, "manual": 1, "range": 49, "K": 2, "KS": 2, "kill_frag": 2, "ms": 342.6158709989977, "n": 153}}
+{"j": 50, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 195, "time": 14, "manual": 1, "range": 46, "K": 1, "KS": 1, "kill_frag": 1, "ms": 436.80299998959526, "n": 171}}
+{"j": 51, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 65, "time": 70, "manual": 1, "range": 127, "ms": 558.5579170074197, "n": 157}}
+{"j": 51, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 324.3970830590115, "n": 190}}
+{"j": 52, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 31, "time": 57, "manual": 1, "range": 117, "ms": 236.71417600417044, "n": 124}}
+{"j": 52, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 44, "time": 28, "manual": 1, "range": 69, "K": 1, "KS": 1, "kill_frag": 1, "ms": 204.13416299561504, "n": 100}}
+{"j": 53, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 9, "time": 19, "hit": 1, "range": 208, "K": 1, "KS": 1, "kill_burst": 1, "ms": 234.28983701160178, "n": 70}}
+{"j": 53, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 9, "time": 19, "hit": 1, "range": 209, "K": 1, "KS": 1, "kill_burst": 1, "ms": 275.1470829753089, "n": 70}}
+{"j": 54, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 25, "time": 95, "manual": 1, "range": 51, "K": 1, "KS": 1, "kill_frag": 1, "ms": 295.11058696516557, "n": 152}}
+{"j": 54, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 33, "time": 86, "manual": 1, "range": 110, "ms": 327.23071503278334, "n": 152}}
+{"j": 55, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 136, "time": 70, "manual": 1, "range": 111, "ms": 426.20674795034574, "n": 202}}
+{"j": 55, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 146, "time": 66, "manual": 1, "range": 44, "K": 1, "KS": 1, "kill_frag": 1, "ms": 380.910209940339, "n": 200}}
+{"j": 56, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 164, "time": 13, "hit": 1, "range": 475, "K": 1, "KS": 1, "kill_burst": 1, "ms": 237.63954905007267, "n": 158}}
+{"j": 56, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 31, "time": 12, "manual": 1, "range": 56, "K": 2, "KS": 2, "kill_frag": 2, "ms": 160.2627929969458, "n": 82}}
+{"j": 57, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 26, "time": 32, "manual": 1, "range": 50, "K": 1, "KS": 1, "kill_frag": 1, "ms": 117.96520895586582, "n": 90}}
+{"j": 57, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 31, "time": 49, "manual": 1, "range": 78, "K": 1, "KS": 1, "kill_frag": 1, "ms": 177.01178900460945, "n": 115}}
+{"j": 58, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 59, "time": 35, "manual": 1, "range": 105, "K": 1, "KS": 1, "kill_frag": 1, "ms": 243.6751659915899, "n": 99}}
+{"j": 58, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 151, "time": 70, "manual": 1, "range": 115, "ms": 444.45487696066266, "n": 211}}
+{"j": 59, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 28, "manual": 1, "range": 117, "ms": 173.8356690038927, "n": 71}}
+{"j": 59, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 4, "time": 29, "manual": 1, "range": 112, "ms": 202.58454402937787, "n": 70}}
+{"j": 60, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 31, "time": 31, "manual": 1, "range": 129, "ms": 199.88195900805295, "n": 85}}
+{"j": 60, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 161, "time": 23, "manual": 1, "range": 73, "ms": 380.1959950651508, "n": 163}}
+{"j": 61, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 125, "time": 69, "manual": 1, "range": 124, "ms": 322.03617008781293, "n": 166}}
+{"j": 61, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 187, "time": 10, "manual": 1, "range": 55, "K": 1, "KS": 1, "kill_frag": 1, "ms": 261.51400095113786, "n": 158}}
+{"j": 62, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 87, "time": 71, "manual": 1, "range": 136, "ms": 353.2253370285616, "n": 163}}
+{"j": 62, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 87, "time": 70, "manual": 1, "range": 134, "ms": 340.7533299832721, "n": 160}}
+{"j": 63, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 141, "time": 40, "manual": 1, "range": 71, "K": 1, "KS": 1, "kill_frag": 1, "ms": 361.9959100178676, "n": 179}}
+{"j": 63, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 172, "time": 15, "manual": 1, "range": 52, "K": 1, "KS": 1, "kill_frag": 1, "ms": 393.62583501497284, "n": 186}}
+{"j": 64, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 172, "time": 79, "manual": 1, "range": 129, "K": 1, "ms": 351.2258369446499, "n": 182}}
+{"j": 64, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 176, "time": 77, "manual": 1, "range": 141, "ms": 372.0027939998545, "n": 188}}
+{"j": 65, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 19, "manual": 1, "range": 62, "ms": 151.42437298345612, "n": 59}}
+{"j": 65, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 16, "manual": 1, "range": 56, "K": 1, "KS": 1, "kill_frag": 1, "ms": 98.75187694706256, "n": 49}}
+{"j": 66, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 63, "time": 70, "manual": 1, "range": 114, "ms": 265.0084160195547, "n": 147}}
+{"j": 66, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 157, "time": 55, "manual": 1, "range": 65, "ms": 274.1474960712367, "n": 190}}
+{"j": 67, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 17, "time": 35, "manual": 1, "range": 140, "ms": 258.00120202620747, "n": 91}}
+{"j": 67, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 74, "time": 8, "manual": 1, "range": 37, "K": 1, "KS": 1, "kill_frag": 1, "ms": 187.20687796303537, "n": 85}}
+{"j": 68, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 112, "time": 32, "manual": 1, "range": 79, "K": 1, "KS": 1, "kill_frag": 1, "ms": 265.2628779906081, "n": 136}}
+{"j": 68, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 197, "time": 27, "manual": 1, "range": 81, "ms": 446.2151710031321, "n": 209}}
+{"j": 69, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 87, "time": 79, "manual": 1, "range": 57, "K": 1, "KS": 1, "kill_frag": 1, "ms": 186.3429189834278, "n": 148}}
+{"j": 69, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 128, "time": 78, "manual": 1, "range": 104, "ms": 241.2971690064296, "n": 175}}
+{"j": 70, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 64, "time": 20, "manual": 1, "range": 137, "ms": 231.40595802397002, "n": 85}}
+{"j": 70, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 134, "time": 16, "manual": 1, "range": 85, "ms": 294.55879500164883, "n": 125}}
+{"j": 71, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 169, "time": 39, "manual": 1, "range": 118, "ms": 412.9215419452521, "n": 199}}
+{"j": 71, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 179, "time": 12, "manual": 1, "range": 53, "K": 1, "KS": 1, "kill_frag": 1, "ms": 303.86732600891264, "n": 165}}
+{"j": 72, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 71, "time": 107, "manual": 1, "range": 229, "ms": 342.3812590262969, "n": 181}}
+{"j": 72, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 182, "time": 45, "manual": 1, "range": 76, "ms": 336.95378807897214, "n": 202}}
+{"j": 73, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 16, "time": 48, "manual": 1, "range": 78, "ms": 174.54858499695547, "n": 96}}
+{"j": 73, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 70, "time": 103, "manual": 1, "range": 108, "ms": 328.3975900631049, "n": 176}}
+{"j": 74, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 35, "time": 11, "manual": 1, "range": 127, "ms": 153.2579609847744, "n": 64}}
+{"j": 74, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 176, "time": 19, "manual": 1, "range": 73, "ms": 337.38224695116514, "n": 191}}
+{"j": 75, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 45, "manual": 1, "range": 110, "K": 2, "KS": 2, "kill_frag": 2, "ms": 164.24062399892136, "n": 74}}
+{"j": 75, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 45, "time": 27, "manual": 1, "range": 58, "K": 2, "KS": 2, "kill_frag": 2, "ms": 276.8315029825317, "n": 103}}
+{"j": 76, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 3, "time": 84, "manual": 1, "range": 139, "ms": 256.3147469991236, "n": 127}}
+{"j": 76, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 191, "time": 47, "manual": 1, "range": 109, "ms": 444.5969599764794, "n": 221}}
+{"j": 77, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 100, "time": 70, "manual": 1, "range": 145, "ms": 425.0439130119048, "n": 193}}
+{"j": 77, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 121, "time": 20, "manual": 1, "range": 27, "K": 1, "KS": 1, "kill_frag": 1, "ms": 258.1122550400323, "n": 152}}
+{"j": 78, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 194, "time": 72, "manual": 1, "range": 83, "ms": 417.30262000783114, "n": 211}}
+{"j": 78, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 233, "time": 26, "manual": 1, "range": 64, "K": 1, "KS": 1, "kill_frag": 1, "ms": 406.63137295632623, "n": 212}}
+{"j": 79, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 95, "time": 70, "manual": 1, "range": 122, "ms": 373.17838300805306, "n": 174}}
+{"j": 79, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 160, "time": 55, "manual": 1, "range": 30, "K": 1, "KS": 1, "kill_frag": 1, "ms": 391.0652959893923, "n": 207}}
+{"j": 80, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 18, "time": 67, "manual": 1, "range": 67, "ms": 262.5412889829022, "n": 118}}
+{"j": 80, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 35, "time": 42, "manual": 1, "range": 57, "K": 1, "KS": 1, "kill_frag": 1, "ms": 238.75922001025174, "n": 110}}
+{"j": 81, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 2, "time": 64, "manual": 1, "range": 52, "ms": 284.43445997982053, "n": 106}}
+{"j": 81, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 29, "time": 63, "manual": 1, "range": 75, "ms": 317.1448360590148, "n": 124}}
+{"j": 82, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 87, "time": 91, "manual": 1, "range": 113, "ms": 265.18779298930895, "n": 160}}
+{"j": 82, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 157, "time": 13, "manual": 1, "range": 51, "K": 1, "KS": 1, "kill_frag": 1, "ms": 247.5849890106474, "n": 129}}
+{"j": 83, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 30, "time": 41, "manual": 1, "range": 75, "K": 1, "KS": 1, "kill_frag": 1, "ms": 334.342205998837, "n": 97}}
+{"j": 83, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 32, "time": 35, "manual": 1, "range": 72, "K": 1, "KS": 1, "kill_frag": 1, "ms": 241.15194803016493, "n": 90}}
+{"j": 84, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 2, "time": 23, "manual": 1, "range": 48, "K": 1, "KS": 1, "kill_frag": 1, "ms": 151.9747950078454, "n": 60}}
+{"j": 84, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 3, "time": 23, "manual": 1, "range": 37, "K": 1, "KS": 1, "kill_frag": 1, "ms": 172.633788024541, "n": 67}}
+{"j": 85, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 43, "time": 71, "manual": 1, "range": 87, "ms": 188.05158200848382, "n": 133}}
+{"j": 85, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 49, "time": 68, "manual": 1, "range": 86, "ms": 189.83257895888528, "n": 131}}
+{"j": 86, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 153, "time": 9, "manual": 1, "range": 79, "ms": 355.09071304113604, "n": 155}}
+{"j": 86, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 190, "time": 33, "manual": 1, "range": 82, "ms": 571.108411946625, "n": 219}}
+{"j": 87, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 17, "time": 64, "manual": 1, "range": 69, "K": 1, "KS": 1, "kill_frag": 1, "ms": 351.11258894903585, "n": 105}}
+{"j": 87, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 99, "time": 54, "manual": 1, "range": 24, "K": 1, "KS": 1, "kill_frag": 1, "ms": 406.8379579257453, "n": 160}}
+{"j": 88, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 55, "time": 21, "manual": 1, "range": 52, "K": 1, "KS": 1, "kill_frag": 1, "ms": 209.35263093997492, "n": 92}}
+{"j": 88, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 69, "time": 8, "manual": 1, "range": 56, "K": 1, "KS": 1, "kill_frag": 1, "ms": 171.6199160218821, "n": 92}}
+{"j": 89, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 7, "time": 8, "manual": 1, "range": 125, "ms": 166.75775301700924, "n": 52}}
+{"j": 89, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 7, "time": 8, "manual": 1, "range": 125, "ms": 178.20429201674415, "n": 52}}
+{"j": 90, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 84, "time": 22, "manual": 1, "range": 69, "K": 1, "KS": 1, "kill_frag": 1, "ms": 192.16433398833033, "n": 109}}
+{"j": 90, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 22, "time": 8, "manual": 1, "range": 42, "K": 1, "KS": 1, "kill_frag": 1, "ms": 87.25583400519099, "n": 56}}
+{"j": 91, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 307, "time": 44, "manual": 1, "range": 71, "ms": 619.8980339686386, "n": 273}}
+{"j": 91, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 279, "time": 20, "manual": 1, "range": 32, "K": 1, "KS": 1, "kill_frag": 1, "ms": 563.7609499754035, "n": 251}}
+{"j": 92, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 150, "time": 42, "manual": 1, "range": 30, "K": 1, "KS": 1, "kill_frag": 1, "ms": 327.50730305269826, "n": 181}}
+{"j": 92, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 192, "time": 6, "manual": 1, "range": 55, "K": 1, "KS": 1, "kill_frag": 1, "ms": 299.02461801248137, "n": 168}}
+{"j": 93, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 188, "time": 70, "manual": 1, "range": 195, "ms": 407.55304392951075, "n": 221}}
+{"j": 93, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 409.04258405498695, "n": 223}}
+{"j": 94, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 158, "time": 5, "manual": 1, "range": 38, "K": 1, "KS": 1, "kill_frag": 1, "ms": 223.48933503235457, "n": 122}}
+{"j": 94, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 158, "time": 5, "manual": 1, "range": 38, "K": 1, "KS": 1, "kill_frag": 1, "ms": 236.2885460315738, "n": 122}}
+{"j": 95, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 117, "time": 10, "manual": 1, "range": 78, "ms": 308.01049799629254, "n": 135}}
+{"j": 95, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 18, "time": 26, "manual": 1, "range": 26, "K": 1, "KS": 1, "kill_frag": 1, "ms": 155.28228995390236, "n": 84}}
+{"j": 96, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 1, "time": 40, "manual": 1, "range": 130, "ms": 193.7401200120803, "n": 77}}
+{"j": 96, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 84, "time": 9, "manual": 1, "range": 56, "ms": 238.98483303491957, "n": 115}}
+{"j": 97, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 15, "time": 71, "manual": 1, "range": 119, "K": 1, "KS": 1, "kill_frag": 1, "ms": 292.6132040229277, "n": 117}}
+{"j": 97, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 151, "time": 14, "manual": 1, "range": 34, "K": 1, "KS": 1, "kill_frag": 1, "ms": 436.154994982644, "n": 160}}
+{"j": 98, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 40, "time": 42, "manual": 1, "range": 80, "ms": 224.2134579719277, "n": 117}}
+{"j": 98, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 37, "time": 17, "manual": 1, "range": 56, "K": 1, "KS": 1, "kill_frag": 1, "ms": 146.5632900071796, "n": 88}}
+{"j": 99, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 165.15400396747282, "n": 134}}
+{"j": 99, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 174.8245339404093, "n": 134}}
+{"j": 100, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 49, "time": 80, "manual": 1, "range": 188, "ms": 244.83412301924545, "n": 141}}
+{"j": 100, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 163, "time": 17, "manual": 1, "range": 53, "K": 2, "KS": 2, "kill_frag": 2, "ms": 257.6248230107012, "n": 147}}
+{"j": 101, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 146, "time": 70, "manual": 1, "range": 227, "ms": 251.4891329992679, "n": 170}}
+{"j": 101, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 161, "time": 11, "manual": 1, "range": 80, "ms": 231.44053705618717, "n": 131}}
+{"j": 102, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 98, "time": 55, "manual": 1, "range": 46, "K": 1, "KS": 1, "kill_frag": 1, "ms": 302.08400401170366, "n": 173}}
+{"j": 102, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 157, "time": 7, "manual": 1, "range": 81, "ms": 347.24377898237435, "n": 170}}
+{"j": 103, "ver": "v10", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "launched": 1, "use": 296, "D": 1, "by_bullet": 1, "ms": 395.9269590268377, "n": 204}}
+{"j": 103, "ver": "crisp", "foe": "chosen", "kind": "burst", "stats": {"picked": 1, "ms": 267.1220429838286, "n": 222}}
