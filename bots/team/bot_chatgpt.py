@@ -929,7 +929,7 @@ class Navigation:
             if (shield and not enemy.shield) or (enemy.track.guiding and not vulnerable):
                 spacing = 58
             if me["item"] in ("laser", "burst"):
-                spacing = 148
+                spacing = 148 if me["item"] == "laser" else 112 if exposed else 98
             if gap < spacing + 46:
                 scale = (gap - spacing) / max(1, gap)
                 point = (pose[0] + (target[0] - pose[0]) * scale,
