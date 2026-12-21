@@ -1572,6 +1572,10 @@ class Burst:
                     and p.maze.clear(*point, *target.pose[:2], p.burst_radius)):
                 return best, False
         own = distance(point, best.path[0])
+        # Allow one more approach on a distant miss unless we need the gun back.
+        if (nearest > 84 and own > 100 and shot["life_ticks"] > 38
+                and all(distance(e.pose, best.path[0]) > 145 for e in enemies)):
+            return best, False
         # Free the trigger before a stray parent comes back into our own corridor.
         discard = own > 155 and shot["life_ticks"] < p.burst_life - 32
         if (nearest > 156 and not discard) or (own < 48 and not shield):
@@ -1683,6 +1687,10 @@ class Strategy:
             if not rating.value:
                 continue
             benefit = 98 * rating.value - 29 if laser else self.shot_value(me, rating, pose[2], obs["tick"])
+            # In a duel, let the magazine refill instead of feeding a distant dodge.
+            if (not laser and len(enemies) == 1 and me["ammo"] <= 3 and gap > 122
+                    and not shield and rating.urgent < 0.26):
+                benefit -= 38
             if not laser and len(enemies) > 1 and rating.urgent < 0.45:
                 benefit -= 12 if me["ammo"] < 5 else 4
             if benefit <= 0:
