@@ -21,8 +21,8 @@ def build_strategy(init, rng):
     assert init["rules"]["bullet"]["regen_ticks"] == 60
     assert init["rules"]["powerups"]["box_interval_ticks"] == 600
     root = Path(__file__).parent
-    assert {p.name for p in root.iterdir()} == {"bot.py", "own.txt"}
-    assert (root / "own.txt").read_text() == EXPECTED
+    assert {p.name for p in root.iterdir()} == {f"bot_{EXPECTED}.py"}
+    assert not (root / "own.txt").exists()
     assert not (root / "uncommitted.txt").exists()
     assert not (root / ".git").exists()
     assert not Path("/var/run/docker.sock").exists()
@@ -53,15 +53,17 @@ serve(build_strategy)
 def entry(root, name):
     location = root / name
     location.mkdir()
-    (location / "bot.py").write_text(f"EXPECTED = {name!r}\n" + PROBE, encoding="utf-8")
+    script = location / f"bot_{name}.py"
+    script.write_text(f"EXPECTED = {name!r}\n" + PROBE, encoding="utf-8")
     (location / "own.txt").write_text(name, encoding="utf-8")
     run(["git", "init", "-q", str(location)], check=True)
-    run(["git", "-C", str(location), "add", "bot.py", "own.txt"], check=True)
+    run(["git", "-C", str(location), "add", script.name, "own.txt"], check=True)
     run(["git", "-C", str(location), "-c", "user.email=verify@example.invalid", "-c",
          "user.name=TankArena verification", "commit", "-qm", "Public isolation fixture"], check=True)
     commit = check_output(["git", "-C", str(location), "rev-parse", "HEAD"], text=True).strip()
     (location / "uncommitted.txt").write_text("must remain outside the sandbox", encoding="utf-8")
-    return Entry(name, location, commit)
+    script.write_text("raise AssertionError('unpinned working copy')\n", encoding="utf-8")
+    return Entry(name, script, commit)
 
 
 def main(image):
@@ -74,6 +76,7 @@ def main(image):
         assert len(summary["rounds"]) == 2
         assert summary["totals"] == [[0, 1], [0, 1]]
         for battle in summary["rounds"]:
+            assert not battle["forfeits"], battle["forfeits"]
             assert battle["result"]["reason"] == "timeout", battle["forfeits"]
             assert battle["result"]["states"] == ["alive", "alive"]
     print("Two isolated strategy checkouts and shared geometry verified across two fresh rounds.")

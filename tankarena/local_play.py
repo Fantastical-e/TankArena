@@ -783,6 +783,15 @@ def _parse_int(value, default):
 
 
 class LocalHandler(BaseHTTPRequestHandler):
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            # ThreadingHTTPServer creates a short-lived worker per connection.
+            # Closing its SQLite handles later from the server thread is invalid.
+            self.server.history.close_thread()
+            self.server.lab_history.close_thread()
+
     def log_message(self, format, *args):
         pass
 

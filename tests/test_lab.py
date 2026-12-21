@@ -159,3 +159,14 @@ class LabTests(unittest.TestCase):
             request("/api/db/pull?db=lab", method="POST", headers=headers)
             sync.assert_called_once_with(srv.lab_history, pull_only=True)
         self.assertEqual(json.loads(request("/api/archive?db=lab&lab_kind=team"))["total"], 0)
+
+    def test_thread_releases_its_cached_handle(self):
+        with LocalHistory(self.lab.path, lab=True, keep_open=True) as history:
+            with history.connection() as db:
+                db.execute("SELECT 1")
+            history.close_thread()
+            history.close_thread()
+            with self.assertRaises(sqlite3.ProgrammingError):
+                db.execute("SELECT 1")
+            with history.connection() as new:
+                self.assertIsNot(db, new)

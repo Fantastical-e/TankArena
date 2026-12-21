@@ -366,6 +366,16 @@ class LocalHistory:
         db.execute("PRAGMA busy_timeout = 5000")
         return db
 
+    def close_thread(self):
+        """Release a cached SQLite connection on the worker that opened it."""
+        db = getattr(self._tls, "conn", None)
+        if db is not None:
+            del self._tls.conn
+            with self._conn_lock:
+                if db in self._open_conns:
+                    self._open_conns.remove(db)
+            db.close()
+
     def close(self):
         with self._conn_lock:
             conns, self._open_conns = self._open_conns, []
