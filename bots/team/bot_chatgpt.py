@@ -12,7 +12,8 @@ from math import atan2, ceil, cos, floor, hypot, pi, sin, tau
 from time import perf_counter
 
 from tankarena_sdk import Walls, reflect_velocity, sweep_circle
-from _team_guard import serve_team
+from tankarena_sdk import serve
+from _team_guard import wrap_team_strategy
 
 
 EPS = 1e-8
@@ -928,8 +929,10 @@ class Navigation:
                 spacing = max(spacing, 158)
             if (shield and not enemy.shield) or (enemy.track.guiding and not vulnerable):
                 spacing = 58
-            if me["item"] in ("laser", "burst"):
+            if me["item"] == "laser":
                 spacing = 148
+            elif me["item"] == "burst":
+                spacing = 112 if exposed else 98
             if gap < spacing + 46:
                 scale = (gap - spacing) / max(1, gap)
                 point = (pose[0] + (target[0] - pose[0]) * scale,
@@ -1520,6 +1523,7 @@ class Burst:
 
     def __init__(self, p, gun):
         self.p, self.gun = p, gun
+        self.age = 0
 
     def launch(self, plans, enemies, shield, deadline):
         p = self.p
@@ -1549,6 +1553,17 @@ class Burst:
                         gap = 0.6 * gap + 0.4 * hypot(x - enemy.pose[0], y - enemy.pose[1])
                         if gap > 43:
                             continue
+                        # Prefer approaches that survive a stop or a change in drive.
+                        # Relax the test with age so the weapon cannot lock our gun.
+                        if self.age < 120 and not shield:
+                            support = 0.0
+                            for alternative in enemy.branches:
+                                q = alternative.path[step]
+                                if hypot(q[0] - x, q[1] - y) <= 49:
+                                    support += alternative.weight
+                            gate = 42 - min(20, step * 0.43) + max(0, self.age - 48) * 0.31
+                            if gap > gate or (step > 23 and support < 0.60 and self.age < 64):
+                                continue
                         space = distance((x, y), plan.path[min(step, DODGE_TICKS)])
                         if space < 98 and shield <= step:
                             continue
@@ -1556,6 +1571,28 @@ class Burst:
                                 x, y, *path[step][:2], p.frag_radius):
                             reward = 68 - gap * 0.70 - step * 0.44
             if reward > 14 and plan.rank(shield, reward) > choice[0]:
+                if shield < 12 and any(distance(pose, e.pose) < 116 for e in enemies):
+                    unsafe = False
+                    for first in p.legs(muzzle, v, 12, p.burst_radius, 0, p.burst_bounces):
+                        for opponent in enemies:
+                            if distance(pose, opponent.pose) > 125:
+                                continue
+                            for branch in opponent.branches[:2]:
+                                t = self.gun.hit_time(first, branch.path, p.radius + p.burst_radius)
+                                if t == float("inf"):
+                                    continue
+                                when = impact_tick(t)
+                                contact = (first.x + (t - first.start) * first.vx,
+                                           first.y + (t - first.start) * first.vy)
+                                if shield <= when and distance(contact, plan.path[when]) < 64:
+                                    unsafe = True
+                                    break
+                            if unsafe:
+                                break
+                        if unsafe:
+                            break
+                    if unsafe:
+                        continue
                 choice = plan.rank(shield, reward), plan, True
         return choice[1:]
 
@@ -1578,6 +1615,10 @@ class Burst:
             return best, False
         # Free the trigger before a stray parent comes back into our own corridor.
         discard = own > 155 and shot["life_ticks"] < p.burst_life - 32
+        # End a missed pass before the parent can expire in our corridor.
+        # As with every manual detonation, the full fragment test below is mandatory.
+        if 1 < shot["life_ticks"] <= 36 and own > 92 and nearest > 88:
+            discard = True
         if (nearest > 156 and not discard) or (own < 48 and not shield):
             return best, False
         angle = atan2(shot["vy"], shot["vx"])
@@ -1632,6 +1673,7 @@ class Strategy:
         self.gunnery = Gunnery(p, self.seat)
         self.pilot = Pilot(p)
         self.burst = Burst(p, self.gunnery)
+        self.burst_at = None
         self.target = None
         self.last_fire = -1000
         self.last_angle = 0.0
@@ -1715,6 +1757,12 @@ class Strategy:
         aim = None
         guided, burst = obs["guided_projectile"], obs["burst_projectile"]
         kind = me["item"]
+        if kind == "burst":
+            if self.burst_at is None:
+                self.burst_at = tick
+            self.burst.age = tick - self.burst_at
+        else:
+            self.burst_at = None
         if enemies:
             target = self.navigation.target(pose, enemies, self.target)
             self.target = target.seat
@@ -1727,7 +1775,15 @@ class Strategy:
                 aim = None
             elif (kind == "burst" and not guided and not burst
                   and self.p.maze.clear(*pose[:2], *target.pose[:2], self.p.burst_radius)):
-                aim = bearing(pose, target.pose)
+                # A short lead keeps the first line useful when the carrier
+                # is crossing a corridor. Avoid leading into a wall.
+                p = self.p
+                steps = min(14, max(1, round((distance(pose, target.pose) - p.muzzle_offset) / p.burst_step * 0.49)))
+                lead = target.branches[0].path[steps]
+                if p.maze.clear(*pose[:2], *lead[:2], p.burst_radius):
+                    aim = bearing(pose, lead)
+                else:
+                    aim = bearing(pose, target.pose)
             elif kind == "guided" and not guided and not burst:
                 point = self.p.maze.waypoint(pose, target.pose, self.p.bullet_radius + 5)
                 aim = bearing(pose, point)
@@ -1771,8 +1827,43 @@ class Strategy:
 
 
 def build(init, rng):
-    return Strategy(init).decide
+    controller = Strategy(init)
+    guarded = wrap_team_strategy(lambda _init, _rng: controller.decide)(init, rng)
+    team = init.get("self_team")
+    if not team:
+        return guarded
+
+    def decide(obs):
+        action = guarded(obs)
+        if (not action["fire"] or obs["guided_projectile"] or obs["burst_projectile"]):
+            return action
+        me = next(t for t in obs["tanks"] if t["id"] == controller.seat)
+        if me["item"] != "guided":
+            return action
+        return guard_launch(controller.p, team, obs, me, action)
+
+    return decide
+
+
+def guard_launch(p, team, obs, me, action):
+    """Check the first missile step before the in-flight team guard takes over."""
+    pose = me["x"], me["y"], me["angle"]
+    post = p.step(pose, (action["move"], action["turn"]), p.radius)
+    start = p.muzzle(post, p.bullet_radius)
+    if start is not None:
+        angle = post[2] + action["missile_turn"] * p.missile_turn
+        dx, dy = p.missile_step * cos(angle), p.missile_step * sin(angle)
+        # An ally can change drive direction before the projectile is advanced.
+        margin = p.radius + p.bullet_radius + max(p.speed[1], -p.speed[-1])
+        for ally in obs["tanks"]:
+            if ally["id"] == me["id"] or ally.get("team") != team:
+                continue
+            if unit_clearance(*start, dx, dy, ally["x"], ally["y"]) <= margin ** 2:
+                break
+        else:
+            return action
+    return dict(action, fire=False, missile_turn=0, hold_ticks=1)
 
 
 if __name__ == "__main__":
-    serve_team(build)
+    serve(build)
