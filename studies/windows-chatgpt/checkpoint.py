@@ -32,7 +32,8 @@ lines=[datetime.now(timezone.utc).isoformat(),'Python 3.12.4 / v0.17 / 50 ms',gi
        'python -B out/lab-records/studies/chatgpt-639/resume.py --trusted-local --limit 5',
        git('branch','--list','codex/win-*','--format=%(refname:short) %(objectname)')]
 for f in sorted(root.glob('solo_*.py')):
-    lines.append(f.stem+' '+sha(f)+' team '+sha(root/f.name.replace('solo_','team_')))
+    team=root/f.name.replace('solo_','team_')
+    lines.append(f.stem+' '+sha(f)+(' team '+sha(team) if team.exists() else ' solo only'))
 for f in sorted(root.glob('team_*guard.py')):
     lines.append(f.stem+' '+sha(f))
 plan=json.loads((root/'plan.json').read_text(encoding='utf8'))

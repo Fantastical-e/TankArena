@@ -194,5 +194,56 @@
       ""
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-baseguard-team-01 --seed win-baseguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/team_baseguard.py --bot Red=out/chatgpt-research/windows/team_baseguard.py --bot Blue=out/chatgpt-research/windows/team_baseguard.py --bot Blue=out/chatgpt-research/windows/team_baseguard.py --trusted-local --limit 2"
+  },
+  "win-angle-01": {
+    "hypothesis": "Close when our gun leads and back off when the rival turns first",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-angle-01 --seed win-screen-angle-02 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_angle.py --trusted-local --limit 2"
+  },
+  "win-parry-01": {
+    "hypothesis": "Predict the reach of an imminent shot from a visible loaded opponent",
+    "arms": [
+      "A",
+      "B"
+    ],
+    "rounds": 20,
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-parry-01 --seed win-screen-parry-02 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_parry.py --trusted-local --limit 2"
+  },
+  "win-parry-a-01": {
+    "hypothesis": "Frozen parry vs 32bf1201, a",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-parry-a-01 --seed win-parry-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_parry.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-parry-b-01": {
+    "hypothesis": "Frozen parry vs 32bf1201, b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-parry-b-01 --seed win-parry-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_parry.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-parry-duel-01": {
+    "hypothesis": "Frozen parry vs 32bf1201, duel",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-parry-duel-01 --seed win-parry-duel-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/solo_parry.py --trusted-local --limit 100"
+  },
+  "win-parry-paired-01": {
+    "hypothesis": "Frozen parry vs 32bf1201, paired",
+    "rounds": 100,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-parry-paired-01 --seed win-parry-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/solo_parry.py --trusted-local --limit 200"
   }
 }

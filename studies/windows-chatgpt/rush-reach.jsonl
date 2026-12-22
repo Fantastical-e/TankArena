@@ -1,0 +1,120 @@
+{"seat": 0, "ticks": 165, "candidate": {"ms": 681.88, "decisions": 162}, "baseline": {"ms": 719.85, "decisions": 157}, "series": "chatgpt-duel10-0000", "start": 137, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 564.8, "decisions": 160}, "baseline": {"ms": 561.23, "decisions": 162}, "series": "chatgpt-duel10-0000", "start": 137, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 521.03, "decisions": 141}, "baseline": {"ms": 482.77, "decisions": 130}, "series": "chatgpt-duel10-0001", "start": 32, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 602.18, "decisions": 148}, "baseline": {"ms": 659.6, "decisions": 150}, "series": "chatgpt-duel10-0001", "start": 32, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 409.67, "decisions": 119}, "baseline": {"ms": 467.5, "decisions": 120}, "series": "chatgpt-duel10-0002", "start": 193, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 541.05, "decisions": 141}, "baseline": {"ms": 504.43, "decisions": 122}, "series": "chatgpt-duel10-0002", "start": 193, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 554.76, "decisions": 144}, "baseline": {"ms": 684.52, "decisions": 153}, "series": "chatgpt-duel10-0003", "start": 253, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 507.66, "decisions": 141}, "baseline": {"ms": 576.62, "decisions": 143}, "series": "chatgpt-duel10-0003", "start": 253, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 491.12, "decisions": 157}, "baseline": {"ms": 482.73, "decisions": 158}, "series": "chatgpt-duel10-0004", "start": 128, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 485.5, "decisions": 131}, "baseline": {"ms": 465.87, "decisions": 116}, "series": "chatgpt-duel10-0004", "start": 128, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 583.45, "decisions": 159}, "baseline": {"ms": 471.47, "decisions": 154}, "series": "chatgpt-duel10-0005", "start": 161, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 703.34, "decisions": 158}, "baseline": {"ms": 732.97, "decisions": 159}, "series": "chatgpt-duel10-0005", "start": 161, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 368.62, "decisions": 140}, "baseline": {"ms": 455.48, "decisions": 146}, "series": "chatgpt-duel10-0006", "start": 147, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 539.14, "decisions": 105, "lost": 1, "empty": 0}, "baseline": {"ms": 423.26, "decisions": 145}, "series": "chatgpt-duel10-0006", "start": 147, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 126, "candidate": {"ms": 451.83, "decisions": 61, "lost": 1, "empty": 0}, "baseline": {"ms": 317.42, "decisions": 102}, "series": "chatgpt-duel10-0007", "start": 104, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 647.44, "decisions": 159}, "baseline": {"ms": 655.59, "decisions": 144}, "series": "chatgpt-duel10-0007", "start": 104, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 462.42, "decisions": 146}, "baseline": {"ms": 510.48, "decisions": 149}, "series": "chatgpt-duel10-0008", "start": 48, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 467.09, "decisions": 136}, "baseline": {"ms": 467.6, "decisions": 137}, "series": "chatgpt-duel10-0008", "start": 48, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 531.95, "decisions": 150}, "baseline": {"ms": 445.56, "decisions": 147}, "series": "chatgpt-duel10-0009", "start": 96, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 346.7, "decisions": 124}, "baseline": {"ms": 433.47, "decisions": 141}, "series": "chatgpt-duel10-0009", "start": 96, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 468.73, "decisions": 151}, "baseline": {"ms": 452.7, "decisions": 154}, "series": "chatgpt-duel10-0010", "start": 8, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 433.28, "decisions": 119}, "baseline": {"ms": 522.99, "decisions": 131}, "series": "chatgpt-duel10-0010", "start": 8, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 478.83, "decisions": 139}, "baseline": {"ms": 383.16, "decisions": 133}, "series": "chatgpt-duel10-0011", "start": 190, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 331.8, "decisions": 139}, "baseline": {"ms": 464.25, "decisions": 149}, "series": "chatgpt-duel10-0011", "start": 190, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 519.36, "decisions": 141}, "baseline": {"ms": 613.12, "decisions": 139}, "series": "chatgpt-duel10-0012", "start": 66, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 556.39, "decisions": 139}, "baseline": {"ms": 466.8, "decisions": 139}, "series": "chatgpt-duel10-0012", "start": 66, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 112, "candidate": {"ms": 270.95, "decisions": 47, "lost": 1, "empty": 0}, "baseline": {"ms": 191.34, "decisions": 89}, "series": "chatgpt-duel10-0013", "start": 133, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 658.61, "decisions": 154}, "baseline": {"ms": 592.64, "decisions": 149}, "series": "chatgpt-duel10-0013", "start": 133, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 470.13, "decisions": 147}, "baseline": {"ms": 486.2, "decisions": 157}, "series": "chatgpt-duel10-0014", "start": 175, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 496.81, "decisions": 139}, "baseline": {"ms": 547.25, "decisions": 142}, "series": "chatgpt-duel10-0014", "start": 175, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 452.47, "decisions": 132}, "baseline": {"ms": 510.26, "decisions": 133}, "series": "chatgpt-duel10-0015", "start": 99, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 438.47, "decisions": 131}, "baseline": {"ms": 440.3, "decisions": 131}, "series": "chatgpt-duel10-0015", "start": 99, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 352.05, "decisions": 118}, "baseline": {"ms": 424.93, "decisions": 126}, "series": "chatgpt-duel10-0016", "start": 45, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 452.89, "decisions": 140}, "baseline": {"ms": 407.48, "decisions": 132}, "series": "chatgpt-duel10-0016", "start": 45, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 137, "candidate": {"ms": 271.41, "decisions": 107}, "baseline": {"ms": 348.6, "decisions": 65, "lost": 1, "empty": 0}, "series": "chatgpt-duel10-0017", "start": 141, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 490.35, "decisions": 135}, "baseline": {"ms": 453.6, "decisions": 133}, "series": "chatgpt-duel10-0017", "start": 141, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 511.35, "decisions": 162}, "baseline": {"ms": 477.38, "decisions": 164}, "series": "chatgpt-duel10-0018", "start": 33, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 524.71, "decisions": 143}, "baseline": {"ms": 427.0, "decisions": 125}, "series": "chatgpt-duel10-0018", "start": 33, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 672.39, "decisions": 150}, "baseline": {"ms": 487.94, "decisions": 147}, "series": "chatgpt-duel10-0019", "start": 58, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 77, "candidate": {"ms": 112.75, "decisions": 17, "lost": 1, "empty": 0}, "baseline": {"ms": 87.82, "decisions": 54}, "series": "chatgpt-duel10-0019", "start": 58, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 524.51, "decisions": 132}, "baseline": {"ms": 573.32, "decisions": 137}, "series": "chatgpt-duel10-0020", "start": 94, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 502.27, "decisions": 146}, "baseline": {"ms": 575.31, "decisions": 145}, "series": "chatgpt-duel10-0020", "start": 94, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 484.01, "decisions": 143}, "baseline": {"ms": 256.75, "decisions": 107}, "series": "chatgpt-duel10-0021", "start": 92, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 325.57, "decisions": 133}, "baseline": {"ms": 453.2, "decisions": 147}, "series": "chatgpt-duel10-0021", "start": 92, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 419.33, "decisions": 125}, "baseline": {"ms": 432.53, "decisions": 126}, "series": "chatgpt-duel10-0022", "start": 171, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 468.42, "decisions": 140}, "baseline": {"ms": 350.34, "decisions": 135}, "series": "chatgpt-duel10-0022", "start": 171, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 578.3, "decisions": 129}, "baseline": {"ms": 638.94, "decisions": 137}, "series": "chatgpt-duel10-0023", "start": 145, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 518.51, "decisions": 135}, "baseline": {"ms": 566.85, "decisions": 131}, "series": "chatgpt-duel10-0023", "start": 145, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 581.74, "decisions": 151}, "baseline": {"ms": 616.67, "decisions": 152}, "series": "chatgpt-duel10-0024", "start": 59, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 473.02, "decisions": 118}, "baseline": {"ms": 539.33, "decisions": 137}, "series": "chatgpt-duel10-0024", "start": 59, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 391.85, "decisions": 123}, "baseline": {"ms": 428.84, "decisions": 130}, "series": "chatgpt-duel10-0025", "start": 52, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 398.18, "decisions": 123}, "baseline": {"ms": 418.52, "decisions": 122}, "series": "chatgpt-duel10-0025", "start": 52, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 550.87, "decisions": 165}, "baseline": {"ms": 562.5, "decisions": 165}, "series": "chatgpt-duel10-0026", "start": 205, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 476.86, "decisions": 134}, "baseline": {"ms": 730.09, "decisions": 145}, "series": "chatgpt-duel10-0026", "start": 205, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 645.4, "decisions": 163}, "baseline": {"ms": 599.74, "decisions": 161}, "series": "chatgpt-duel10-0027", "start": 214, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 651.38, "decisions": 149}, "baseline": {"ms": 579.47, "decisions": 149}, "series": "chatgpt-duel10-0027", "start": 214, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 512.92, "decisions": 148}, "baseline": {"ms": 518.13, "decisions": 146}, "series": "chatgpt-duel10-0028", "start": 220, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 378.32, "decisions": 131}, "baseline": {"ms": 441.15, "decisions": 148}, "series": "chatgpt-duel10-0028", "start": 220, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 478.85, "decisions": 133}, "baseline": {"ms": 464.16, "decisions": 127}, "series": "chatgpt-duel10-0029", "start": 70, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 462.11, "decisions": 123}, "baseline": {"ms": 472.41, "decisions": 129}, "series": "chatgpt-duel10-0029", "start": 70, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 626.29, "decisions": 162}, "baseline": {"ms": 578.81, "decisions": 156}, "series": "chatgpt-duel10-0030", "start": 41, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 511.43, "decisions": 139}, "baseline": {"ms": 528.99, "decisions": 144}, "series": "chatgpt-duel10-0030", "start": 41, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 584.92, "decisions": 147}, "baseline": {"ms": 618.92, "decisions": 156}, "series": "chatgpt-duel10-0031", "start": 48, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 448.42, "decisions": 125}, "baseline": {"ms": 486.01, "decisions": 136}, "series": "chatgpt-duel10-0031", "start": 48, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 392.15, "decisions": 123}, "baseline": {"ms": 392.98, "decisions": 115}, "series": "chatgpt-duel10-0032", "start": 107, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 522.74, "decisions": 139}, "baseline": {"ms": 452.77, "decisions": 133}, "series": "chatgpt-duel10-0032", "start": 107, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 521.66, "decisions": 144}, "baseline": {"ms": 542.44, "decisions": 145}, "series": "chatgpt-duel10-0033", "start": 61, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 493.47, "decisions": 140}, "baseline": {"ms": 462.04, "decisions": 133}, "series": "chatgpt-duel10-0033", "start": 61, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 682.88, "decisions": 153}, "baseline": {"ms": 557.42, "decisions": 157}, "series": "chatgpt-duel10-0034", "start": 98, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 522.6, "decisions": 140}, "baseline": {"ms": 543.92, "decisions": 143}, "series": "chatgpt-duel10-0034", "start": 98, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 591.16, "decisions": 154}, "baseline": {"ms": 636.25, "decisions": 160}, "series": "chatgpt-duel10-0035", "start": 124, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 668.53, "decisions": 158}, "baseline": {"ms": 573.68, "decisions": 149}, "series": "chatgpt-duel10-0035", "start": 124, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 402.66, "decisions": 129}, "baseline": {"ms": 471.12, "decisions": 130}, "series": "chatgpt-duel10-0036", "start": 53, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 432.49, "decisions": 153}, "baseline": {"ms": 397.74, "decisions": 146}, "series": "chatgpt-duel10-0036", "start": 53, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 606.75, "decisions": 149}, "baseline": {"ms": 596.91, "decisions": 144}, "series": "chatgpt-duel10-0037", "start": 341, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 550.3, "decisions": 161}, "baseline": {"ms": 704.6, "decisions": 162}, "series": "chatgpt-duel10-0037", "start": 341, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 596.34, "decisions": 162}, "baseline": {"ms": 539.15, "decisions": 156}, "series": "chatgpt-duel10-0038", "start": 149, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 594.07, "decisions": 155}, "baseline": {"ms": 598.87, "decisions": 152}, "series": "chatgpt-duel10-0038", "start": 149, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 509.34, "decisions": 144}, "baseline": {"ms": 493.13, "decisions": 137}, "series": "chatgpt-duel10-0039", "start": 68, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 486.99, "decisions": 137}, "baseline": {"ms": 418.19, "decisions": 121}, "series": "chatgpt-duel10-0039", "start": 68, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 533.3, "decisions": 138}, "baseline": {"ms": 531.12, "decisions": 138}, "series": "chatgpt-duel10-0040", "start": 158, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 560.65, "decisions": 146}, "baseline": {"ms": 647.09, "decisions": 151}, "series": "chatgpt-duel10-0040", "start": 158, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 379.79, "decisions": 112}, "baseline": {"ms": 373.22, "decisions": 108}, "series": "chatgpt-duel10-0041", "start": 83, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 470.54, "decisions": 134}, "baseline": {"ms": 567.85, "decisions": 139}, "series": "chatgpt-duel10-0041", "start": 83, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 146, "candidate": {"ms": 439.3, "decisions": 129}, "baseline": {"ms": 526.78, "decisions": 81, "lost": 1, "empty": 0}, "series": "chatgpt-duel10-0042", "start": 70, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 520.72, "decisions": 131}, "baseline": {"ms": 532.52, "decisions": 123}, "series": "chatgpt-duel10-0042", "start": 70, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 626.26, "decisions": 146}, "baseline": {"ms": 584.32, "decisions": 148}, "series": "chatgpt-duel10-0043", "start": 8, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 613.68, "decisions": 141}, "baseline": {"ms": 574.76, "decisions": 143}, "series": "chatgpt-duel10-0043", "start": 8, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 644.09, "decisions": 146}, "baseline": {"ms": 715.78, "decisions": 148}, "series": "chatgpt-duel10-0044", "start": 132, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 93, "candidate": {"ms": 424.87, "decisions": 76, "lost": 1, "empty": 0}, "baseline": {"ms": 428.09, "decisions": 68, "lost": 1, "empty": 0}, "series": "chatgpt-duel10-0044", "start": 132, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 606.55, "decisions": 149}, "baseline": {"ms": 610.6, "decisions": 156}, "series": "chatgpt-duel10-0045", "start": 128, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 459.52, "decisions": 136}, "baseline": {"ms": 498.94, "decisions": 136}, "series": "chatgpt-duel10-0045", "start": 128, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 406.97, "decisions": 130}, "baseline": {"ms": 410.67, "decisions": 131}, "series": "chatgpt-duel10-0046", "start": 94, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 527.3, "decisions": 161}, "baseline": {"ms": 519.54, "decisions": 158}, "series": "chatgpt-duel10-0046", "start": 94, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 519.64, "decisions": 152}, "baseline": {"ms": 462.54, "decisions": 144}, "series": "chatgpt-duel10-0047", "start": 79, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 660.06, "decisions": 153}, "baseline": {"ms": 535.45, "decisions": 147}, "series": "chatgpt-duel10-0047", "start": 79, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 331.24, "decisions": 123}, "baseline": {"ms": 342.54, "decisions": 124}, "series": "chatgpt-duel10-0048", "start": 111, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 375.86, "decisions": 129}, "baseline": {"ms": 381.59, "decisions": 125}, "series": "chatgpt-duel10-0048", "start": 111, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 114, "candidate": {"ms": 315.43, "decisions": 49, "lost": 1, "empty": 0}, "baseline": {"ms": 183.69, "decisions": 88}, "series": "chatgpt-duel10-0049", "start": 47, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 436.23, "decisions": 137, "lost": 1, "empty": 0}, "baseline": {"ms": 414.2, "decisions": 147}, "series": "chatgpt-duel10-0049", "start": 47, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 393.53, "decisions": 103, "lost": 1, "empty": 0}, "baseline": {"ms": 448.02, "decisions": 139}, "series": "chatgpt-duel10-0050", "start": 78, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 468.23, "decisions": 141}, "baseline": {"ms": 520.52, "decisions": 121, "lost": 1, "empty": 0}, "series": "chatgpt-duel10-0050", "start": 78, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 389.47, "decisions": 136}, "baseline": {"ms": 471.47, "decisions": 142}, "series": "chatgpt-duel10-0051", "start": 119, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 538.76, "decisions": 139}, "baseline": {"ms": 455.46, "decisions": 136}, "series": "chatgpt-duel10-0051", "start": 119, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 660.49, "decisions": 150}, "baseline": {"ms": 599.49, "decisions": 148}, "series": "chatgpt-duel10-0052", "start": 56, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 533.97, "decisions": 142}, "baseline": {"ms": 542.97, "decisions": 140}, "series": "chatgpt-duel10-0052", "start": 56, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 556.5, "decisions": 142}, "baseline": {"ms": 459.63, "decisions": 146}, "series": "chatgpt-duel10-0053", "start": 48, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 463.75, "decisions": 141}, "baseline": {"ms": 325.31, "decisions": 118}, "series": "chatgpt-duel10-0053", "start": 48, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 606.35, "decisions": 144}, "baseline": {"ms": 589.85, "decisions": 148}, "series": "chatgpt-duel10-0054", "start": 276, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 518.26, "decisions": 127}, "baseline": {"ms": 452.01, "decisions": 127}, "series": "chatgpt-duel10-0054", "start": 276, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 538.7, "decisions": 137}, "baseline": {"ms": 534.33, "decisions": 134}, "series": "chatgpt-duel10-0055", "start": 78, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 525.87, "decisions": 131}, "baseline": {"ms": 609.03, "decisions": 138}, "series": "chatgpt-duel10-0055", "start": 78, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 433.82, "decisions": 135}, "baseline": {"ms": 518.52, "decisions": 139}, "series": "chatgpt-duel10-0056", "start": 157, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 417.35, "decisions": 114}, "baseline": {"ms": 422.06, "decisions": 122}, "series": "chatgpt-duel10-0056", "start": 157, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 87, "candidate": {"ms": 127.24, "decisions": 63}, "baseline": {"ms": 136.88, "decisions": 27, "lost": 1, "empty": 0}, "series": "chatgpt-duel10-0057", "start": 53, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 419.24, "decisions": 140}, "baseline": {"ms": 462.91, "decisions": 147}, "series": "chatgpt-duel10-0057", "start": 53, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 564.84, "decisions": 151}, "baseline": {"ms": 684.17, "decisions": 153}, "series": "chatgpt-duel10-0058", "start": 218, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 570.45, "decisions": 131}, "baseline": {"ms": 597.45, "decisions": 136}, "series": "chatgpt-duel10-0058", "start": 218, "sha": "f7bdb8f2"}
+{"seat": 0, "ticks": 165, "candidate": {"ms": 526.09, "decisions": 159}, "baseline": {"ms": 564.68, "decisions": 160}, "series": "chatgpt-duel10-0059", "start": 96, "sha": "f7bdb8f2"}
+{"seat": 1, "ticks": 165, "candidate": {"ms": 458.73, "decisions": 139}, "baseline": {"ms": 540.2, "decisions": 143}, "series": "chatgpt-duel10-0059", "start": 96, "sha": "f7bdb8f2"}
