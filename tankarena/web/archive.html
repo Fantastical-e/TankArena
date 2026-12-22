@@ -6,6 +6,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/standings.css">
+<link rel="stylesheet" href="/highlights.css">
 <title>对局档案 · TankArena 数据中心</title>
 </head>
 <body class="dc-page archive">
@@ -16,6 +17,7 @@ __SITE_HEADER__
       <h1>对局档案</h1>
       <p class="hint" id="archive-summary">按时间浏览全部历史比赛，打开单场复盘或播放战场回放</p>
     </div>
+    <button type="button" class="button" id="open-highlights" aria-haspopup="dialog" aria-controls="highlights">战场精选</button>
   </div>
 
   <div class="filter-shell">
@@ -81,6 +83,31 @@ __SITE_HEADER__
   </details>
 </main>
 
+<dialog id="highlights" aria-labelledby="highlights-title">
+  <div class="clip-header">
+    <h2 id="highlights-title">战场精选</h2>
+    <form method="dialog"><button type="submit" aria-label="关闭精选" autofocus>×</button></form>
+  </div>
+  <div class="clip-filters" role="group" aria-label="精选方式">
+    <button type="button" data-kind="recent" aria-pressed="true">最近击杀</button>
+    <button type="button" data-kind="bank" aria-pressed="false">多次反弹</button>
+    <button type="button" data-kind="range" aria-pressed="false">远距击杀</button>
+  </div>
+  <div class="clip-map">
+    <canvas width="1120" height="640" id="scout-map" aria-label="地图与击杀位置"></canvas>
+    <div id="scout-empty" role="status">读取战绩中…</div>
+  </div>
+  <div class="clip-info">
+    <div id="moment" aria-live="polite"><div id="duel"></div><div id="details"></div></div>
+    <a id="play-clip" class="button primary" hidden>播放回放</a>
+  </div>
+  <div class="clip-paging">
+    <button type="button" aria-label="上一个击杀" id="clip-prev">←</button>
+    <span id="clip-count">0 / 0</span>
+    <button type="button" aria-label="下一个击杀" id="clip-next">→</button>
+  </div>
+</dialog>
 <script type="application/json" id="initial">__INITIAL_STATE__</script>
 <script type="module" src="/archive.js"></script>
+<script type="module" src="/highlights.js"></script>
 </body></html>

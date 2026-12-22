@@ -109,7 +109,7 @@ def render_site_header(route, lab=False):
 ASSETS = {
     "/tank_render.js": TANK_SCRIPT,
     "/style.css": UI / "style.css",
-    "/lobby.css": UI / "lobby.css",
+    "/highlights.css": UI / "highlights.css",
     "/highlights.js": UI / "highlights.js",
     "/shared.js": UI / "shared.js",
     "/audio.js": UI / "audio.js",
@@ -677,7 +677,6 @@ class LocalServer(ThreadingHTTPServer):
             "has_ai": bool(paths), "notice": notice,
             "team_models": team_models,
             "team_max_total": 6,
-            "archive_stats": self.history.db_stats(),
         }
 
     def create_series(self, mode, player_seat=None, team_config=None):
@@ -813,11 +812,14 @@ class LocalHandler(BaseHTTPRequestHandler):
             query["mode"] = ["team" if self.experiment["kind"] == "team" else "ai"]
         return True
 
+    def archive_options(self, query):
+        return {**{k: query.get(k, [""])[0] or None for k in ("ruleset", "mode", "status")},
+                "experiment": self.experiment}
+
     def archive_data(self, query, page_size):
         data = self.history.list_series_page(
             page=_parse_int(query.get("page", ["1"])[0], 1), page_size=page_size,
-            ruleset=query.get("ruleset", [""])[0] or None, mode=query.get("mode", [""])[0] or None,
-            status=query.get("status", [""])[0] or None, experiment=self.experiment,
+            **self.archive_options(query),
         )
         data["sync_enabled"] = self.server.trusted_local
         data["sync"] = self.history.sync_status()
@@ -833,9 +835,10 @@ class LocalHandler(BaseHTTPRequestHandler):
             return
         series_id = query.get("id", [""])[0]
         self.review_key = None
-        if url.path in ("/analytics", "/profile", "/diagnostics", "/api/highlights",
-                        "/api/analytics", "/api/replay"):
-            key, hit = self.server.review_cache.lookup(
+        cache = getattr(self.server, "review_cache", None)
+        if cache and url.path in ("/analytics", "/profile", "/diagnostics", "/api/highlights",
+                                  "/api/analytics", "/api/replay"):
+            key, hit = cache.lookup(
                 self.history.path, self.path, "gzip" in self.headers.get("Accept-Encoding", "").lower())
             if hit is not None:
                 body, mime, encoding = hit
@@ -854,7 +857,8 @@ class LocalHandler(BaseHTTPRequestHandler):
             mime = "text/css" if file.suffix == ".css" else "text/javascript"
             self.send_data(file.read_bytes(), mime)
         elif url.path == "/api/highlights":
-            self.send_json(highlights(self.history, query.get("kind", ["recent"])[0]), compress=True)
+            clips = highlights(self.history, query.get("kind", ["recent"])[0], **self.archive_options(query))
+            self.send_json(clips, compress=True)
         elif url.path == "/api/summary":
             summary = self.history.summary(series_id)
             if summary is None:

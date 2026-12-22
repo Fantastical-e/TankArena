@@ -295,6 +295,24 @@ def _filter_experiments(clauses, params, experiment):
         params.extend(experiment[field] for field in fields)
 
 
+def archive_filter(*, ruleset=None, mode=None, status=None, experiment=None):
+    """Build the shared, parameterized selection for archive pages and their clips."""
+    clauses, params = [], []
+    _filter_experiments(clauses, params, experiment)
+    if ruleset:
+        clauses.append("s.ruleset = ?")
+        params.append(ruleset)
+    if mode:
+        clauses.append("s.mode = ?")
+        params.append(mode)
+    if status == "settled":
+        clauses.append("s.settled_at IS NOT NULL")
+    elif status == "active":
+        clauses.append("s.settled_at IS NULL")
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    return where, params
+
+
 class LocalHistory:
     def __init__(self, path, *, keep_open=False, lab=False):
         self.path = Path(path).resolve()
@@ -694,19 +712,7 @@ class LocalHistory:
                          experiment=None):
         page = max(1, int(page))
         page_size = max(1, min(50, int(page_size)))
-        clauses, params = [], []
-        _filter_experiments(clauses, params, experiment)
-        if ruleset:
-            clauses.append("s.ruleset = ?")
-            params.append(ruleset)
-        if mode:
-            clauses.append("s.mode = ?")
-            params.append(mode)
-        if status == "settled":
-            clauses.append("s.settled_at IS NOT NULL")
-        elif status == "active":
-            clauses.append("s.settled_at IS NULL")
-        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        where, params = archive_filter(ruleset=ruleset, mode=mode, status=status, experiment=experiment)
         with self.connection() as db:
             rulesets = [r["ruleset"] for r in db.execute(
                 "SELECT DISTINCT ruleset FROM series ORDER BY ruleset DESC"

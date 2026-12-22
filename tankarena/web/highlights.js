@@ -1,15 +1,11 @@
+import {dataUrl} from "/shared.js";
+
 const $ = id => document.getElementById(id);
 const labels = {bullet: "普通弹", guided: "手控弹", laser: "激光", burst: "爆裂弹", frag: "碎片", multi: "多弹命中"};
-const buttons = [...document.querySelectorAll(".scout button[data-db], .scout button[data-kind]")];
-const state = {db: "main", kind: "recent"};
-const params = new URLSearchParams(location.search);
-if (params.get("source") === "lab") state.db = "lab";
-let rows = [], index = 0, request;
+const dialog = $("highlights");
+const buttons = [...dialog.querySelectorAll("button[data-kind]")];
 const canvas = $("scout-map"), ctx = canvas.getContext("2d");
-const initial = JSON.parse($("initial").textContent);
-$("availability").textContent = initial.has_ai
-  ? "已载入 " + initial.ai_count + " 辆 AI 坦克"
-  : "玩家对战可用 · 加载本地策略后可开启 AI 对战";
+let rows = [], index = 0, request, kind = "recent";
 
 function draw(row) {
   const {width: w, height: h, walls, wall_width: line} = row?.arena ||
@@ -69,7 +65,7 @@ function render(message) {
   $("play-clip").hidden = !row;
   $("duel").textContent = row ? row.killer + "  →  " + row.victim : "战场回放";
   $("duel").title = $("duel").textContent;
-  $("details").textContent = "可切换来源或分类";
+  $("details").textContent = "";
   if (!row) {
     $("play-clip").removeAttribute("href");
     return;
@@ -81,40 +77,46 @@ function render(message) {
   if (row.distance != null) meta.push(row.distance + " px");
   $("details").textContent = meta.join("  ·  ");
   const args = new URLSearchParams({id:row.id, round:row.round, t:Math.max(0,row.tick-4*row.rate)});
-  if (state.db === "lab") args.set("db","lab");
-  $("play-clip").href = "/replay?" + args;
+  $("play-clip").href = dataUrl("/replay?" + args);
 }
 
 async function load() {
   request?.abort();
   const current = request = new AbortController();
-  for (const b of buttons) {
-    const key = b.dataset.db ? "db" : "kind";
-    b.setAttribute("aria-pressed", String(state[key] === b.dataset[key]));
+  for (const b of buttons) b.setAttribute("aria-pressed", String(kind === b.dataset.kind));
+  // Keep the archive filters across all pages, independent of the current page number.
+  const params = new URLSearchParams({kind});
+  for (const field of ["mode", "ruleset", "status"]) {
+    const value = $("filter-" + field).value;
+    if (value) params.set(field, value);
   }
-  const lab = state.db === "lab";
-  const url = new URL("/api/highlights", location.href);
-  if (lab) url.searchParams.set("db","lab");
-  url.searchParams.set("kind",state.kind);
-  $("archive-jump").href = lab ? "/archive?db=lab" : "/archive";
-  $("archive-jump").textContent = "对局档案 ↗";
   index = 0;
   rows = [];
   render("读取战绩中…");
   try {
-    const response = await fetch(url,{signal:current.signal});
+    const response = await fetch(dataUrl("/api/highlights?" + params), {signal: current.signal});
     if (!response.ok) throw Error(response.status);
     const data = await response.json();
     if (current !== request) return;
     rows = data.items;
-    $("archive-jump").textContent = data.rounds.toLocaleString("zh-CN") + " 局  ·  " +
-      data.replays.toLocaleString("zh-CN") + " 份回放 ↗";
-    render(data.rounds ? "" : lab ? "实验库尚无记录" : "暂无正式战绩，可切换实验库");
+    render("当前筛选范围内暂无此类回放");
   } catch {
     if (current === request) render("读取失败，点击分类重试");
   }
 }
-for (const b of buttons) b.onclick = () => { Object.assign(state,b.dataset); load(); };
+
+$("open-highlights").onclick = () => {
+  dialog.showModal();
+  load();
+};
+dialog.addEventListener("close", () => {
+  request?.abort();
+  request = null;
+});
+for (const b of buttons) b.onclick = () => {
+  kind = b.dataset.kind;
+  load();
+};
 function move(step) {
   if (!rows.length) return;
   index = (index + step + rows.length) % rows.length;
@@ -122,4 +124,3 @@ function move(step) {
 }
 $("clip-prev").onclick = () => move(-1);
 $("clip-next").onclick = () => move(1);
-load();

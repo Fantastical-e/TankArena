@@ -5,6 +5,8 @@ import sqlite3
 from threading import Lock
 from time import monotonic
 
+from .local_history import archive_filter
+
 
 class ReviewCache:
     """Observe commits through a stable, read-only SQLite connection per store.
@@ -72,47 +74,60 @@ class ReviewCache:
             self.size = 0
 
 
+# Within a round use raw distance to break ties; round only for display.
 ORDER = {
-    "recent": "r.completed_at DESC, e.tick DESC",
-    "bank": "e.bounces DESC, r.completed_at DESC",
-    "range": "e.shooter_dist DESC, r.completed_at DESC",
+    "recent": ("r.completed_at DESC, e.tick DESC", ""),
+    "bank": ("e.bounces DESC, r.completed_at DESC, e.tick DESC", "AND e.bounces > 0"),
+    "range": ("e.shooter_dist DESC, r.completed_at DESC, e.tick DESC", "AND e.shooter_dist > 0"),
 }
 
 
-def highlights(history, kind):
-    """One representative enemy elimination per playable round. No team kills."""
+def highlights(history, kind, **filters):
+    """Pick up to eight enemy eliminations, at most one per replayable round."""
     kind = kind if kind in ORDER else "recent"
-    condition = {"bank": "AND e.bounces > 0", "range": "AND e.shooter_dist > 0"}.get(kind, "")
-    sort = {"recent":"finished DESC, tick","bank":"bounces","range":"distance"}[kind]
-    order = ORDER[kind] + ", e.series_id, e.round_number, e.seq"
+    sort, condition = ORDER[kind]
+    column = {"recent": "finished", "bank": "bounces", "range": "distance"}[kind]
+    where, params = archive_filter(**filters)
+    order = sort + ", e.series_id, e.round_number, e.seq"
     with history.connection() as db:
-        stats = db.execute("""SELECT count(*),coalesce(sum(duration_ticks),0),
-                            (SELECT count(*) FROM replays) FROM rounds""").fetchone()
+        stats = db.execute(f"""
+            SELECT count(*), coalesce(sum(r.duration_ticks), 0), count(p.round_number)
+            FROM series s JOIN rounds r ON r.series_id=s.id
+            LEFT JOIN replays p ON p.series_id=r.series_id AND p.round_number=r.number
+            {where}""", params).fetchone()
+        # Rank only small event rows. Avoid loading the replay blobs or decoding
+        # every arena before the final limit.
         rows = db.execute(f"""
             WITH ranked AS (
                 SELECT e.series_id AS id, e.round_number AS round, e.tick, e.weapon,
                        e.killer_name AS killer, e.victim_name AS victim, e.bounces,
-                       e.death_x AS x, e.death_y AS y, round(e.shooter_dist) AS distance,
+                       e.death_x AS x, e.death_y AS y, e.shooter_dist AS distance,
                        r.completed_at AS finished,
-                       row_number() OVER (PARTITION BY e.series_id,e.round_number ORDER BY {order}) AS pick
-                FROM eliminations e JOIN rounds r ON r.series_id=e.series_id AND r.number=e.round_number
-                JOIN replays p ON p.series_id=e.series_id AND p.round_number=e.round_number
-                WHERE e.killer_seat IS NOT NULL AND e.is_self_kill=0 AND e.is_friendly_fire=0
-                    AND e.weapon!='forfeit' {condition}
+                       row_number() OVER (PARTITION BY e.series_id, e.round_number ORDER BY {order}) AS pick
+                FROM series s JOIN rounds r ON r.series_id=s.id
+                JOIN eliminations e ON e.series_id=r.series_id AND e.round_number=r.number
+                JOIN replays p ON p.series_id=r.series_id AND p.round_number=r.number
+                {where or "WHERE 1"}
+                  AND e.killer_seat IS NOT NULL AND e.is_self_kill=0 AND e.is_friendly_fire=0
+                  AND e.death_x IS NOT NULL AND e.death_y IS NOT NULL
+                  AND e.weapon!='forfeit' {condition}
+            ), top AS (
+                SELECT * FROM ranked WHERE pick=1
+                ORDER BY {column} DESC,
+                         finished DESC, tick DESC, id, round LIMIT 8
             )
-            SELECT * FROM ranked WHERE pick=1
-            ORDER BY {sort} DESC,
-                     finished DESC, id, round LIMIT 8
-        """).fetchall()
+            SELECT t.id, t.round, t.tick, t.weapon, t.killer, t.victim, t.bounces, t.x, t.y,
+                   round(t.distance) AS distance, t.finished, r.arena_json, r.map_seed, s.rules_json
+            FROM top t JOIN rounds r ON r.series_id=t.id AND r.number=t.round
+            JOIN series s ON s.id=t.id
+            ORDER BY t.{column} DESC, t.finished DESC, t.tick DESC, t.id, t.round
+        """, params).fetchall()
         items = []
         for row in rows:
             data = dict(row)
-            data.pop('pick')
-            meta = db.execute("""SELECT arena_json, map_seed, rules_json FROM rounds r
-                JOIN series s ON s.id=r.series_id WHERE r.series_id=? AND r.number=?""",
-                              (row["id"],row["round"])).fetchone()
-            arena = loads(meta[0])
-            data.update(arena={k: arena[k] for k in ("width", "height", "walls", "wall_width")},
-                        map_seed=str(meta[1]), rate=loads(meta[2]).get("ticks_per_second", 60))
+            arena = loads(data.pop("arena_json"))
+            data["arena"] = {k: arena[k] for k in ("width", "height", "walls", "wall_width")}
+            data["map_seed"] = str(data["map_seed"])
+            data["rate"] = loads(data.pop("rules_json")).get("ticks_per_second", 60)
             items.append(data)
     return {"rounds": stats[0], "ticks": stats[1], "replays": stats[2], "items": items, "kind": kind}

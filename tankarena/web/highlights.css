@@ -1,0 +1,47 @@
+/* The archive opens this viewer on demand. */
+#highlights {
+  width: min(720px, calc(100vw - 24px), max(420px, (100dvh - 260px) * 1.75));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  overscroll-behavior: contain;
+}
+#highlights::backdrop { background: rgba(12, 24, 21, .55); }
+.clip-header, .clip-info, .clip-filters, .clip-paging {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.clip-header h2 { font-size: 21px; }
+#highlights button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+}
+#highlights button:not(:disabled):hover { background: var(--surface-alt); color: var(--ink); }
+.clip-header button { font-size: 25px; }
+.clip-filters { justify-content: flex-start; margin: 6px 0 12px; gap: 6px; }
+#highlights .clip-filters button { padding-inline: clamp(7px, 2vw, 14px); font-size: 14px; }
+#highlights button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.clip-map { position: relative; overflow: hidden; border-radius: var(--radius-md); background: #203b33; }
+#scout-map { display: block; width: 100%; height: auto; aspect-ratio: 7/4; }
+#scout-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #eaf6ee; }
+.clip-info { padding: 16px 0; border-bottom: 1px solid var(--line); }
+#moment { min-width: 0; }
+#duel { font-size: clamp(16px, 2vw, 19px); font-weight: 700; overflow-wrap: anywhere; }
+#details { color: var(--muted); font-size: 14px; }
+#play-clip { flex: none; }
+.clip-paging { justify-content: center; margin-top: 12px; font-variant-numeric: tabular-nums; }
+#highlights .clip-paging button { border: 1px solid var(--line); font-size: 18px; }
+@media (max-width: 370px) {
+  #highlights .clip-filters button { padding-inline: 4px; font-size: 13px; }
+}
