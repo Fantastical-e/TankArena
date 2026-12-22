@@ -95,14 +95,68 @@ contacts.py 用公开动作、出膛位置和逐步碰撞重新定位致命弹�
 
 这 450 局全部复核，所有席位都没有超时、重启、技术判负。掩体两组都领先，合计 86 比 81，离晋级要求仍有差距。路口版虽多进入最后两车，但未增加胜局。还需区分进入残局时的装备、在途弹以及面对的对手。空弹和路口的数字只描述对应样本。
 
+## 三车变两车时的局面
+
+finals.py 取 parry、spacing、quick、edge、hub 的两组同场各 100 局，共 1,000 局。按公开动作流恢复剩两辆车的第一帧，只对本队席位提取装备和视野。若双方都是本队策略，各自独立记录。共 922 局有本队坦克在场，1,109 个席位，与数据库的前两名数量一致。对方未公开的装备只由拾取及发射记录估计，risks 是九条固定走法中会遭遇预测致命弹的条数。不能把该指标直接当成死亡概率。
+
+|路口组的两车局面|路口版胜局 / 进入次数|主线胜局 / 进入次数|
+|---|---:|---:|
+|余弹不满 3 发|27 / 47|33 / 40|
+|余弹至少 3 发|54 / 69|49 / 63|
+|本队两版互为对手|15 / 36|21 / 36|
+
+最后一行与前两行重叠。路口版在低弹量样本中胜局较少，但不能仅凭分组推断低弹量是原因。十组中的主线进入两车后面对本队另一版 92 胜 / 187 次，面对另四个对手合计 330 胜 / 370 次，后续分开考察。
+
+## 母弹发射和安全引爆
+
+burst_audit.py 在相同的 1,000 局中复查主线 349 次拾取、348 次发射。322 次手动引爆，25 次到期，1 次碰撞。以炸点到爆炸当步最近对手的距离分组，小于 70 像素的 108 次取得 82 杀，其余 240 次取得 17 杀。分组是赛后分析，不能在发射时得知未来距离。候选沿用原来的手控弹驾驶、普通弹、护盾及物理参数。
+
+- window b4234598 在较长飞行时间检查多条预测路线，持有超过 48 步后开始放宽，120 步后恢复原射击条件。cross 905764d1 增加有限提前量和较短的交火间距。
+- fuseguard e5008b43 再检查可能在发射后 12 步内直接命中对手并炸伤自己的情况。远离目标的母弹临近到期时增加一次手动引爆选择，仍须通过原有碎片路线检查。
+- backoff 7ca01d5d 从 cross 另行加入主动远离自己的母弹。recall 8f4ca75c 对回飞母弹提前检查引爆，且采用更宽的贴身避让范围。开发时已经查看过部分留出案例，后两项只作回顾比较。
+
+从每次拾取后的第一帧重新决策，每个分支上限 300 步。另一辆本队坦克若仍在场，由固定主线实时反应，共 197 个片段。其他三席沿用公开动作。旧图中的片段胜负不能代替完整实战。dev 来自原 600 局，holdout 来自后 400 局。自身受击计入命中列表里含本人发射物的所有阵亡，包括同一步混合命中。等待中位数只计实际发射的片段。
+
+|分组|版本|发射|等待步数中位数|爆裂弹击杀|全部击杀|阵亡|其中自身受击|
+|---|---|---:|---:|---:|---:|---:|---:|
+|开发 196|主线|190|41|89|144|5|2|
+|开发 196|cross|185|58|116|165|7|3|
+|开发 196|fuseguard|184|57.5|118|168|6|3|
+|开发 196|backoff|185|58|115|167|5|5|
+|开发 196|recall|184|58.5|112|162|4|4|
+|留出 153|主线|151|45|65|101|3|1|
+|留出 153|cross|146|65|97|134|5|2|
+|留出 153|fuseguard|146|65|94|135|5|2|
+|留出 153|backoff|146|65|95|133|5|3|
+|留出 153|recall|146|66|95|132|6|4|
+
+fuseguard 在开发组 154 局中的 127 局、留出组 117 局中的 100 局提交过不同的控制。只看另一辆本队坦克仍能实时反应的片段，爆裂弹总击杀由 91 增至 113，两版所有武器对另一辆本队坦克的击杀都是 44 次。win-parry-b-01 第 35 局出现超时自炸，回飞版早爆仍未存活。win-quick-a-01 第 20 局回飞版避免了原本的贴身爆炸，但同组也引入其他自伤。保留失败数据，先用新地图验证 fuseguard。
+
+## 新图验收与分支
+
+- edge 换座单挑 52 比 48。两车不会进入新增逻辑，不能将差距归于策略。常规五车同图同座位只替换本队版本，候选 62 胜、主线 68 胜。只有候选赢 18 张，只有主线赢 24 张，共同获胜 44 张，都没赢 14 张。100 对中 89 对最先出现动作变化的是本队，11 对是其他席位。两版均进入最后两车 80 次。
+- fuseguard 初筛 10 比 13、12 比 9。另两组百图分别为 44 比 42、45 比 42。累计 89 比 84，相互击杀 82 比 75，总击杀 287 比 317。爆裂弹击杀 25 比 16。候选自杀 5 次，4 发反弹普通弹、1 次反射激光，主线自杀 1 次。200 局无任何席位超时或判负。trigger.py 从实际拾取后以相同公开观测重算，59 局候选拾取并使用过 76 枚爆裂弹，52 局出现过符合实际控制且与重算主线不同的动作。拿到的 59 局胜局 32 比 18，没拿到的 141 局 57 比 66。是否拿箱与存活时长相关，分组不能说明因果。
+- 以上 550 局和 4 局 2v2 镜像自测均通过公开回放复核。两份候选各用同版占两席，在 Python 3.12.4 按规则开启道具，种子 4399，各自运行一局，第 243 步结束，均无判负。团队每版 2 局，没有友伤击杀或判负。单独重放旧团队局第 883 步，新的发射检查能保护紧邻的队友。团队只做兼容性检查。
+- 两版均未达标，保留主线。源文件分别见 [掩体版 9ab3e32](https://github.com/Fantastical-e/TankArena/commit/9ab3e3298004cbb9b1fefe99ae33706dc0008a05) 和 [爆裂弹版 ef7ab2a](https://github.com/Fantastical-e/TankArena/commit/ef7ab2ae27b413d0ea1cc99281e4d957fe802916)。两份提交只包含本队的个人与团队策略。
+
+## 下一轮短场景
+
+sight、lock 在两组互换座位的短对局中均未减少阵亡。salvo 0533ab78 在初次接触时阵亡 16 比 19，后段 12 比 16。spread 在这两组为 14 比 19、13 比 16。两版都检查第一发尚未覆盖的走法，后者还鼓励追加射击。先在独立新图试仅调整预测的 salvo。
+
+front 829a4479 按公开地图、对方位置及可通行出口重估中立点的最短路，在安静时靠近常用出口。首箱场景 240 组中 237 组可比，预计领先占比由 33.21% 升至 36.80%。另筛 187 局本队两辆车进入残局的记录，有 138 局能从可能刷箱的窗口重新分支。互换座位后两套程序实时决策，至首个拾取、淘汰或 560 步为止。276 个分支中 96 个触发过新走法，双方拾取 84 比 82。只作筛查，起点和对手与完整比赛不同。
+
+复查团队时请把项目共享的 bots/team/_team_guard.py 放在脚本旁，再运行 build.py edge:team fuseguard:team、team_pair.py edge fuseguard、team_probe.py edge 和 team_probe.py fuseguard。
+
 ## 复查
 
 将本目录的脚本和公开表放在项目内 out/chatgpt-research/windows/close/。从仓库根目录运行，设置 PYTHONPATH 为项目根目录，PYTHONUTF8 为 1，使用 Python 3.12。先用项目的实验库拉取流程取得 lab-records。程序只用本队固定版本生成候选。以下命令不启动新比赛。
 
-    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub
+    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front
     python -B out/chatgpt-research/windows/close/test_close.py
     python -B out/chatgpt-research/windows/close/test_race.py
     python -B out/chatgpt-research/windows/close/test_shots.py
+    python -B out/chatgpt-research/windows/close/test_tactics.py
+    python -B out/chatgpt-research/windows/close/test_paths.py
     python -B out/chatgpt-research/windows/close/freeze.py
     python -B out/chatgpt-research/windows/close/results.py
     python -B out/chatgpt-research/windows/close/audit.py
@@ -125,5 +179,20 @@ contacts.py 用公开动作、出膛位置和逐步碰撞重新定位致命弹�
     python -B shot_check.py
     python -B duel.py rush 100 trap pin
     python -B duel.py late 100 trap pin
+    python -B finals.py
+    python -B burst_audit.py
+    python -B burst_react.py window cross --sample dev
+    python -B burst_react.py cross fuseguard --sample dev
+    python -B burst_react.py cross fuseguard --sample holdout
+    python -B burst_react.py backoff recall --sample dev
+    python -B burst_react.py backoff recall --sample holdout
+    python -B fuse_notes.py
+    python -B trigger.py fuseguard
+    python -B duel.py rush 100 sight lock
+    python -B duel.py late 100 sight lock
+    python -B duel.py rush 100 salvo spread
+    python -B duel.py late 100 salvo spread
+    python -B stage_check.py 240 front
+    python -B contest.py front
 
 只有同场两批各 100 局均领先、合计胜局至少是主线 1.5 倍，并同时通过单挑、常规五车配对、尾部延迟与异常复核，才考虑更新个人主线。

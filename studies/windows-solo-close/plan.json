@@ -127,5 +127,95 @@
       "B"
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-edge-paired-01 --seed win-close-017-edge-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/close/solo_edge.py --trusted-local --limit 200"
+  },
+  "win-fuseguard-scout-01": {
+    "hypothesis": "估计爆裂弹的多个拦截点，持有越久越放宽，短提前量配合缩短间距和贴身引爆保护。保留射击前的自身碎片检查。",
+    "sha": "e5008b43afaca9781785132fcc7df533947b1ff6b2095f020cf0a873c5225a9a",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-fuseguard-scout-01 --seed win-close-017-fuseguard-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_fuseguard.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-fuseguard-trial-01": {
+    "hypothesis": "估计爆裂弹的多个拦截点，持有越久越放宽，短提前量配合缩短间距和贴身引爆保护。保留射击前的自身碎片检查。",
+    "sha": "e5008b43afaca9781785132fcc7df533947b1ff6b2095f020cf0a873c5225a9a",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-fuseguard-trial-01 --seed win-close-017-fuseguard-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_fuseguard.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-fuseguard-a-01": {
+    "hypothesis": "小样本胜局 22 比 22，实际只发射 10 次爆裂弹。另取两组新图检验发射收益、触发频率、总胜局和自伤。",
+    "sha": "e5008b43afaca9781785132fcc7df533947b1ff6b2095f020cf0a873c5225a9a",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-fuseguard-a-01 --seed win-close-017-fuseguard-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_fuseguard.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-fuseguard-b-01": {
+    "hypothesis": "小样本胜局 22 比 22，实际只发射 10 次爆裂弹。另取两组新图检验发射收益、触发频率、总胜局和自伤。",
+    "sha": "e5008b43afaca9781785132fcc7df533947b1ff6b2095f020cf0a873c5225a9a",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-fuseguard-b-01 --seed win-close-017-fuseguard-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_fuseguard.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-salvo-a-01": {
+    "hypothesis": "首发后20步内，按已有来弹还未覆盖的走法选择续射方向。测近战普通弹击杀、空弹阵亡和胜局。",
+    "sha": "0533ab78c4deb55b75524cf674577cc6e1dfa5421262f1e46b1d945841ef789b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-salvo-a-01 --seed win-close-017-salvo-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_salvo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-salvo-b-01": {
+    "hypothesis": "首发后20步内，按已有来弹还未覆盖的走法选择续射方向。测近战普通弹击杀、空弹阵亡和胜局。",
+    "sha": "0533ab78c4deb55b75524cf674577cc6e1dfa5421262f1e46b1d945841ef789b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-salvo-b-01 --seed win-close-017-salvo-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_salvo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-front-scout-01": {
+    "hypothesis": "按公开公平点计分估算抵达优势，安静时提前靠近竞争路线最多的出口。测首箱、总拾取、进入最后两车和胜局。",
+    "sha": "829a44799d6b41d7626e0d6f86b8115ae59fe3beeb76321916bb5acefa6ed660",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-scout-01 --seed win-close-017-front-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_front.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-front-trial-01": {
+    "hypothesis": "按公开公平点计分估算抵达优势，安静时提前靠近竞争路线最多的出口。测首箱、总拾取、进入最后两车和胜局。",
+    "sha": "829a44799d6b41d7626e0d6f86b8115ae59fe3beeb76321916bb5acefa6ed660",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-trial-01 --seed win-close-017-front-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_front.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-edge-team-01": {
+    "hypothesis": "2v2 smoke for edge with guided launch guard, mirror only.",
+    "sha": "b809490803e00ca06fe5fe51e0ab090719268b286fe5b1089dc9bddf65d6dd01",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-edge-team-01 --seed win-edge-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/close/team_edge_guard.py --bot Red=out/chatgpt-research/windows/close/team_edge_guard.py --bot Blue=out/chatgpt-research/windows/close/team_edge_guard.py --bot Blue=out/chatgpt-research/windows/close/team_edge_guard.py --trusted-local --limit 2"
+  },
+  "win-fuseguard-team-01": {
+    "hypothesis": "2v2 smoke for fuseguard with guided launch guard, mirror only.",
+    "sha": "e4115e574aaec53b7b98ac1da94edfe7c15440d0a9fa4ca765f2d2a52a92e321",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-fuseguard-team-01 --seed win-fuseguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/close/team_fuseguard_guard.py --bot Red=out/chatgpt-research/windows/close/team_fuseguard_guard.py --bot Blue=out/chatgpt-research/windows/close/team_fuseguard_guard.py --bot Blue=out/chatgpt-research/windows/close/team_fuseguard_guard.py --trusted-local --limit 2"
   }
 }

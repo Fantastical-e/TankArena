@@ -415,6 +415,304 @@ hub_call='''        if (len(enemies) >= 2 and not shield and not obs["boxes"]
 variants['hub']=[(stage_marker,stage_marker+'\n        self.hub = self.access = None'),
                  (navmark,hub_fn+navmark),(edge_hook,hub_call+edge_hook)]
 
+fuse_hook='''                        if gap > 43:
+                            continue
+                        space = distance((x, y), plan.path[min(step, DODGE_TICKS)])'''
+fuse_filter='''                        if gap > 43:
+                            continue
+                        # Prefer approaches that survive a stop or a change in drive.
+                        # Relax the test with age so the weapon cannot lock our gun.
+                        if self.age < 120 and not shield:
+                            support = 0.0
+                            for alternative in enemy.branches:
+                                q = alternative.path[step]
+                                if hypot(q[0] - x, q[1] - y) <= 49:
+                                    support += alternative.weight
+                            gate = 42 - min(20, step * 0.43) + max(0, self.age - 48) * 0.31
+                            if gap > gate or (step > 23 and support < 0.60 and self.age < 64):
+                                continue
+                        space = distance((x, y), plan.path[min(step, DODGE_TICKS)])'''
+fuse_track='''        if kind == "burst":
+            if self.burst_at is None:
+                self.burst_at = tick
+            self.burst.age = tick - self.burst_at
+        else:
+            self.burst_at = None
+'''
+fuse_init='''        self.burst = Burst(p, self.gunnery)'''
+fuse_item='''        kind = me["item"]
+        if enemies:'''
+fuse_changes=[(fuse_init,fuse_init+'\n        self.burst_at = None'),
+    (fuse_item,'        kind = me["item"]\n'+fuse_track+'        if enemies:'),
+    ('        self.p, self.gun = p, gun\n','        self.p, self.gun = p, gun\n        self.age = 0\n'),
+    (fuse_hook,fuse_filter)]
+variants['window']=fuse_changes
+spacing_hook='''            if me["item"] in ("laser", "burst"):
+                spacing = 148'''
+burst_spacing='''            if me["item"] == "laser":
+                spacing = 148
+            elif me["item"] == "burst":
+                spacing = 112 if exposed else 98'''
+aim_hook='''                aim = bearing(pose, target.pose)
+            elif kind == "guided" and not guided and not burst:'''
+cross_aim='''                # A short lead keeps the first line useful when the carrier
+                # is crossing a corridor. Avoid leading into a wall.
+                p = self.p
+                steps = min(14, max(1, round((distance(pose, target.pose) - p.muzzle_offset) / p.burst_step * 0.49)))
+                lead = target.branches[0].path[steps]
+                if p.maze.clear(*pose[:2], *lead[:2], p.burst_radius):
+                    aim = bearing(pose, lead)
+                else:
+                    aim = bearing(pose, target.pose)
+            elif kind == "guided" and not guided and not burst:'''
+variants['cross']=fuse_changes+[(spacing_hook,burst_spacing),(aim_hook,cross_aim)]
+
+protect_hook='''            if reward > 14 and plan.rank(shield, reward) > choice[0]:
+                choice = plan.rank(shield, reward), plan, True'''
+protect_check='''            if reward > 14 and plan.rank(shield, reward) > choice[0]:
+                if shield < 12 and any(distance(pose, e.pose) < 116 for e in enemies):
+                    unsafe = False
+                    for first in p.legs(muzzle, v, 12, p.burst_radius, 0, p.burst_bounces):
+                        for opponent in enemies:
+                            if distance(pose, opponent.pose) > 125:
+                                continue
+                            for branch in opponent.branches[:2]:
+                                t = self.gun.hit_time(first, branch.path, p.radius + p.burst_radius)
+                                if t == float("inf"):
+                                    continue
+                                when = impact_tick(t)
+                                contact = (first.x + (t - first.start) * first.vx,
+                                           first.y + (t - first.start) * first.vy)
+                                if shield <= when and distance(contact, plan.path[when]) < 64:
+                                    unsafe = True
+                                    break
+                            if unsafe:
+                                break
+                        if unsafe:
+                            break
+                    if unsafe:
+                        continue
+                choice = plan.rank(shield, reward), plan, True'''
+release_hook='''        discard = own > 155 and shot["life_ticks"] < p.burst_life - 32'''
+release_check=release_hook+'''
+        # End a missed pass before the parent can expire in our corridor.
+        # As with every manual detonation, the full fragment test below is mandatory.
+        if 1 < shot["life_ticks"] <= 36 and own > 92 and nearest > 88:
+            discard = True'''
+variants['fuseguard']=variants['cross']+[(protect_hook,protect_check),(release_hook,release_check)]
+
+mother_hook='''            if shot["owner_id"] != self.seat or shot["life_ticks"] < 44:
+                for step in (4, 10, 18):'''
+mother_escape='''            if shot["owner_id"] == self.seat and shot["life_ticks"] >= 44:
+                # Do not follow the parent into its own near-field fragments.
+                for step in (8, 16):
+                    gap = hypot(path[step][0] - x - step * shot["vx"] / self.p.rate,
+                                path[step][1] - y - step * shot["vy"] / self.p.rate)
+                    soft += 0.54 * max(0, 104 - gap)
+            else:
+                for step in (4, 10, 18):'''
+variants['backoff']=variants['cross']+[(mother_hook,mother_escape)]
+recall_marker='''        # Let the parent close the gap while it still has a clear approach.'''
+recall_pre='''        own = distance(point, best.path[0])
+        returning = False
+        if (shot["bounces"] and 1 < shot["life_ticks"] < 69
+                and own > 136 and nearest > 88):
+            dx, dy = best.path[0][0] - point[0], best.path[0][1] - point[1]
+            returning = dx * shot["vx"] + dy * shot["vy"] > 0.46 * own * p.burst_step * p.rate
+'''
+variants['recall']=variants['backoff']+[
+    (protect_hook,protect_check.replace('plan.path[when]) < 64','plan.path[when]) < 84')),
+    (recall_marker,recall_pre+recall_marker),
+    ('        if 55 < nearest < 300 and shot["life_ticks"] > 3:',
+     '        if not returning and 55 < nearest < 300 and shot["life_ticks"] > 3:'),
+    ('''        own = distance(point, best.path[0])
+        # Allow one more''','''        # Allow one more'''),
+    ('        if (nearest > 84 and own > 100 and shot["life_ticks"] > 38',
+     '        if (not returning and nearest > 84 and own > 100 and shot["life_ticks"] > 38'),
+    (release_hook,release_check.replace('discard = own > 155 and shot["life_ticks"] < p.burst_life - 32',
+        'discard = returning or (own > 155 and shot["life_ticks"] < p.burst_life - 32)'))]
+
+sight_fn='''    def sight(self, plans, me, enemy, deadline):
+        """Set up the next shot while releasing the trigger or turning to aim."""
+        best = plans[0]
+        p = self.p
+        origin, target = best.path[0], enemy.pose
+        gap = distance(origin, target)
+        if (gap > 132 or gap < 30 or enemy.shield > 12 or
+                abs(angle_error(origin[2], bearing(origin, target))) > 0.78 or
+                not p.maze.clear(*origin[:2], *target[:2], p.bullet_radius)):
+            return best
+        shield = me["shield_ticks"]
+        radius = p.radius + p.bullet_radius
+        if not best.rank(shield)[0] or perf_counter() >= deadline:
+            return best
+        # Keep the target's measured movement for two steps. After our
+        # hypothetical next trigger pull it may stop, reverse or turn.
+        tr = enemy.track
+        paths = [p.path(target, (tr.drive, tr.turn), 30, p.radius, (2, c))
+                 for c in ((0, 0), (-1, 0), (1, 0), (-1, -1), (1, 1), (-1, 1), (1, -1))]
+        selected, score = best, best.rank(shield)
+        near = paths[0][2]
+        for plan in distinct_controls(plans):
+            if perf_counter() >= deadline:
+                break
+            if plan.rank(shield) < best.rank(shield, -31):
+                break
+            if plan.exposure.margin > best.exposure.margin + 0.5:
+                continue
+            first = plan.path[1]
+            aim = bearing(first, near)
+            reward = 0.0
+            for turn in (0, -1, 1):
+                if perf_counter() >= deadline:
+                    break
+                q = p.step(first, (plan.control[0], turn), p.radius)
+                if abs(angle_error(q[2], aim)) > 0.57:
+                    continue
+                start = p.muzzle(q, p.bullet_radius)
+                if start is None:
+                    continue
+                vel = p.bullet_step * cos(q[2]), p.bullet_step * sin(q[2])
+                leg = next(iter(p.legs(start, vel, 29, p.bullet_radius, 0, p.bullet_bounces)), None)
+                if leg is None:
+                    continue
+                hits = sum(self.gunnery.hit_time(leg, path, radius, 1) < 21 for path in paths)
+                reward = max(reward, (0, 0, 1, 3, 6, 12, 21, 31)[hits])
+                if hits == 7:
+                    break
+            rank = plan.rank(shield, reward)
+            if rank > score:
+                selected, score = plan, rank
+        if selected is not best:
+            selected.max_hold = 1
+        return selected
+
+'''
+sight_call='''        if (not fire and not guided and not burst and not kind and enemies
+                and me["ammo"] and route.purpose not in ("box", "evade")
+                and not hazards.guided and not hazards.bursts and not hazards.beams):
+            best = self.sight(plans, me, enemies[0], min(deadline, perf_counter() + 0.003))
+'''
+decision_hook='    def decide(self, obs):'
+variants['sight']=[(decision_hook,sight_fn+decision_hook),(fire,sight_call+fire)]
+variants['lock']=variants['sight']+check_replies(pin)
+
+front_fn='''    def station_route(self, pose, enemies, tick):
+        """Wait near the exit serving the most evenly contested routes."""
+        maze = self.maze
+        center = maze.cell(*pose[:2])
+        if tick >= self.review_at or self.station is None:
+            cutoff = perf_counter() + 0.0028
+            self.review_at = tick + 26
+            home = maze.distances[center]
+            rivals = [maze.distances[maze.cell(*e.pose[:2])] for e in enemies]
+            sites = []
+            for i, links in enumerate(maze.links):
+                if len(links) < 2:
+                    continue
+                r = sorted(other[i] for other in rivals)
+                if not r[0]:
+                    continue
+                sites.append((i, r[0], r[1] if len(r) > 1 else 1000, r[-1]))
+            # Recalculate the public neutral-site ranking for each reachable
+            # junction. Use a coarse estimate, not a future drop or a seed.
+            candidates = sorted((d, node) for node, d in enumerate(home)
+                                if node == center or d <= 3 and len(maze.links[node]) > 1
+                                and min(o[node] for o in rivals) >= 2)
+            best, quality = pose[:2], -float("inf")
+            for travel, node in candidates:
+                if perf_counter() >= cutoff:
+                    break
+                scores = []
+                ours = maze.distances[node]
+                for i, first, second, far in sites:
+                    d = ours[i]
+                    if not d:
+                        continue
+                    gap = first - d if d <= first else min(second, d) - first
+                    low = min(d, first)
+                    cost = 60 * gap + 40 * (low <= 1) + 9 * (max(far, d) - low)
+                    scores.append((cost, i, first - d))
+                if not scores:
+                    continue
+                scores.sort()
+                bound = scores[0][0] + 30
+                span = min(len(scores), max(4, len(scores) // 5))
+                while span < len(scores) and scores[span][0] <= bound:
+                    span += 1
+                exits = {neighbor: 0.0 for neighbor in maze.links[node]}
+                value = 0.0
+                for _, i, margin in scores[:span]:
+                    value += 0.95 if margin > 0 else 0.33 if margin == 0 else 0.05 if margin == -1 else 0
+                    if abs(margin) > 1:
+                        continue
+                    for neighbor in exits:
+                        if maze.distances[neighbor][i] < ours[i]:
+                            exits[neighbor] += (0.4 if margin == 0 else 0.09) / (1 + 0.08 * ours[i])
+                if not exits:
+                    continue
+                side = max(exits, key=exits.get)
+                x, y = maze.centers[node]
+                a, b = maze.centers[side]
+                # Keep a buffer for braking before crossing into the next cell.
+                point = (x + 0.35 * (a - x), y + 0.35 * (b - y))
+                value = ((value + exits[side]) / span - 0.021 * travel
+                         - 0.0018 * self.danger(point, enemies) + 0.006 * min(3, len(exits)))
+                if value > quality:
+                    best, quality = point, value
+            self.station = best
+        return Route(self.waypoint(pose, self.station, enemies), "stage", 1.21)
+
+'''
+front_call=station_call.replace('len(enemies) >= 2 and not direct','not direct')
+variants['front']=[(interval,interval+timers),(stage_marker,stage_marker+'\n'+stage_start.rstrip()),
+                   (navmark,front_fn+navmark),(directmark,directmark+'\n'+front_call.rstrip())]
+
+salvo_method='''    def surviving_paths(self, obs, origin, enemy, deadline):
+        """Find drive choices still open after our most recent ordinary shot."""
+        tr, p = enemy.track, self.p
+        if (tr.shield or tr.guiding or distance(origin, enemy.pose) > 150
+                or perf_counter() >= deadline
+                or not p.maze.clear(*origin[:2], *enemy.pose[:2], p.bullet_radius)):
+            return None
+        trials = Enemy(enemy.seat, tr)
+        options = ((0, 0), (1, 0), (-1, 0), (1, -1), (-1, -1), (1, 1), (-1, 1))
+        for m, s in sorted(options, key=lambda c: (c[0] != tr.drive, c[1] != tr.turn)):
+            path = p.path(enemy.pose, (m, s), SHOT_TICKS + 8, p.radius, (10, (m, 0)))
+            trials.branches.append(Hypothesis(1.0, path))
+        covered = self.existing_coverage(obs, origin, [trials], deadline)
+        if perf_counter() >= deadline:
+            return None
+        safe = [b for idx, b in enumerate(trials.branches)
+                if covered.get((enemy.seat, idx), 99) > 23]
+        if not safe or len(safe) == len(options):
+            return None
+        # Preserve a mixture of nominal movement and immediate evasions.
+        lead = len(safe)
+        for j, b in enumerate(safe):
+            b.weight = 0.71 / lead + (0.09 if j == 0 else 0.0)
+        safe.extend(Hypothesis(b.weight * 0.20, b.path) for b in enemy.branches)
+        return safe
+
+'''
+salvo_predict='''            self.opponents.predict(enemies, self.target, start + PREDICT_TIME)'''
+salvo_probe='''            if (kind is None and me["ammo"] and me["active_projectiles"]
+                    and 0 < tick - self.last_fire <= 20 and not guided and not burst):
+                escape = self.gunnery.surviving_paths(
+                    obs, pose, target, min(start + AIM_TIME, perf_counter() + 0.0018))
+                if escape:
+                    target.branches = escape
+                    self.gunnery.refresh_at = 0
+'''
+variants['salvo']=[(reflex_hook,salvo_method+reflex_hook),
+                   (salvo_predict,salvo_predict+'\n'+salvo_probe.rstrip())]
+salvo_rating='''            if (not laser and gap < 145 and len(enemies[0].branches) > 5
+                    and 0 < obs["tick"] - self.last_fire < 15 and me["ammo"] >= 3
+                    and rating.value > 0.27):
+                benefit += min(16, 23 * rating.value)
+'''
+variants['spread']=variants['salvo']+[(score_hook,salvo_rating+score_hook)]
+
 if __name__=='__main__':
     for arg in sys.argv[1:] or ['turnexit']:
         name,_,mode=arg.partition(':')
