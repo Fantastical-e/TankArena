@@ -54,13 +54,33 @@ contacts.py 用公开动作、出膛位置和逐步碰撞重新定位致命弹�
 
 **提前占位 a7abc962** 仅在至少三车存活、没有直接射界、没有护盾和待用武器时尝试。预计最早刷箱前 115 步，按公开迷宫的最短路估计公平候选区域，每 24 步重新选一次有利的通路。只使用当前公开信息。首箱前的 120 个旧片段中，有 119 组双方都有可比的位置池，主线在池中处于领先的比例均值为 31.83%，候选为 35.11%。领先比例改善 33 组、降低 22 组。两版各阵亡一次，分别击杀 51 和 57 辆。实际箱子位置和对手的实时应对仍需新图验证。
 
+占位两组同场 10 比 11、10 比 10，拾取 51 比 52。候选近距直击 24 杀 4 次阵亡，主线 13 杀 10 次阵亡，但恰剩三车时阵亡 14 比 8，进入最后两车 26 比 31，直接击杀 18 比 21。50 局无技术异常，回放核验通过。暂不晋级。
+
+## 普通弹与可躲开的方向
+
+历史主线 600 局中，空弹 34,392 / 1,307,991 步，186 次普通弹阵亡有 33 次在空弹时。近战环境可能同时导致耗弹和阵亡。从 24,262 发普通弹中选出 10,260 发有 215 像素内可见目标且角度吻合的射击。其他车的公开动作用于离线回推路径。排除无法完整观察的 422 条。假设对手沿用当前运动 1 步，再选择前进、倒车各配三种转向或停下，统计这 7 种走法中能躲开首段射线的个数。旧预测路径用固定权重近似。轨迹相交只是几何量，拦截和护盾也影响实际击杀。
+
+[分组表](shot-bins.csv) 以 parry、spacing 为开发组。独立的 quick 中，0–1 种能躲开时实际轨迹相交 42 / 92 次，2–3 种为 71 / 880，4–7 种为 24 / 2392。另用 180 发近距击杀交叉验证，15 发在筛选范围外，其余全部测到相交。128 发与实际物理步一致，37 发早一步。坦克本步移动后若在弹头起点重叠，连续扫掠时间落在上一步末端。此处只按是否相交计数。
+
+节弹版 trap 6d6732d2 在有弹在场或余弹较少时折减容易躲过的射击。pin 683be43b 还奖励近身难以躲开的出手。两版只在一次观测内部复用反应路径。duel.py 从 duel10 的前 100 局分别取首次 185 像素内直视、超过 300 步后首次 180 像素内直视的无箱场景，实时对打并互换座位，各至多 165 步。场景可能重叠，分开报告。每格先列候选，后列主线。
+
+|候选|场景|分支|阵亡|发射|空弹步数|
+|---|---|---:|---:|---:|---:|
+|trap|初次接触|200|15 / 14|1039 / 1085|540 / 601|
+|trap|300 步后|168|10 / 9|429 / 441|1505 / 1616|
+|pin|初次接触|200|15 / 15|1076 / 1073|701 / 639|
+|pin|300 步后|168|10 / 10|447 / 455|1682 / 1616|
+
+仅节弹版两组都减少空弹时间，阵亡数各多一次，先用小样本新图检查。
+
 ## 复查
 
 将本目录的脚本和公开表放在项目内 out/chatgpt-research/windows/close/。从仓库根目录运行，设置 PYTHONPATH 为项目根目录，PYTHONUTF8 为 1，使用 Python 3.12。先用项目的实验库拉取流程取得 lab-records。程序只用本队固定版本生成候选。以下命令不启动新比赛。
 
-    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station
+    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin
     python -B out/chatgpt-research/windows/close/test_close.py
     python -B out/chatgpt-research/windows/close/test_race.py
+    python -B out/chatgpt-research/windows/close/test_shots.py
     python -B out/chatgpt-research/windows/close/freeze.py
     python -B out/chatgpt-research/windows/close/results.py
     python -B out/chatgpt-research/windows/close/audit.py
@@ -79,5 +99,9 @@ contacts.py 用公开动作、出膛位置和逐步碰撞重新定位致命弹�
     python -B route_check.py 300 gate look
     python -B race.py gate --count 200
     python -B stage_check.py 120 station
+    python -B shots.py
+    python -B shot_check.py
+    python -B duel.py rush 100 trap pin
+    python -B duel.py late 100 trap pin
 
 只有同场两批各 100 局均领先、合计胜局至少是主线 1.5 倍，并同时通过单挑、常规五车配对、尾部延迟与异常复核，才考虑更新个人主线。

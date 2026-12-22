@@ -54,5 +54,23 @@
       ""
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-station-trial-01 --seed win-close-017-station-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_station.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-trap-scout-01": {
+    "hypothesis": "普通弹仅复射或剩余不多时检查七种反应路线，减少容易被避开的远射，保留近身出手。",
+    "sha": "6d6732d2459fbb127d14db5769b4f6b6aacf2dfd74993b01361ccecd2c848a32",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-trap-scout-01 --seed win-close-017-trap-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_trap.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-trap-trial-01": {
+    "hypothesis": "普通弹仅复射或剩余不多时检查七种反应路线，减少容易被避开的远射，保留近身出手。",
+    "sha": "6d6732d2459fbb127d14db5769b4f6b6aacf2dfd74993b01361ccecd2c848a32",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-trap-trial-01 --seed win-close-017-trap-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_trap.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
   }
 }

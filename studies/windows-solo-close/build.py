@@ -245,6 +245,78 @@ timers='''
 variants['station']=[(interval,interval+timers),(stage_marker,stage_marker+'\n'+stage_start.rstrip()),
                      (navmark,stage_fn+navmark),(directmark,directmark+'\n'+station_call.rstrip())]
 
+reflex_method='''    def replies(self, pose, enemies, moves, deadline):
+        """Count simple evasions of a direct shot after one reaction tick."""
+        p = self.p
+        if perf_counter() >= deadline:
+            return None
+        x, y, angle = pose
+        target, cost = None, float("inf")
+        for enemy in enemies:
+            gap = distance(pose, enemy.pose)
+            if gap > 215:
+                continue
+            error = angle_error(angle, bearing(pose, enemy.pose))
+            if abs(error) > 0.55:
+                continue
+            value = gap * (1 + 1.6 * abs(sin(error)))
+            if value < cost and p.maze.clear(x, y, *enemy.pose[:2], 0):
+                target, cost = enemy, value
+        if target is None:
+            return None
+        ray = self.ray(pose, False)
+        if not ray:
+            return None
+        leg = ray[0]
+        gap = distance(pose, target.pose)
+        if gap > leg.end * p.bullet_step + p.muzzle_offset + 28:
+            return None
+        paths = moves.get(target.seat)
+        if paths is None:
+            t = target.track
+            paths = []
+            for m, s in ((-1, -1), (-1, 0), (-1, 1), (0, 0), (1, -1), (1, 0), (1, 1)):
+                if perf_counter() >= deadline:
+                    return None
+                paths.append(p.path(target.pose, (t.drive, t.turn), SHOT_TICKS, p.radius,
+                                    (1, (m, s))))
+            moves[target.seat] = paths
+        radius = p.radius + p.bullet_radius
+        escape = sum(self.hit_time(leg, path, radius) == float("inf") for path in paths)
+        return escape, gap
+
+'''
+reflex_hook='    def existing_coverage(self, obs, origin, enemies, deadline):'
+score_hook='''            if benefit <= 0:
+                continue
+            risk = plan.exposure'''
+react='''            if (not laser and not shield and gap <= 215 and benefit > 0
+                    and (me["active_projectiles"] or me["ammo"] <= 4)):
+                response = self.gunnery.replies(pose, enemies, replies, deadline)
+                if response is not None:
+                    escape, reach = response
+                    # Preserve pressure, especially when our magazine is full.
+                    if escape >= 3 and (reach >= 80 or rating.urgent < 0.52):
+                        scale = 0.45 if me["ammo"] >= 6 else 1 if me["ammo"] <= 3 else 0.75
+                        benefit -= min(32, (escape - 2) * 9) * scale
+'''
+pin='''            if not laser and gap <= 215 and benefit > -5:
+                response = self.gunnery.replies(pose, enemies, replies, deadline)
+                if response is not None:
+                    escape, reach = response
+                    if escape <= 1 and reach <= 139:
+                        benefit += 24 if not escape else 11
+                    elif (escape >= 4 and reach > 88 and me["active_projectiles"]
+                          and me["ammo"] <= 5 and not shield):
+                        benefit -= min(22, 7 * (escape - 3))
+'''
+def check_replies(tactic):
+    return [(reflex_hook,reflex_method+reflex_hook),
+            ('        coverage = {}','        replies = {}\n        coverage = {}'),
+            (score_hook,tactic+score_hook)]
+variants['trap']=check_replies(react)
+variants['pin']=check_replies(pin)
+
 if __name__=='__main__':
     for arg in sys.argv[1:] or ['turnexit']:
         name,_,mode=arg.partition(':')
