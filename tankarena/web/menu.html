@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/lobby.css">
 <title>主菜单 · TankArena</title>
 </head>
 <body class="menu-view">
 <main class="title-screen">
-<div class="menu-audio-bar" id="menu-audio-slot"></div>
+<header class="hangar-bar">
+  <div class="hangar-mark"><i></i> TANKARENA <b>V0.17</b></div>
+  <div id="menu-audio-slot"></div>
+</header>
 <div class="title-content">
 <h1 class="game-title" aria-label="TankArena"><span aria-hidden="true">TANK</span><span aria-hidden="true">ARENA</span></h1>
 <nav class="title-menu-grid" aria-label="主菜单入口">
@@ -18,8 +22,36 @@
 <button class="menu-tile" id="team-battle" type="button" disabled><span class="menu-art-text">阵营对战</span></button>
 <a class="menu-tile" href="/analytics"><span class="menu-art-text">数据中心</span></a>
 </nav>
+<p id="availability" class="availability"></p>
 <p class="menu-error" id="match-error" role="status" hidden></p>
 </div>
+<section class="scout" aria-label="战场精选">
+  <header class="scout-top"><strong>战场精选</strong>
+    <div class="sources" aria-label="战绩来源" role="group">
+      <button data-db="main" aria-pressed="true">正式库</button>
+      <button data-db="lab" aria-pressed="false">实验库</button>
+    </div>
+  </header>
+  <div class="scout-tabs" role="group" aria-label="精选方式">
+    <button data-kind="recent" aria-pressed="true">最近击杀</button>
+    <button data-kind="bank" aria-pressed="false">多次反弹</button>
+    <button data-kind="range" aria-pressed="false">远距击杀</button>
+  </div>
+  <div class="map-shell">
+    <canvas width="1120" height="640" id="scout-map" aria-label="地图与击杀位置"></canvas>
+    <div id="scout-empty" role="status">读取战绩中…</div>
+  </div>
+  <div class="play-strip">
+    <div id="moment" aria-live="polite"><div id="duel"></div><div id="details"></div></div>
+    <a id="play-clip" hidden>▶ 回放</a>
+  </div>
+  <div class="scout-foot">
+    <a id="archive-jump" href="/archive">对局档案 ↗</a>
+    <div class="paging"><button id="clip-prev" aria-label="上一个击杀">←</button>
+      <span id="clip-count">0 / 0</span><button id="clip-next" aria-label="下一个击杀">→</button></div>
+  </div>
+</section>
+<footer class="lobby-footer"><span>迷宫竞技场　 /　60 Hz</span><span>1120 × 640</span></footer>
 </main>
 <div class="team-modal-backdrop" id="team-modal" hidden>
 <div class="team-modal" role="dialog" aria-modal="true" aria-labelledby="team-modal-title">
@@ -64,4 +96,5 @@
 </div>
 <script type="application/json" id="initial">__INITIAL_STATE__</script>
 <script type="module" src="/menu.js"></script>
+<script type="module" src="/highlights.js"></script>
 </body></html>

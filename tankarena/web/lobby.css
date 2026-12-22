@@ -1,0 +1,78 @@
+/* Match lobby. Keep the title and team configuration controls usable without artwork. */
+.menu-view .title-screen {
+  --flare:#ff803e;
+  background:
+    linear-gradient(105deg,#151b18ef 18%,#121916b0),
+    repeating-linear-gradient(32deg,#42574d 0 1px,transparent 1px 48px),
+    repeating-linear-gradient(122deg,#42574d 0 1px,#25332e 1px 48px);
+  display:grid; grid-template-columns:minmax(0, .92fr) minmax(0, 1.08fr);
+  grid-template-rows:auto 1fr auto; align-items:center; justify-items:stretch;
+  padding:22px max(5.8vw,(100vw - 1480px)/2) 18px;
+  gap:clamp(22px,4vh,60px) 6vw;
+}
+.menu-view .title-screen::before {inset:0; width:auto; height:auto; background:radial-gradient(ellipse at 10% 50%,#9c58231f,transparent 60%); transform:none; pointer-events:none}
+.menu-view .title-screen::after {display:none}
+.hangar-bar,.lobby-footer,.scout-top,.scout-foot,.play-strip {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+}
+.hangar-bar,.lobby-footer {grid-column:1/-1}
+.hangar-bar {padding-bottom:18px; border-bottom:1px solid #f9ebd725}
+.hangar-mark {display:flex; align-items:center; gap:12px; font:bold 17px/1.2 "Arial Black",sans-serif; letter-spacing:.12em}
+.hangar-mark i {width:28px; height:21px; transform:skew(-22deg); background:repeating-linear-gradient(90deg,var(--flare) 0 7px,transparent 7px 10px)}
+.hangar-mark b {font:12px monospace; color:#b5c7bc; letter-spacing:.04em}
+.menu-view .title-content {width:100%; padding:4px 0 0}
+.menu-view .game-title {font-size:clamp(80px,min(11.6vw,22vh),186px); margin:0; letter-spacing:-.015em}
+.menu-view .title-menu-grid {margin:clamp(25px,5vh,48px) 0 0; gap:13px; padding:0 6px}
+.menu-view .menu-tile {min-height:68px; padding:12px 8px; background-color:#26332d}
+.menu-view .menu-tile-primary {background:var(--flare)}
+.menu-view .menu-art-text {font-size:clamp(18px,2vw,32px)}
+.availability {color:#c1cabf; margin:18px 0 0; font-size:13px; line-height:1.6}
+.scout {min-width:0; padding:clamp(16px,2vw,30px); background:#101b18; color:#f6f0df; border:1px solid #53655c; box-shadow:0 24px 64px #080e0b57; border-radius:16px}
+.scout-top strong {font-size:clamp(21px,2vw,30px); letter-spacing:.05em}
+.scout button,.scout a {font:inherit; color:inherit; text-decoration:none; cursor:pointer; border:none; background:none; padding:0; min-height:0; min-width:0; border-radius:5px; box-shadow:none; transition:background .16s,color .16s}
+.scout button:focus-visible,.scout a:focus-visible {outline:3px solid var(--flare); outline-offset:2px}
+.sources,.scout-tabs,.paging {display:flex;align-items:center}
+.sources {background:#25362f;padding:4px;border-radius:8px}
+.sources button {padding:7px 13px;color:#c0cfc2;font-size:14px;font-weight:600}
+.sources button[aria-pressed=true] {color:#17241f; background:#e3e9d9}
+.scout-tabs {gap:22px; margin:15px 0; font-size:14px}
+.scout-tabs button {border-radius:0;padding:7px 0;color:#b0c1b6;border-bottom:2px solid transparent}
+.scout-tabs button[aria-pressed=true] {border-color:var(--flare);color:var(--flare)}
+.map-shell {position:relative;overflow:hidden; border-radius:6px; background:#203b33}
+#scout-map {display:block; width:100%; height:auto; aspect-ratio:7/4}
+#scout-empty {position:absolute;inset:0;display:grid;place-items:center;color:#d1e6d3;font-size:15px}
+.scout [hidden] {display:none!important}
+.play-strip {padding:18px 0; border-bottom:1px solid #ffffff24}
+#moment {min-width:0}
+#duel {font-size:clamp(16px,1.5vw,22px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#details {color:#a7c3b4;font-size:14px;margin-top:5px;font-variant-numeric:tabular-nums}
+#play-clip {background:var(--flare);padding:12px 17px;color:#14211a;white-space:nowrap;font-weight:800}
+#play-clip:hover {background:#ffac76}
+.scout-foot {margin-top:15px;font-size:14px;color:#bcd0c2}
+.paging {gap:9px;font:14px monospace}
+.paging button {border:1px solid #53665a; width:35px; height:32px;font-size:18px}
+.paging button:not(:disabled):hover {background:#355246}
+.scout button:not(:disabled):hover,#archive-jump:hover {text-decoration:underline}
+.paging button:disabled {opacity:.4;cursor:default}
+.lobby-footer {font:12px monospace; letter-spacing:.1em; color:#a7b3a9}
+@media(max-width:880px) {
+  .menu-view .title-screen {grid-template-columns:1fr;gap:26px;padding:18px max(20px,calc((100vw - 590px)/2));overflow:visible}
+  .menu-view .game-title {font-size:clamp(50px,12vw,89px);display:flex;gap:.1em;transform:skew(-7deg)}
+  .menu-view .game-title span + span {margin:0}
+  .menu-view .title-menu-grid {width:100%;margin-top:24px}
+  .menu-view .menu-tile {min-height:58px}
+  .scout-tabs {gap:16px}
+  .sources button {padding:6px 9px}
+  .hangar-mark {font-size:13px;gap:7px}
+  .scout-foot {font-size:12px}
+}
+@media(max-width:480px){
+  .menu-view .title-screen {padding:15px;gap:20px}
+  .menu-view .game-title {font-size:11.6vw}
+  .hangar-mark b {display:none}
+  .scout {padding:13px}
+  .scout-top strong {font-size:18px}
+  .scout-tabs {margin:10px 0}
+  #details {font-size:12px}
+  #play-clip {padding:10px}
+}

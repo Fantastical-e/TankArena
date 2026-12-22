@@ -15,6 +15,7 @@ from sys import platform
 from time import perf_counter, sleep
 from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
+from .review import ReviewCache, highlights
 
 from . import __version__
 from .analytics import ArenaTopology, CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS, classify_cause, classify_terrain
@@ -108,6 +109,8 @@ def render_site_header(route, lab=False):
 ASSETS = {
     "/tank_render.js": TANK_SCRIPT,
     "/style.css": UI / "style.css",
+    "/lobby.css": UI / "lobby.css",
+    "/highlights.js": UI / "highlights.js",
     "/shared.js": UI / "shared.js",
     "/audio.js": UI / "audio.js",
     "/menu.js": UI / "menu.js",
@@ -635,12 +638,14 @@ class LocalServer(ThreadingHTTPServer):
         self.active = None
         self.match_lock = Lock()
         self.sync_lock = Lock()
+        self.review_cache = ReviewCache()
         self.trusted_local = trusted_local
         self.strategy_root = strategy_root
         super().__init__(address, LocalHandler)
 
     def server_close(self):
         try:
+            self.review_cache.close()
             self.history.close()
             self.lab_history.close()
         finally:
@@ -827,6 +832,16 @@ class LocalHandler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         series_id = query.get("id", [""])[0]
+        self.review_key = None
+        if url.path in ("/analytics", "/profile", "/diagnostics", "/api/highlights",
+                        "/api/analytics", "/api/replay"):
+            key, hit = self.server.review_cache.lookup(
+                self.history.path, self.path, "gzip" in self.headers.get("Accept-Encoding", "").lower())
+            if hit is not None:
+                body, mime, encoding = hit
+                self.send_data(body, mime, encoding=encoding)
+                return
+            self.review_key = key
         if url.path == "/database":
             self.send_response(302)
             self.send_header("Location", "/analytics?db=lab" if self.in_lab else "/analytics")
@@ -838,6 +853,8 @@ class LocalHandler(BaseHTTPRequestHandler):
             file = ASSETS[url.path]
             mime = "text/css" if file.suffix == ".css" else "text/javascript"
             self.send_data(file.read_bytes(), mime)
+        elif url.path == "/api/highlights":
+            self.send_json(highlights(self.history, query.get("kind", ["recent"])[0]), compress=True)
         elif url.path == "/api/summary":
             summary = self.history.summary(series_id)
             if summary is None:
@@ -1016,6 +1033,12 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.send_data(page.encode("utf-8"), "text/html")
 
     def send_data(self, body, mime, status=200, *, filename=None, encoding=None):
+        key = getattr(self, "review_key", None)
+        self.review_key = None
+        if key and status == 200 and mime in ("text/html", "application/json"):
+            if key[-1] and not encoding and len(body) > 4096:
+                body, encoding = gzip.compress(body, compresslevel=3), "gzip"
+            self.server.review_cache.save(key, body, mime, encoding)
         self.send_response(status)
         self.send_header("Content-Type", mime if filename else mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
