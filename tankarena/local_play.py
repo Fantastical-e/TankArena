@@ -1047,8 +1047,12 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            # A new filter selection cancels the previous browser request.
+            self.close_connection = True
 
     def send_json(self, value, status=200, *, compress=False):
         raw = dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
