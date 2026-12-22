@@ -317,6 +317,104 @@ def check_replies(tactic):
 variants['trap']=check_replies(react)
 variants['pin']=check_replies(pin)
 
+edge_fn='''    def screen(self, pose, enemies):
+        """In a free-for-all, leave one open exit and fight near cover."""
+        maze = self.maze
+        here = maze.cell(*pose[:2])
+        rivals = [(e, maze.distances[maze.cell(*e.pose[:2])]) for e in enemies]
+        nearest = min(steps[here] for _, steps in rivals)
+        if nearest > 4:
+            return None
+        # Do not pull out of a point-blank counterattack, an exposed empty
+        # magazine or an undefended missile operator.
+        for e, steps in rivals:
+            gap = distance(pose, e.pose)
+            if gap < 106 or (gap < 195 and not e.shield
+                             and (e.track.guiding or not e.track.ammo)):
+                return None
+        best, score = None, -float("inf")
+        for node in (here, *maze.links[here]):
+            point = maze.centers[node]
+            if node != here and not maze.clear(*pose[:2], *point, self.p.radius):
+                continue
+            links = maze.links[node]
+            exits = sum(len(maze.links[i]) > 1 for i in links)
+            depth = min(steps[node] for _, steps in rivals)
+            value = -23 * abs(depth - 3) + 12 * min(exits, 3) - 56 * (len(links) <= 1)
+            value -= distance(pose, point) * 0.12
+            visible = 0
+            for e, steps in rivals:
+                gap = distance(e.pose, point)
+                if gap > 325 or not maze.clear(*e.pose[:2], *point, self.p.bullet_radius):
+                    continue
+                visible += 1
+                facing = abs(angle_error(e.pose[2], bearing(e.pose, point)))
+                value -= max(0.0, 220 - gap) * 0.38 + 30 * max(0.0, 1.1 - facing)
+                value -= 48 if e.shield or e.track.item == "laser" else 8
+            value -= 75 * max(0, visible - 1)
+            if value > score:
+                best, score = point, value
+        if best is not None:
+            self.flank = None
+            return Route(best, "cover", 1.18)
+        return None
+
+'''
+edge_hook='''        exposed = abs(angle_error(target[2], bearing(target, pose))) < 0.92'''
+edge_call='''        if (len(enemies) >= 2 and not shield and not obs["boxes"]
+                and not me["item"] and not obs["burst_projectile"]
+                and not obs["guided_projectile"] and obs["time_left_ticks"] > 900):
+            screen = self.screen(pose, enemies)
+            if screen is not None:
+                return screen
+'''
+variants['edge']=[(navmark,edge_fn+navmark),(edge_hook,edge_call+edge_hook)]
+
+hub_fn='''    def junction(self, pose, enemies, tick):
+        """Wait for a pickup at well connected ground instead of pursuing behind walls."""
+        maze = self.maze
+        here = maze.cell(*pose[:2])
+        if any(distance(pose, e.pose) < 145 or
+               (distance(pose, e.pose) <= 305 and maze.clear(*pose[:2], *e.pose[:2], 0))
+               for e in enemies):
+            self.hub = None
+            return None
+        if self.hub is None or tick >= self.hub[1]:
+            # Global path length favors short routes to a still unknown pickup.
+            # Penalize a junction if all its exits immediately dead-end.
+            if self.access is None:
+                self.access = []
+                for idx, links in enumerate(maze.links):
+                    exits = sum(len(maze.links[i]) > 1 for i in links)
+                    mean = sum(maze.distances[idx]) / len(maze.links)
+                    self.access.append(mean - 0.72 * min(3, exits) + 4.5 * (exits < 2))
+            rivals = [maze.distances[maze.cell(*e.pose[:2])] for e in enemies]
+            best, score = here, float("inf")
+            for i, d in enumerate(maze.distances[here]):
+                if d > 6:
+                    continue
+                gap = min(steps[i] for steps in rivals)
+                cost = self.access[i] + 0.43 * d + 2.6 * max(0, 3 - gap)
+                if cost < score:
+                    best, score = i, cost
+            self.hub = best, tick + 40
+        self.flank = None
+        point = maze.centers[self.hub[0]]
+        return Route(self.waypoint(pose, point, enemies), "fight", 1.2)
+
+'''
+hub_call='''        if (len(enemies) >= 2 and not shield and not obs["boxes"]
+                and not me["item"] and not obs["burst_projectile"]
+                and not obs["guided_projectile"] and obs["time_left_ticks"] > 900):
+            wait = self.junction(pose, enemies, tick)
+            if wait is not None:
+                return wait
+        else:
+            self.hub = None
+'''
+variants['hub']=[(stage_marker,stage_marker+'\n        self.hub = self.access = None'),
+                 (navmark,hub_fn+navmark),(edge_hook,hub_call+edge_hook)]
+
 if __name__=='__main__':
     for arg in sys.argv[1:] or ['turnexit']:
         name,_,mode=arg.partition(':')

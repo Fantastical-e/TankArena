@@ -73,11 +73,33 @@ contacts.py 用公开动作、出膛位置和逐步碰撞重新定位致命弹�
 
 仅节弹版两组都减少空弹时间，阵亡数各多一次，先用小样本新图检查。
 
+## 多人对局的站位和进入两车后的表现
+
+节弹版新图 11 比 10、10 比 13。两组空弹占比分别降至 2.31% 和 0.88%，主线为 2.82% 和 2.04%。总胜局和直接击杀均落后，不能按节省的弹药推定胜率。
+
+掩体版 edge 80bf85cf 在至少三辆车、远离可反击的贴身目标、没有箱子和道具时，偏向射界更少、留有出口的近处掩体。路口版 hub 7ccda2a5 在脱离近战和直接射界后，优先走到可继续通行、到全图平均最短距离较小的节点。两版都在最后 900 步或只剩两车后停用新增逻辑。均从原版单独生成。
+
+|项目|掩体版 / 对照|路口版 / 对照|
+|---|---:|---:|
+|五车同场 A，末席 Claude|45 / 42|42 / 44|
+|五车同场 B，末席 MiniMax|41 / 39|39 / 38|
+|总击杀|285 / 308|272 / 293|
+|相互击杀|83 / 70|76 / 76|
+|三车时阵亡|31 / 38|31 / 42|
+|进入最后两车或直接存活|117 / 111|116 / 103|
+|近距直击击杀|74 / 63|68 / 64|
+|近距直击阵亡|22 / 29|31 / 26|
+|拿箱|234 / 245|254 / 232|
+|死路步数占存活步数|5.14% / 3.10%|3.93% / 3.92%|
+|自杀|2 / 2|0 / 6|
+
+这 450 局全部复核，所有席位都没有超时、重启、技术判负。掩体两组都领先，合计 86 比 81，离晋级要求仍有差距。路口版虽多进入最后两车，但未增加胜局。还需区分进入残局时的装备、在途弹以及面对的对手。空弹和路口的数字只描述对应样本。
+
 ## 复查
 
 将本目录的脚本和公开表放在项目内 out/chatgpt-research/windows/close/。从仓库根目录运行，设置 PYTHONPATH 为项目根目录，PYTHONUTF8 为 1，使用 Python 3.12。先用项目的实验库拉取流程取得 lab-records。程序只用本队固定版本生成候选。以下命令不启动新比赛。
 
-    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin
+    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub
     python -B out/chatgpt-research/windows/close/test_close.py
     python -B out/chatgpt-research/windows/close/test_race.py
     python -B out/chatgpt-research/windows/close/test_shots.py
