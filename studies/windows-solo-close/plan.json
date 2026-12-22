@@ -1,0 +1,58 @@
+{
+  "win-turnexit-screen-01": {
+    "hypothesis": "多人近身时预判转向直射，原路线可能被命中且另一首步可及时脱离才切换，保留已决定的开火。",
+    "sha": "078c6247c4b82dae2d449a102d4ba9db56f49a053b68eb51b3fbafda92ba5d1d",
+    "rounds": 20,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-turnexit-screen-01 --seed win-close-017-turnexit-screen-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/close/solo_turnexit.py --trusted-local --limit 40"
+  },
+  "win-prelaser-screen-01": {
+    "hypothesis": "对手即将抢到激光箱时，提前推算拾取位置与可达反射线，保留原有实弹规避。",
+    "sha": "7b7b95f4b8e3eaf02974e971687268532f1724f01a84e0e89901abf3f65b144d",
+    "rounds": 20,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-prelaser-screen-01 --seed win-close-017-prelaser-screen-01 --rounds 20 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/close/solo_prelaser.py --trusted-local --limit 40"
+  },
+  "win-gate-scout-01": {
+    "hypothesis": "抢箱拐角优先有车身净空的通道，计入起步后角度误差，预检第八步到转角的路线。",
+    "sha": "5558add3f6973bf9b763194c642f83116b8f5bcabf818690386a7b50e1c7b75e",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-gate-scout-01 --seed win-close-017-gate-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_gate.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-gate-trial-01": {
+    "hypothesis": "同一抢箱走法，更换为另一组对手与新地图进行同场初筛。",
+    "sha": "5558add3f6973bf9b763194c642f83116b8f5bcabf818690386a7b50e1c7b75e",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-gate-trial-01 --seed win-close-017-gate-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_gate.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-station-scout-01": {
+    "hypothesis": "多人且远离火线时，提前接近潜在公平箱点的交通枢纽，观察抢箱和进决赛表现。",
+    "sha": "a7abc9629e3c56618d2e0b1af1ee658f849d04d92b483c73ffba5d97902de8d9",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-station-scout-01 --seed win-close-017-station-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_station.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-station-trial-01": {
+    "hypothesis": "多人且远离火线时，提前接近潜在公平箱点的交通枢纽，观察抢箱和进决赛表现。",
+    "sha": "a7abc9629e3c56618d2e0b1af1ee658f849d04d92b483c73ffba5d97902de8d9",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-station-trial-01 --seed win-close-017-station-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_station.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  }
+}
