@@ -12,7 +12,8 @@ from math import atan2, ceil, cos, floor, hypot, pi, sin, tau
 from time import perf_counter
 
 from tankarena_sdk import Walls, reflect_velocity, sweep_circle
-from _team_guard import serve_team
+from tankarena_sdk import serve
+from _team_guard import wrap_team_strategy
 
 
 EPS = 1e-8
@@ -883,6 +884,48 @@ class Navigation:
             return Route(best, "flank")
         return None
 
+    def screen(self, pose, enemies):
+        """In a free-for-all, leave one open exit and fight near cover."""
+        maze = self.maze
+        here = maze.cell(*pose[:2])
+        rivals = [(e, maze.distances[maze.cell(*e.pose[:2])]) for e in enemies]
+        nearest = min(steps[here] for _, steps in rivals)
+        if nearest > 4:
+            return None
+        # Do not pull out of a point-blank counterattack, an exposed empty
+        # magazine or an undefended missile operator.
+        for e, steps in rivals:
+            gap = distance(pose, e.pose)
+            if gap < 106 or (gap < 195 and not e.shield
+                             and (e.track.guiding or not e.track.ammo)):
+                return None
+        best, score = None, -float("inf")
+        for node in (here, *maze.links[here]):
+            point = maze.centers[node]
+            if node != here and not maze.clear(*pose[:2], *point, self.p.radius):
+                continue
+            links = maze.links[node]
+            exits = sum(len(maze.links[i]) > 1 for i in links)
+            depth = min(steps[node] for _, steps in rivals)
+            value = -23 * abs(depth - 3) + 12 * min(exits, 3) - 56 * (len(links) <= 1)
+            value -= distance(pose, point) * 0.12
+            visible = 0
+            for e, steps in rivals:
+                gap = distance(e.pose, point)
+                if gap > 325 or not maze.clear(*e.pose[:2], *point, self.p.bullet_radius):
+                    continue
+                visible += 1
+                facing = abs(angle_error(e.pose[2], bearing(e.pose, point)))
+                value -= max(0.0, 220 - gap) * 0.38 + 30 * max(0.0, 1.1 - facing)
+                value -= 48 if e.shield or e.track.item == "laser" else 8
+            value -= 75 * max(0, visible - 1)
+            if value > score:
+                best, score = point, value
+        if best is not None:
+            self.flank = None
+            return Route(best, "cover", 1.18)
+        return None
+
     def plan(self, pose, me, enemies, obs):
         enemy, tick = enemies[0], obs["tick"]
         target = enemy.pose
@@ -897,6 +940,12 @@ class Navigation:
             box = self.box(pose, enemies, obs["boxes"][0], shield)
             if box:
                 return box
+        if (len(enemies) >= 2 and not shield and not obs["boxes"]
+                and not me["item"] and not obs["burst_projectile"]
+                and not obs["guided_projectile"] and obs["time_left_ticks"] > 900):
+            screen = self.screen(pose, enemies)
+            if screen is not None:
+                return screen
         exposed = abs(angle_error(target[2], bearing(target, pose))) < 0.92
         vulnerable = (obs["guided_projectile"] is not None or obs["burst_projectile"] is not None
                       or (not me["ammo"] and not me["item"])
@@ -1771,8 +1820,43 @@ class Strategy:
 
 
 def build(init, rng):
-    return Strategy(init).decide
+    controller = Strategy(init)
+    guarded = wrap_team_strategy(lambda _init, _rng: controller.decide)(init, rng)
+    team = init.get("self_team")
+    if not team:
+        return guarded
+
+    def decide(obs):
+        action = guarded(obs)
+        if (not action["fire"] or obs["guided_projectile"] or obs["burst_projectile"]):
+            return action
+        me = next(t for t in obs["tanks"] if t["id"] == controller.seat)
+        if me["item"] != "guided":
+            return action
+        return guard_launch(controller.p, team, obs, me, action)
+
+    return decide
+
+
+def guard_launch(p, team, obs, me, action):
+    """Check the first missile step before the in-flight team guard takes over."""
+    pose = me["x"], me["y"], me["angle"]
+    post = p.step(pose, (action["move"], action["turn"]), p.radius)
+    start = p.muzzle(post, p.bullet_radius)
+    if start is not None:
+        angle = post[2] + action["missile_turn"] * p.missile_turn
+        dx, dy = p.missile_step * cos(angle), p.missile_step * sin(angle)
+        # An ally can change drive direction before the projectile is advanced.
+        margin = p.radius + p.bullet_radius + max(p.speed[1], -p.speed[-1])
+        for ally in obs["tanks"]:
+            if ally["id"] == me["id"] or ally.get("team") != team:
+                continue
+            if unit_clearance(*start, dx, dy, ally["x"], ally["y"]) <= margin ** 2:
+                break
+        else:
+            return action
+    return dict(action, fire=False, missile_turn=0, hold_ticks=1)
 
 
 if __name__ == "__main__":
-    serve_team(build)
+    serve(build)

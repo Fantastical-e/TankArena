@@ -882,6 +882,48 @@ class Navigation:
             return Route(best, "flank")
         return None
 
+    def screen(self, pose, enemies):
+        """In a free-for-all, leave one open exit and fight near cover."""
+        maze = self.maze
+        here = maze.cell(*pose[:2])
+        rivals = [(e, maze.distances[maze.cell(*e.pose[:2])]) for e in enemies]
+        nearest = min(steps[here] for _, steps in rivals)
+        if nearest > 4:
+            return None
+        # Do not pull out of a point-blank counterattack, an exposed empty
+        # magazine or an undefended missile operator.
+        for e, steps in rivals:
+            gap = distance(pose, e.pose)
+            if gap < 106 or (gap < 195 and not e.shield
+                             and (e.track.guiding or not e.track.ammo)):
+                return None
+        best, score = None, -float("inf")
+        for node in (here, *maze.links[here]):
+            point = maze.centers[node]
+            if node != here and not maze.clear(*pose[:2], *point, self.p.radius):
+                continue
+            links = maze.links[node]
+            exits = sum(len(maze.links[i]) > 1 for i in links)
+            depth = min(steps[node] for _, steps in rivals)
+            value = -23 * abs(depth - 3) + 12 * min(exits, 3) - 56 * (len(links) <= 1)
+            value -= distance(pose, point) * 0.12
+            visible = 0
+            for e, steps in rivals:
+                gap = distance(e.pose, point)
+                if gap > 325 or not maze.clear(*e.pose[:2], *point, self.p.bullet_radius):
+                    continue
+                visible += 1
+                facing = abs(angle_error(e.pose[2], bearing(e.pose, point)))
+                value -= max(0.0, 220 - gap) * 0.38 + 30 * max(0.0, 1.1 - facing)
+                value -= 48 if e.shield or e.track.item == "laser" else 8
+            value -= 75 * max(0, visible - 1)
+            if value > score:
+                best, score = point, value
+        if best is not None:
+            self.flank = None
+            return Route(best, "cover", 1.18)
+        return None
+
     def plan(self, pose, me, enemies, obs):
         enemy, tick = enemies[0], obs["tick"]
         target = enemy.pose
@@ -896,6 +938,12 @@ class Navigation:
             box = self.box(pose, enemies, obs["boxes"][0], shield)
             if box:
                 return box
+        if (len(enemies) >= 2 and not shield and not obs["boxes"]
+                and not me["item"] and not obs["burst_projectile"]
+                and not obs["guided_projectile"] and obs["time_left_ticks"] > 900):
+            screen = self.screen(pose, enemies)
+            if screen is not None:
+                return screen
         exposed = abs(angle_error(target[2], bearing(target, pose))) < 0.92
         vulnerable = (obs["guided_projectile"] is not None or obs["burst_projectile"] is not None
                       or (not me["ammo"] and not me["item"])
