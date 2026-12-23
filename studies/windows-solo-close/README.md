@@ -191,11 +191,51 @@ salvo 0533ab78 在两批各 100 张不同新图的五车同场中为 44 比 37�
 
 front 829a4479 两批各 25 张图的初筛为 15 比 4、7 比 13，方向相反。候选在 42 局使用新站位，其中 40 局能核对到不同的实际动作。刷新时两版均存活的 108 个箱子中，双方拿到 47 比 33。只取首箱时为 22 比 15。限定拾取时双方都还在场则为 45 比 29。两批初筛不并入之后的独立验收。
 
+## 刷新时站位和过弯路线
+
+[刷箱时的对比](pace.csv) 用箱子出现后第一帧的公开位置，按主线 Navigation.arrival 同一算法计算双方抢箱时间。eta_lead 大于 0 代表候选预计更早到达，单位为步。要求两席在刷新步结束时均存活。与 opportunities.csv 按该步开始时间计数不同，刷新同一步阵亡的车辆不进入此表。无论是否实际追箱、是否被第三方拦截都保留，不能将到达估计值直接作真实先后。
+
+出口站位初筛的 107 次共同机会中，候选 63 次预计先到，平均提前 6.66 步。双方预计差距不超过 8 步时共有 17 次，候选拿 6 次，主线拿 9 次。另看 parry、spacing、quick、salvo 共 800 局，双方预计差距不超过 10 步且由这两席之一拿到的 186 箱里，估计的顺序与拾取方相符 109 次。临近时，估计值还有很大的不确定性。
+
+apex a7248370 在直角弯内侧寻找车身能通过的位置，flow edad1369 再考虑过弯后能否直接前往下一段。以下为移除其他车辆与来弹的旧路线测试，正值为相对主线少用的步数，触及上限的路线按 420 步计。300 条路线中三版各有一条触及上限。
+
+|策略|150 条平均节约|300 条平均节约|300 条更快 / 更慢|单条最差增加|
+|---|---:|---:|---:|---:|
+|apex|−0.26|0.60|69 / 73|15|
+|flow|0.79|1.34|94 / 49|13|
+|之前的 gate|1.56|2.83|114 / 37|7|
+
+两版都没有超过现有 gate。gate 的完整小批对战也没有表现出优势。暂不进行这两个走法的实战验收。
+
+## 出口站位独立验收
+
+front 829a4479 用独立新图对阵 32bf1201。A 组双方均与 Gemini、DeepSeek、Claude 同场。B 组末席为 MiniMax。两组都各 100 局。以下均先列候选，再列主线。
+
+|指标|A|B|合计|
+|---|---:|---:|---:|
+|胜局|39 / 42|54 / 34|93 / 76|
+|相互击杀|37 / 39|48 / 31|85 / 70|
+|全部击杀|153 / 140|171 / 139|324 / 279|
+|开箱|139 / 106|145 / 123|284 / 229|
+|刷新时双方均存活的拾取|85 / 67|78 / 70|163 / 137|
+|首箱刷新时双方均存活的拾取|40 / 20|37 / 35|77 / 55|
+|实际拾取时双方均存活的拾取|81 / 63|67 / 65|148 / 128|
+
+两组共 166 局触发新站位，156 局在公开回放里找到动作变化。387 次共同机会有 207 次候选预计先到，平均领先 7.09 步。双方均未持有或操作道具、预计差距不超过 8 步的 54 次里，两席各拿到 22 次。以第一箱为例，A 组更常拿到首箱却没有多获胜。不能把开箱次数直接折算为胜局。
+
+候选与主线进入最后两车或直接存活的次数为 121 比 107。三车时出局为 36 比 34，四车、五车时出局为 43 比 59。普通弹击杀 207 比 189、碎片 27 比 15、手控弹 47 比 46、激光 43 比 29。自杀各 4 次。平均每次决策 4.372 比 4.466 毫秒，最大单局 P95 为 16 比 31、P99 为 32 比 47、峰值为 32 比 47 毫秒。所有席位均无超时、重启或判负。
+
+合计胜局比为 1.22，按其中一方获胜的 169 局做双侧二项检验，p 约为 0.22。没有同时达到两组领先和总胜局比的要求，仅作候选留存。后续单挑和同图同座位试验单列。种子 4399 单人镜像自测无判负，保留友军保护的团队文件 1ea51532 通过两局镜像自测，没有友伤击杀、自杀或判负，复现第 883 步时也能避免发射当步误伤。
+
+本轮还完成 salvo 常规五车同图对照的前 50 对，胜局 34 比 35，只有候选赢 11 张、只有主线赢 12 张、双方都赢 23 张、双方都未赢 4 张。这是中途记录，不能代替完整 100 对结果。
+
+[个人赛与团队候选源码](https://github.com/Fantastical-e/TankArena/tree/da7a2bde337005b3cd0b7ea62499c82891ec5635) 保存在 codex/win-front-01 分支。
+
 ## 复查
 
 将本目录的脚本和公开表放在项目内 out/chatgpt-research/windows/close/。从仓库根目录运行，设置 PYTHONPATH 为项目根目录，PYTHONUTF8 为 1，使用 Python 3.12。先用项目的实验库拉取流程取得 lab-records。程序只用本队固定版本生成候选。以下命令不启动新比赛。
 
-    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front crowd relay slip bend
+    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front crowd relay slip bend apex flow
     python -B out/chatgpt-research/windows/close/test_close.py
     python -B out/chatgpt-research/windows/close/test_race.py
     python -B out/chatgpt-research/windows/close/test_shots.py
@@ -246,5 +286,14 @@ front 829a4479 两批各 25 张图的初筛为 15 比 4、7 比 13，方向相�
     python -B guided_react.py slip bend --sample pilot --workers 1
     python -B guided_react.py slip bend --sample dev --workers 3
     python -B guided_react.py bend --sample holdout --workers 3
+
+    python -B pace.py win-front-scout-01 win-front-trial-01 win-salvo-a-01 win-salvo-b-01 win-parry-a-01 win-parry-b-01 win-spacing-a-01 win-spacing-b-01 win-quick-a-01 win-quick-b-01 --workers 1
+    python -B routes.py 150 apex flow
+    python -B route_check.py 300 apex flow
+
+    python -B pace.py win-front-a-01 win-front-b-01 --workers 2
+    python -B build.py front:team
+    python -B team_pair.py front
+    python -B team_probe.py front
 
 只有同场两批各 100 局均领先、合计胜局至少是主线 1.5 倍，并同时通过单挑、常规五车配对、尾部延迟与异常复核，才考虑更新个人主线。

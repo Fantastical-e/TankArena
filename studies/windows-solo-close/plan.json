@@ -272,5 +272,51 @@
       "B"
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-salvo-paired-01 --seed win-close-017-salvo-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/close/solo_salvo.py --trusted-local --limit 200"
+  },
+  "win-front-duel-01": {
+    "hypothesis": "抢箱验证。新图换座单挑与常规阵容同图同座位对照，复核提前走向通路能否提高拾取率和胜局，核对技术异常。",
+    "sha": "829a44799d6b41d7626e0d6f86b8115ae59fe3beeb76321916bb5acefa6ed660",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-duel-01 --seed win-close-017-front-duel-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_front.py --trusted-local --limit 100"
+  },
+  "win-front-paired-01": {
+    "hypothesis": "抢箱验证。新图换座单挑与常规阵容同图同座位对照，复核提前走向通路能否提高拾取率和胜局，核对技术异常。",
+    "sha": "829a44799d6b41d7626e0d6f86b8115ae59fe3beeb76321916bb5acefa6ed660",
+    "rounds": 100,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-paired-01 --seed win-close-017-front-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/close/solo_front.py --trusted-local --limit 200"
+  },
+  "win-relay-scout-01": {
+    "hypothesis": "组合出口站位与多人追射。两车阶段停止新增追射，保留出口站位，观察独立新图的生存、拾取和决策耗时。",
+    "sha": "fa90f94d62bf5741fe2fabc087c1a2821c721374a9fd2b765b7317c83a31072f",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-relay-scout-01 --seed win-close-017-relay-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_relay.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-relay-trial-01": {
+    "hypothesis": "组合出口站位与多人追射。两车阶段停止新增追射，保留出口站位，观察独立新图的生存、拾取和决策耗时。",
+    "sha": "fa90f94d62bf5741fe2fabc087c1a2821c721374a9fd2b765b7317c83a31072f",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-relay-trial-01 --seed win-close-017-relay-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_relay.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-front-team-01": {
+    "hypothesis": "2v2 smoke for front with guided launch guard, mirror only.",
+    "sha": "1ea51532a32d6a17c04728a90946747ab861e3905893ece79e4e446502b7d1ef",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-team-01 --seed win-front-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/close/team_front_guard.py --bot Red=out/chatgpt-research/windows/close/team_front_guard.py --bot Blue=out/chatgpt-research/windows/close/team_front_guard.py --bot Blue=out/chatgpt-research/windows/close/team_front_guard.py --trusted-local --limit 2"
   }
 }

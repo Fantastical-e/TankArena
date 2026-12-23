@@ -767,6 +767,81 @@ crowd_probe=salvo_probe.replace('if (kind is None','if (len(enemies) > 1 and kin
 variants['crowd']=[variants['salvo'][0],(salvo_predict,salvo_predict+'\n'+crowd_probe.rstrip())]
 variants['relay']=variants['crowd']+variants['front']
 
+# Follow the inside of a traversable bend instead of travelling through
+# every cell centre. Keep the earlier route whenever even the entrance is blocked.
+width_line='''        width = arena["wall_width"]'''
+inset=width_line+'''
+        self.inset = radius + width * 0.5 + 3.0'''
+route_shape='''    purpose: str
+    priority: float = 1.0'''
+route_more=route_shape+'''
+    follow: Point | None = None'''
+race_box='''    def box(self, pose, enemies, box, protected=False):'''
+race_return='''            return Route(self.waypoint(pose, target, enemies, race=True), "box", 2.45)'''
+race_logic='''    def racing_line(self, pose, target, enemies):
+        """Cut consecutive corners only if the hull has clearance to the new point."""
+        maze, radius = self.maze, self.p.radius
+        start = pose[:2]
+        if maze.clear(*start, *target, radius):
+            return Route(target, "box", 2.45)
+        goal = maze.cell(*target)
+        dist = maze.distances[goal]
+        cells = [maze.cell(*start)]
+        for _ in range(min(8, dist[cells[0]])):
+            node = cells[-1]
+            exits = [i for i in maze.links[node] if dist[i] < dist[node]]
+            if not exits:
+                break
+            if len(exits) > 1:
+                def cost(n):
+                    point = maze.centers[n]
+                    return (distance(pose, point) + 0.35 * distance(point, target)
+                            + 14 * turn_to_drive(pose[2], bearing(pose, point))
+                            + self.danger(point, enemies))
+                cells.append(min(exits, key=cost))
+            else:
+                cells.append(exits[0])
+        # Each corridor has a walkable strip for the centre of the hull.
+        # Their intersection is a safe point on the inside of a right-angle turn.
+        corners = []
+        fraction = max(0.0, 0.5 - maze.inset / maze.size)
+        for a, b, c in zip(cells, cells[1:], cells[2:]):
+            u, v = maze.centers[a]
+            x, y = maze.centers[b]
+            w, z = maze.centers[c]
+            if u != w and v != z:
+                corners.append((x + fraction * (u + w - 2*x), y + fraction * (v + z - 2*y)))
+        corners.append(target if cells[-1] == goal else maze.centers[cells[-1]])
+        for i in range(min(3, len(corners) - 1), -1, -1):
+            point = corners[i]
+            if distance(point, start) < 6 or not maze.clear(*start, *point, radius + 0.1):
+                continue
+            after = corners[i + 1] if i + 1 < len(corners) else None
+            if after:
+                # Pull the target forward to avoid braking short at a corner.
+                dx, dy = after[0] - point[0], after[1] - point[1]
+                for step in (0.55, 0.23, 0.09):
+                    nxt = point[0] + step * dx, point[1] + step * dy
+                    if maze.clear(*start, *nxt, radius + 0.1):
+                        point = nxt
+                        break
+            return Route(point, "box", 2.45, after)
+        return Route(self.waypoint(pose, target, enemies, race=True), "box", 2.45)
+
+'''
+variants['apex']=[(width_line,inset),(route_shape,route_more),(race_box,race_logic+race_box),
+                  (race_return,'            return self.racing_line(pose, target, enemies)')]
+line_cost='''            if route.purpose == "box" and route.follow and gap < 66:
+                # Continue past a bend once the next strip comes into view.
+                if p.maze.clear(*middle[:2], *route.follow, p.radius):
+                    passed = distance(destination, route.follow) - distance(middle, route.follow)
+                    value += min(42.0, 19.0 + 2.0 * passed)
+                elif gap > 20 and distance(middle, destination) > 10:
+                    if not p.maze.clear(*middle[:2], *destination, p.radius):
+                        value -= 25
+'''
+variants['flow']=variants['apex']+[(mark,line_cost+align)]
+
 if __name__=='__main__':
     for arg in sys.argv[1:] or ['turnexit']:
         name,_,mode=arg.partition(':')
