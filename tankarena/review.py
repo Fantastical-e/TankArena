@@ -1,8 +1,9 @@
 """Read-only highlights and bounded response caching for the local review UI."""
 from collections import OrderedDict
+from contextlib import contextmanager
 from json import loads
 import sqlite3
-from threading import Lock
+from threading import Condition
 from time import monotonic
 
 from .local_history import archive_filter
@@ -16,7 +17,8 @@ class ReviewCache:
     Cache encoded bytes, not mutable analytics objects or expanded replay frames.
     """
     def __init__(self, budget=16 * 1024 * 1024):
-        self.lock = Lock()
+        self.lock = Condition()
+        self.inflight = set()
         self.entries = OrderedDict()
         self.observers = {}
         self.budget = budget
@@ -46,6 +48,32 @@ class ReviewCache:
                 self.size -= len(value[0])
             return key, None
 
+    @contextmanager
+    def request(self, path, url, gzip_ok):
+        """Let concurrent readers share a cold build for the same DB revision."""
+        owner = None
+        deadline = monotonic() + 15
+        with self.lock:
+            while True:
+                key, hit = self.lookup(path, url, gzip_ok)
+                if key is None or hit is not None:
+                    break
+                if key not in self.inflight:
+                    owner = key
+                    self.inflight.add(key)
+                    break
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    break  # A slow producer must not block independent retries indefinitely.
+                self.lock.wait(remaining)
+        try:
+            yield key, hit
+        finally:
+            if owner is not None:
+                with self.lock:
+                    self.inflight.discard(owner)
+                    self.lock.notify_all()
+
     def save(self, key, body, mime, encoding):
         if not key or len(body) > self.budget:
             return
@@ -63,6 +91,7 @@ class ReviewCache:
             self.size += len(body)
             while self.size > self.budget or len(self.entries) > 24:
                 self.size -= len(self.entries.popitem(last=False)[1][1][0])
+            self.lock.notify_all()
 
     def close(self):
         with self.lock:
@@ -71,6 +100,8 @@ class ReviewCache:
                 observer.close()
             self.observers.clear()
             self.entries.clear()
+            self.inflight.clear()
+            self.lock.notify_all()
             self.size = 0
 
 

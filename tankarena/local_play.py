@@ -873,12 +873,16 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.gzip_allowed = self.review_response and _accepts_gzip(
             ",".join(self.headers.get_all("Accept-Encoding", [])))
         if cache and self.review_response:
-            key, hit = cache.lookup(self.history.path, self.path, self.gzip_allowed)
-            if hit is not None:
-                body, mime, encoding = hit
-                self.send_data(body, mime, encoding=encoding)
-                return
-            self.review_key = key
+            with cache.request(self.history.path, self.path, self.gzip_allowed) as (key, hit):
+                if hit is not None:
+                    body, mime, encoding = hit
+                    self.send_data(body, mime, encoding=encoding)
+                    return
+                self.review_key = key
+                return self._serve_get(url, query, series_id)
+        self._serve_get(url, query, series_id)
+
+    def _serve_get(self, url, query, series_id):
         if url.path == "/database":
             self.send_response(302)
             self.send_header("Location", "/analytics?db=lab" if self.in_lab else "/analytics")

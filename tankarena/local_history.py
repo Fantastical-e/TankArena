@@ -4,10 +4,11 @@ import re
 from collections import Counter, defaultdict, deque
 from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime, timezone
+from functools import lru_cache
 from json import dumps, loads
 from math import ceil
 from pathlib import Path
-from sqlite3 import Row, connect
+from sqlite3 import OperationalError, Row, connect
 from tempfile import TemporaryDirectory
 from threading import Lock, local as thread_local
 
@@ -155,6 +156,7 @@ CREATE TABLE IF NOT EXISTS replays (
     PRIMARY KEY (series_id, round_number),
     FOREIGN KEY (series_id, round_number) REFERENCES rounds(series_id, number)
 );
+CREATE INDEX IF NOT EXISTS idx_series_mode_started ON series(mode, started_at);
 CREATE INDEX IF NOT EXISTS idx_round_stats_bot ON round_stats(bot_name);
 CREATE INDEX IF NOT EXISTS idx_eliminations_victim ON eliminations(victim_name);
 CREATE INDEX IF NOT EXISTS idx_eliminations_killer ON eliminations(killer_name);
@@ -327,6 +329,11 @@ class LocalHistory:
             if tables and ("lab_series" in tables) != lab:
                 raise ValueError("数据库用途不匹配，请将正式库和实验库指向两个独立文件。")
             init_db.execute("PRAGMA journal_mode = WAL")
+            try:
+                init_db.execute("SELECT json_extract('{}', '$.runtime')")
+                self._sqlite_json = True
+            except OperationalError:  # Older builds without the SQLite JSON extension.
+                self._sqlite_json = False
             init_db.execute("PRAGMA synchronous = NORMAL")
             init_db.execute("PRAGMA foreign_keys = ON")
             init_db.executescript(SCHEMA)
@@ -1086,18 +1093,22 @@ class LocalHistory:
             where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
             is_team_query = (mode == "team")
 
+            # A batch repeats the same rules and seat order across many maps.
+            # Cache only within this read, so no player data survives a database change.
+            read_rules = lru_cache(maxsize=16)(loads)
+            read_roster = lru_cache(maxsize=256)(loads)
             series_rows = db.execute(
                 f"SELECT s.id, s.mode, s.ruleset, s.started_at, s.settled_at, s.rules_json, s.roster_json "
                 f"FROM series s {where} ORDER BY s.started_at ASC, s.rowid ASC",
                 params,
-            ).fetchall()
+            )
             series_meta = {}
             for row in series_rows:
-                roster = loads(row["roster_json"])
+                roster = read_roster(row["roster_json"])
                 # Exclude stationary-target practice series from competitive ratings & leaderboard
                 if is_practice(roster):
                     continue
-                rules_pub = loads(row["rules_json"])
+                rules_pub = read_rules(row["rules_json"])
                 series_meta[row["id"]] = {
                     "roster": roster,
                     "ruleset": row["ruleset"],
@@ -1112,22 +1123,26 @@ class LocalHistory:
                 }
 
             insights = Insights(spatial=not compact)
-            round_rows = [
-                r for r in db.execute(
-                    f"""SELECT r.series_id, r.number, r.arena_json, r.duration_ticks, r.reason, r.completed_at
-                        FROM rounds r JOIN series s ON s.id = r.series_id {where}
-                        ORDER BY s.started_at ASC, s.rowid ASC, r.number ASC""",
-                    params,
-                ).fetchall()
-                if r["series_id"] in series_meta
-            ]
+            # Summary views do not need to carry every maze across the SQLite
+            # boundary. Read only the runtime tag, with a portable JSON fallback.
+            arena_column = "NULL" if compact and self._sqlite_json else "r.arena_json"
+            runtime_column = ("CASE WHEN json_valid(r.arena_json) THEN json_extract(r.arena_json, '$.runtime') END"
+                              if self._sqlite_json else "NULL")
+            rounds = db.execute(
+                f"""SELECT r.series_id, r.number, {arena_column} AS arena_json, {runtime_column} AS runtime,
+                           r.duration_ticks, r.reason, r.completed_at
+                    FROM rounds r JOIN series s ON s.id = r.series_id {where}
+                    ORDER BY s.started_at ASC, s.rowid ASC, r.number ASC""",
+                params,
+            )
             environments = set()
-            selected_rounds = []
-            for rr in round_rows:
-                arena = rr["arena_json"]
-                env = "未记录"
-                if '"runtime"' in arena:
-                    env = loads(arena).get("runtime") or env
+            selected_rounds = deque(maxlen=int(scope) if scope in ("20", "50") else None)
+            for rr in rounds:
+                if rr["series_id"] not in series_meta:
+                    continue
+                runtime = (rr["runtime"] if self._sqlite_json
+                           else _safe_loads_dict(rr["arena_json"]).get("runtime"))
+                env = runtime or "未记录"
                 environments.add(env)
                 if environment and env != environment:
                     continue
@@ -1138,13 +1153,14 @@ class LocalHistory:
                 if items and series_meta[rr["series_id"]]["powerups"] != (items == "on"):
                     continue
                 selected_rounds.append(rr)
-            round_rows = selected_rounds
-            round_rows = select_rounds(round_rows, series_meta, scope)
+            round_rows = select_rounds(list(selected_rounds), series_meta, scope)
             selected_ids = Counter(r["series_id"] for r in round_rows)
             series_meta = {sid: meta for sid, meta in series_meta.items() if sid in selected_ids}
             total_rounds = len(round_rows)
             round_dur = {(r["series_id"], r["number"]): max(1, r["duration_ticks"]) for r in round_rows}
-            round_arena_json = {(r["series_id"], r["number"]): r["arena_json"] for r in round_rows}
+            round_arena_json = {} if compact else {
+                (r["series_id"], r["number"]): r["arena_json"] for r in round_rows
+            }
             round_dates = {(r["series_id"], r["number"]): r["completed_at"] for r in round_rows}
 
             # Push small cohorts into indexed composite-key lookups. Keep the
@@ -1194,7 +1210,7 @@ class LocalHistory:
                     {selected("e")}
                     ORDER BY s.started_at, s.rowid, e.round_number, e.seat""",
                 params,
-            ).fetchall()
+            )
 
             board = {}
             round_entries = defaultdict(list)
@@ -1454,17 +1470,14 @@ class LocalHistory:
                 elo_history.update(score_history(games, elo_history["labels"]))
 
             # 3. Death attribution, First Blood/Out, Multi-Kills, Weapons, Matrix & Spatial Heatmap
-            elim_rows = [
-                el for el in db.execute(
-                    f"""SELECT el.*
-                        FROM eliminations el
-                        JOIN series s ON s.id = el.series_id
-                        {selected("el")}
-                        ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
-                    params,
-                ).fetchall()
-                if (el["series_id"], el["round_number"]) in round_dur
-            ]
+            elim_rows = db.execute(
+                f"""SELECT el.*
+                    FROM eliminations el
+                    JOIN series s ON s.id = el.series_id
+                    {selected("el")}
+                    ORDER BY s.started_at ASC, s.rowid ASC, el.round_number ASC, el.seq ASC""",
+                params,
+            )
 
             causes_by = defaultdict(lambda: defaultdict(int))
             causes_detail_by = defaultdict(lambda: defaultdict(int))
@@ -1484,7 +1497,9 @@ class LocalHistory:
 
             elims_by_round = defaultdict(list)
             for el in elim_rows:
-                meta = series_meta.get(el["series_id"], {"tps": 60.0, "tank_r": 14.0, "roster": []})
+                if (el["series_id"], el["round_number"]) not in round_dur:
+                    continue
+                meta = series_meta[el["series_id"]]
                 v_entry = meta["roster"][el["victim_seat"]] if el["victim_seat"] < len(meta["roster"]) else None
                 k_seat_el = el["killer_seat"]
                 k_entry = (

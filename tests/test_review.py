@@ -1,10 +1,11 @@
 """Archive, start screen and HTTP cache regressions. No strategy processes."""
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 from http.client import HTTPConnection
 from json import dumps, loads
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -130,6 +131,36 @@ class ReviewTests(TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_recent_scope_filters_before_limiting_with_or_without_sqlite_json(self):
+        plan = plan_round(4399, 2, 1, set())
+        result = {"tick": 90, "reason": "last_survivor", "scores": [[1, 1], [0, 1]],
+                  "states": ["alive", "eliminated"]}
+        for i in range(28):
+            sid = f"sample-{i:02d}"
+            roster = [{"name": "A", "sha8": "abc"}, {"name": "B", "sha8": "def"}]
+            if i == 27:
+                roster[1]["controller"] = "stationary"
+            self.history.create(sid, "ai", 4399, "1", "0.17", Rules().public(), roster,
+                                started_at=f"2026-01-{i + 1:02d}T00:00:00+00:00")
+            env = "windows" if i < 24 or i == 27 else "linux"
+            self.history.save_round(sid, plan, {"result": result, "forfeits": {}, "runtime": env},
+                                    [], [1, 0])
+        args = dict(mode="ai", environment="windows", scope="20")
+        for compact in (True, False):
+            actual = self.history.analytics(compact=compact, **args)
+            with patch.object(self.history, "_sqlite_json", False):
+                fallback = self.history.analytics(compact=compact, **args)
+            self.assertEqual(actual, fallback)
+            self.assertEqual(actual["overview"]["round_count"], 20)
+            self.assertEqual(actual["recent_series"][0]["id"], "sample-23")
+            self.assertEqual(actual["elo_history"]["points"]["A"][-1], 20)
+        with self.history.connection() as db:
+            db.execute("UPDATE rounds SET arena_json='' WHERE series_id='sample-02'")
+        for json_enabled in (self.history._sqlite_json, False):
+            with patch.object(self.history, "_sqlite_json", json_enabled):
+                legacy = self.history.analytics(mode="ai", compact=True, environment="未记录")
+            self.assertEqual(legacy["overview"]["round_count"], 1)
+
     def test_archive_filters_and_one_enemy_kill_per_playable_round(self):
         roster = [{"name": name, "kind": "ai"} for name in "ABC"]
         plan = plan_round(4399, 3, 1, set())
@@ -157,6 +188,40 @@ class ReviewTests(TestCase):
         for excluded in (dict(status="active"), dict(mode="human"), dict(ruleset="other")):
             self.assertEqual(highlights(self.history, "recent", **excluded)["items"], [])
         self.assertEqual(highlights(self.history, "bank", mode="ai", status="settled")["rounds"], 1)
+
+    def test_concurrent_cold_reads_share_only_the_same_database_revision(self):
+        cache = self.cache
+        url = "/heavy"
+        waiting = Event()
+        original = cache.lookup
+
+        def report_lookup(*args):
+            result = original(*args)
+            waiting.set()
+            return result
+
+        def reader():
+            with cache.request(self.path, url, False) as (_, hit):
+                return hit
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with cache.request(self.path, url, False) as (key, hit):
+                self.assertIsNone(hit)
+                with patch.object(cache, "lookup", side_effect=report_lookup):
+                    other = pool.submit(reader)
+                    self.assertTrue(waiting.wait(3))
+                    self.assertFalse(other.done())
+                    with cache.request(self.path, "/unrelated", False) as (independent, _):
+                        self.assertNotEqual(independent, key)
+                    cache.save(key, b"result", "text/html", None)
+            self.assertEqual(other.result(timeout=3)[0], b"result")
+            with self.history.connection() as db:
+                db.execute("CREATE TABLE revision(x)")
+            self.assertIsNone(reader())
+            with self.assertRaises(ValueError):
+                with cache.request(self.path, url, False):
+                    raise ValueError("build aborted")
+            self.assertFalse(cache.inflight)
 
     def test_external_commit_and_inflight_response(self):
         cache = self.cache
