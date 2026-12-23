@@ -1009,9 +1009,14 @@ class LocalHandler(BaseHTTPRequestHandler):
                     fields += ("radar", "insights")
                 data = {"analytics": {k: an[k] for k in fields}}
                 if route == "/analytics":
+                    # The API keeps its legacy "series" alias. The chart reads "rating".
+                    data["analytics"]["elo_history"] = {
+                        k: v for k, v in an["elo_history"].items() if k != "series"
+                    }
                     data.update(db_stats=self.history.db_stats(), local_sources=self.server.trusted_local and not self.in_lab)
             else:
-                data = {"analytics": an, "target": query.get("target", ["__ALL__"])[0]}
+                diagnostics = {k: v for k, v in an.items() if k != "elo_history"}
+                data = {"analytics": diagnostics, "target": query.get("target", ["__ALL__"])[0]}
         elif route == "/archive":
             data = self.archive_data(query, 15)
         elif route == "/replay":

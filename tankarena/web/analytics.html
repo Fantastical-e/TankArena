@@ -134,7 +134,9 @@ __SITE_HEADER__
       </div>
       <div class="chart-wrap" id="elo-wrap">
         <div class="chart-canvas-wrap">
-          <canvas class="chart-canvas chart-canvas-tall" id="elo-canvas" role="img" aria-label="从首局至最近一局的战绩走势"></canvas>
+          <canvas class="chart-canvas chart-canvas-tall" id="elo-canvas" tabindex="0"
+                  role="img" aria-label="战绩走势，左右键逐局查看，Home 和 End 跳至首尾"></canvas>
+          <canvas id="elo-cursor" aria-hidden="true"></canvas>
           <div class="chart-tooltip" id="chart-tooltip" hidden></div>
         </div>
         <div class="chart-legend" id="elo-legend"></div>

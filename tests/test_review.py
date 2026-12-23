@@ -1,7 +1,7 @@
 """Archive, start screen and HTTP cache regressions. No strategy processes."""
 import gzip
 from http.client import HTTPConnection
-from json import dumps
+from json import dumps, loads
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -57,6 +57,35 @@ class ReviewTests(TestCase):
             self.assertEqual(vars(review_topology(dumps(payload))), expected)
             del payload["cell_size"]
             self.assertEqual(vars(review_topology(dumps(payload))), expected)
+
+    def test_chart_payload_is_not_duplicated_or_embedded_in_diagnostics(self):
+        with LocalServer(("127.0.0.1", 0), seed=4399, db_path=self.path) as server:
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+            thread.start()
+            try:
+                def fetch(route):
+                    conn = HTTPConnection(*server.server_address, timeout=5)
+                    try:
+                        conn.request("GET", route)
+                        with conn.getresponse() as response:
+                            self.assertEqual(response.status, 200)
+                            raw = response.read().decode("utf-8")
+                            if route.startswith("/api/"):
+                                return loads(raw)
+                            return loads(raw.split('id="initial">', 1)[1].split("</script>", 1)[0])["analytics"]
+                    finally:
+                        conn.close()
+
+                rating = fetch("/analytics")["elo_history"]
+                self.assertIn("rating", rating)
+                self.assertNotIn("series", rating)
+                self.assertNotIn("elo_history", fetch("/diagnostics"))
+                full = fetch("/api/analytics")["elo_history"]
+                self.assertEqual(full["series"], full["rating"])
+                self.assertEqual(rating["rating"], full["rating"])
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_menu_does_not_load_archive(self):
         menu = (UI / "menu.html").read_text(encoding="utf-8")

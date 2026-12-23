@@ -2,6 +2,8 @@ import {colorForKey, el, teamDot} from "/shared.js";
 
 export function setupRatingChart(data, displayedRows) {
   const eloCanvas = document.querySelector("#elo-canvas");
+  const cursor = document.querySelector("#elo-cursor");
+  const cursorCtx = cursor.getContext("2d");
   const eloLegend = document.querySelector("#elo-legend");
   const chartTooltip = document.querySelector("#chart-tooltip");
   const bandToggle = document.querySelector("#chart-band-toggle");
@@ -12,6 +14,8 @@ export function setupRatingChart(data, displayedRows) {
   let focusKey = null;
   let hoverIdx = null;
   let chartGeom = null;
+  let nextFrame = null;
+  let pointer = null;
 
   function fmtChartVal(val, mode) {
     if (val === null || val === undefined) return "—";
@@ -63,6 +67,7 @@ export function setupRatingChart(data, displayedRows) {
   }
 
   function renderEloChart() {
+    clearHover();
     const hist = data.elo_history || {labels: [], series: {}};
     const labels = hist.labels || [];
     const activeMap = hist[chartMode];
@@ -87,6 +92,9 @@ export function setupRatingChart(data, displayedRows) {
     const h = 320;
     eloCanvas.width = w * dpr;
     eloCanvas.height = h * dpr;
+    cursor.width = eloCanvas.width;
+    cursor.height = eloCanvas.height;
+    cursorCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const ctx = eloCanvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -173,19 +181,22 @@ export function setupRatingChart(data, displayedRows) {
       ctx.restore();
     }
 
-    // Series break vertical dividers
-    for (const brk of hist.series_breaks || []) {
-      if (brk > 0 && brk < labels.length) {
+    // Dense single-round batches can have several dividers per pixel. Drawing
+    // them all makes the dashes merge into misleading horizontal stripes.
+    const breaks = hist.series_breaks || [];
+    if (breaks.length && breaks.length * 8 <= plotW) {
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = "#d4d3c9";
+      ctx.beginPath();
+      for (const brk of breaks) {
+        if (brk <= 0 || brk >= labels.length) continue;
         const bx = xOf(brk);
-        ctx.save();
-        ctx.setLineDash([3, 4]);
-        ctx.strokeStyle = "#d4d3c9";
-        ctx.beginPath();
         ctx.moveTo(bx, padT);
         ctx.lineTo(bx, padT + plotH);
-        ctx.stroke();
-        ctx.restore();
       }
+      ctx.stroke();
+      ctx.restore();
     }
 
     // X-axis labels (up to 5 ticks)
@@ -298,40 +309,12 @@ export function setupRatingChart(data, displayedRows) {
       }
     }
 
-    // 4. Interactive hover crosshair & highlight dots
-    if (hoverIdx !== null && hoverIdx >= 0 && hoverIdx < labels.length) {
-      const hx = xOf(hoverIdx);
-      ctx.save();
-      ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = "#6c7671";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(hx, padT);
-      ctx.lineTo(hx, padT + plotH);
-      ctx.stroke();
-      ctx.restore();
-
-      keys.forEach((k, idx) => {
-        const v = (activeMap[k] || [])[hoverIdx];
-        if (v === null || v === undefined) return;
-        const color = colorForKey(k, idx, data.colors);
-        ctx.fillStyle = "#fff";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(hx, yOf(v), 4.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      });
-    }
-
-    // 5. Interactive clickable legend
-    if (hoverIdx !== null) return;
+    // Clickable legend
     eloLegend.replaceChildren();
     keys.forEach((k, idx) => {
       const color = colorForKey(k, idx, data.colors);
       const arr = activeMap[k] || [];
-      const lastVal = [...arr].reverse().find(v => v !== null && v !== undefined);
+      const lastVal = arr.findLast(v => v != null);
       const btn = el("button", "", "legend-btn" + (focusKey === k ? " active" : (focusKey ? " dimmed" : "")));
       btn.type = "button";
       btn.setAttribute("aria-pressed", String(focusKey === k));
@@ -345,38 +328,56 @@ export function setupRatingChart(data, displayedRows) {
     });
   }
 
-  function updateTooltip(clientX, clientY) {
-    if (!chartGeom) {
-      chartTooltip.hidden = true;
-      return;
+  function clearHover() {
+    if (nextFrame !== null) cancelAnimationFrame(nextFrame);
+    nextFrame = pointer = null;
+    if (hoverIdx !== null && chartGeom) cursorCtx.clearRect(0, 0, chartGeom.w, chartGeom.h);
+    hoverIdx = null;
+    chartTooltip.hidden = true;
+  }
+
+  // Search the displayed coordinates, including sampled, non-uniform histories.
+  function nearestIndex(x) {
+    const {labels, xOf} = chartGeom;
+    let lo = 0, hi = labels.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (xOf(mid) < x) lo = mid + 1;
+      else hi = mid;
     }
-    const rect = eloCanvas.getBoundingClientRect();
-    const relX = (clientX - rect.left) * chartGeom.w / rect.width;
-    const {padL, plotW, labels, keys, hist, activeMap} = chartGeom;
-    if (relX < padL - 10 || relX > padL + plotW + 10) {
-      if (hoverIdx !== null) {
-        hoverIdx = null;
-        renderEloChart();
-      }
-      chartTooltip.hidden = true;
-      return;
-    }
-    const frac = Math.max(0, Math.min(1, (relX - padL) / Math.max(1, plotW)));
-    const x = padL + frac * plotW;
-    const idx = labels.reduce((nearest, _, i) =>
-      Math.abs(chartGeom.xOf(i) - x) < Math.abs(chartGeom.xOf(nearest) - x) ? i : nearest, 0);
-    if (idx !== hoverIdx) {
-      hoverIdx = idx;
-      renderEloChart();
-    }
+    return lo && Math.abs(xOf(lo - 1) - x) <= Math.abs(xOf(lo) - x) ? lo - 1 : lo;
+  }
+
+  function paintCursor(idx) {
+    const {w, h, padT, plotH, xOf, yOf, labels, keys, hist, activeMap} = chartGeom;
+    const ctx = cursorCtx;
+    ctx.clearRect(0, 0, w, h);
+    const hx = xOf(idx);
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = "#6c7671";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(hx, padT);
+    ctx.lineTo(hx, padT + plotH);
+    ctx.stroke();
+    ctx.restore();
 
     const rows = [];
     keys.forEach((k, i) => {
       const val = (activeMap[k] || [])[idx];
       if (val === null || val === undefined) return;
+      const color = colorForKey(k, i, data.colors);
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(hx, yOf(val), 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       rows.push({
         key: k,
-        color: colorForKey(k, i, data.colors),
+        color,
         val,
         rating: (hist.rating || hist.series || {})[k]?.[idx],
         sigma: (hist.sigma || {})[k]?.[idx],
@@ -406,8 +407,19 @@ export function setupRatingChart(data, displayedRows) {
     }
     if (rows.length > visible.length && !focusKey) chartTooltip.append(el("div", "仅显示前 9 名，可点击图例聚焦"));
     chartTooltip.hidden = !visible.length;
+  }
 
+  function updateTooltip(clientX, clientY, index = null) {
+    if (!chartGeom) return;
+    const {w, padL, plotW} = chartGeom;
     const wrapRect = eloCanvas.parentElement.getBoundingClientRect();
+    const relX = (clientX - wrapRect.left) * w / wrapRect.width;
+    if (relX < padL - 10 || relX > padL + plotW + 10) return clearHover();
+    const idx = index ?? nearestIndex(relX);
+    if (idx !== hoverIdx) {
+      hoverIdx = idx;
+      paintCursor(idx);
+    }
     const ttW = chartTooltip.offsetWidth || 210;
     let leftPx = (clientX - wrapRect.left) + 14;
     if (leftPx + ttW > wrapRect.width - 8) leftPx = (clientX - wrapRect.left) - ttW - 14;
@@ -417,19 +429,41 @@ export function setupRatingChart(data, displayedRows) {
     chartTooltip.style.top = `${topPx}px`;
   }
 
-  eloCanvas.addEventListener("mousemove", e => updateTooltip(e.clientX, e.clientY));
-  eloCanvas.addEventListener("mouseleave", () => {
-    if (hoverIdx !== null) {
-      hoverIdx = null;
-      renderEloChart();
-    }
-    chartTooltip.hidden = true;
+  function queuePointer(event) {
+    pointer = {x: event.clientX, y: event.clientY};
+    if (nextFrame === null) nextFrame = requestAnimationFrame(() => {
+      nextFrame = null;
+      updateTooltip(pointer.x, pointer.y);
+    });
+  }
+
+  eloCanvas.addEventListener("mousemove", queuePointer);
+  eloCanvas.addEventListener("mouseleave", clearHover);
+  for (const type of ["pointerdown", "pointermove"]) {
+    eloCanvas.addEventListener(type, event => {
+      if (event.pointerType !== "mouse") queuePointer(event);
+    });
+  }
+  eloCanvas.addEventListener("pointercancel", clearHover);
+  eloCanvas.addEventListener("blur", clearHover);
+  eloCanvas.addEventListener("keydown", event => {
+    if (!chartGeom || event.ctrlKey || event.altKey || event.metaKey) return;
+    const last = chartGeom.labels.length - 1;
+    let index = hoverIdx;
+    if (event.key === "Home") index = 0;
+    else if (event.key === "End") index = last;
+    else if (event.key === "ArrowLeft") index = Math.max(0, (index ?? last + 1) - 1);
+    else if (event.key === "ArrowRight") index = Math.min(last, (index ?? -1) + 1);
+    else if (event.key === "Escape") return clearHover();
+    else return;
+    event.preventDefault();
+    clearHover();
+    const rect = eloCanvas.getBoundingClientRect();
+    updateTooltip(rect.left + chartGeom.xOf(index) * rect.width / chartGeom.w, rect.top + 35, index);
   });
 
   for (const btn of document.querySelectorAll("#chart-mode-group .seg-btn")) {
     btn.onclick = () => {
-      hoverIdx = null;
-      chartTooltip.hidden = true;
       chartMode = btn.dataset.mode || "rating";
       for (const b of document.querySelectorAll("#chart-mode-group .seg-btn")) {
         b.classList.toggle("active", b === btn);
