@@ -217,5 +217,60 @@
       ""
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-fuseguard-team-01 --seed win-fuseguard-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/close/team_fuseguard_guard.py --bot Red=out/chatgpt-research/windows/close/team_fuseguard_guard.py --bot Blue=out/chatgpt-research/windows/close/team_fuseguard_guard.py --bot Blue=out/chatgpt-research/windows/close/team_fuseguard_guard.py --trusted-local --limit 2"
+  },
+  "win-front-a-01": {
+    "hypothesis": "两组初筛 15 比 4 和 7 比 13。用两组固定新图检查站位能否提高双方存活时的拾取和胜局。",
+    "sha": "829a44799d6b41d7626e0d6f86b8115ae59fe3beeb76321916bb5acefa6ed660",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-a-01 --seed win-close-017-front-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_front.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-front-b-01": {
+    "hypothesis": "两组初筛 15 比 4 和 7 比 13。用两组固定新图检查站位能否提高双方存活时的拾取和胜局。",
+    "sha": "829a44799d6b41d7626e0d6f86b8115ae59fe3beeb76321916bb5acefa6ed660",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-front-b-01 --seed win-close-017-front-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_front.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-salvo-duel-01": {
+    "hypothesis": "保留现有开火门槛，仅用首发普通弹未覆盖的应对路线修正追射。在独立换座单挑中核对击杀和空弹风险。",
+    "sha": "0533ab78c4deb55b75524cf674577cc6e1dfa5421262f1e46b1d945841ef789b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-salvo-duel-01 --seed win-close-017-salvo-duel-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_salvo.py --trusted-local --limit 100"
+  },
+  "win-crowd-scout-01": {
+    "hypothesis": "连射版单挑中空弹时间增加。仅三车及以上时，用已经在场的己方普通弹排除被覆盖的目标走法，检查能否保留多人击杀、减少残局耗弹。",
+    "sha": "dcd1352f0a5e257d3be1ac22c3909344f78ec52ed6bf732475ce7c2b2586f551",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-crowd-scout-01 --seed win-close-017-crowd-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_crowd.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-crowd-trial-01": {
+    "hypothesis": "连射版单挑中空弹时间增加。仅三车及以上时，用已经在场的己方普通弹排除被覆盖的目标走法，检查能否保留多人击杀、减少残局耗弹。",
+    "sha": "dcd1352f0a5e257d3be1ac22c3909344f78ec52ed6bf732475ce7c2b2586f551",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-crowd-trial-01 --seed win-close-017-crowd-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/close/solo_crowd.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-salvo-paired-01": {
+    "hypothesis": "同场两组均领先但合计未达晋级线，单挑落后。固定常规四个对手，用100张新图同座位成对比较胜局、普通弹和空弹阵亡。",
+    "sha": "0533ab78c4deb55b75524cf674577cc6e1dfa5421262f1e46b1d945841ef789b",
+    "rounds": 100,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-salvo-paired-01 --seed win-close-017-salvo-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/close/solo_salvo.py --trusted-local --limit 200"
   }
 }

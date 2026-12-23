@@ -713,6 +713,60 @@ salvo_rating='''            if (not laser and gap < 145 and len(enemies[0].branc
 '''
 variants['spread']=variants['salvo']+[(score_hook,salvo_rating+score_hook)]
 
+variants['bridge']=variants['salvo']+variants['front']
+
+# Only the defender changes. Keep the steering and launch controller fixed.
+steer_loop='''            for lead, weight in ((0, 0.55), (8, 0.45)):'''
+steer_options='''            policies = ((0, 0.55), (8, 0.45))
+            if distance(origin, path[0]) < 152:
+                policies = ((0, 0.32), (8, 0.34), (16, 0.34))
+            for lead, weight in policies:'''
+steer_end='''        return 0, max(0, 88 - hypot(x - xx, y - yy)) + max(0, 38 - nearest) * 2'''
+steer_safety='''        # Once the missile has gone past us it cannot turn back immediately.
+        # A receding missile close to the hull can be safer than a nose-on one.
+        dx, dy = xx - x, yy - y
+        gap = hypot(dx, dy)
+        toward = dx * cos(angle) + dy * sin(angle)
+        if toward < -4 and gap < 60:
+            return 0, max(0, 24 - nearest) * 2
+        return 0, max(0, 88 - gap) + max(0, 40 - nearest) * 2.8'''
+variants['slip']=[(steer_loop,steer_options),(steer_end,steer_safety)]
+
+screen_hook='''            if distance(origin, path[0]) > 95:
+                soft += max(0, 330 - distance(origin, escape)) * 0.55
+                if self.p.maze.clear(*origin, *escape[:2], self.p.bullet_radius):
+                    soft += 35'''
+screen_gate='''            separation = distance(origin, path[0])
+            if separation > 95:
+                soft += max(0, 330 - distance(origin, escape)) * 0.55
+                if self.p.maze.clear(*origin, *escape[:2], self.p.bullet_radius):
+                    soft += 35
+            # Count the future escape route, including a second bend. A wall
+            # breaks sight but a corridor that ends just behind it can trap us.
+            if 68 < separation < 245:
+                maze = self.p.maze
+                here = maze.cell(*path[0][:2])
+                origin_cell = maze.cell(*origin)
+                dist = maze.distances[origin_cell]
+                end = path[26]
+                node = maze.cell(*end[:2])
+                if node != here:
+                    if len(maze.links[node]) <= 1:
+                        soft += 80
+                    elif not any(dist[q] > dist[node] for q in maze.links[node] if q != here):
+                        soft += 26
+                if maze.clear(*origin, *end[:2], self.p.bullet_radius):
+                    soft += 38
+                if distance(path[9], end) < 10:
+                    soft += 28'''
+variants['bend']=[(screen_hook,screen_gate)]
+
+# Constrain the shot adjustment to multi-vehicle encounters. After the last
+# elimination, use the same branch generator as the reference controller.
+crowd_probe=salvo_probe.replace('if (kind is None','if (len(enemies) > 1 and kind is None')
+variants['crowd']=[variants['salvo'][0],(salvo_predict,salvo_predict+'\n'+crowd_probe.rstrip())]
+variants['relay']=variants['crowd']+variants['front']
+
 if __name__=='__main__':
     for arg in sys.argv[1:] or ['turnexit']:
         name,_,mode=arg.partition(':')

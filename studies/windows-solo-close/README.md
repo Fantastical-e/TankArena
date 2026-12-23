@@ -147,11 +147,55 @@ front 829a4479 按公开地图、对方位置及可通行出口重估中立点�
 
 复查团队时请把项目共享的 bots/team/_team_guard.py 放在脚本旁，再运行 build.py edge:team fuseguard:team、team_pair.py edge fuseguard、team_probe.py edge 和 team_probe.py fuseguard。
 
+## 规则和计数说明
+
+本批公开回放的普通弹寿命为 360 步，和 docs/RULES.md 的 6 秒一致。参赛任务书另写 480 步。全部组别沿用冻结裁判给出的参数，未改动规则。
+
+[箱子记录](opportunities.csv) 每行一箱。trial_present 和 base_present 只表示刷新时两车是否存活。shared_at_pickup 表示实际拾取时两车都还在场，未拾取时留空。处在同一物理步的拾取先于淘汰。这些数字衡量共同参与的机会，不能推断当时都能及时赶到。
+
+witness.py 使用已结算的公开回放，在同一个观测上临时关闭一项改动。seen 要求新版和对照的移动、转向、开火或弹头转向存在差异，且新版的四个控制量与存档完全相符。回放不保存每次调用的保持时长，内部缓存与计算时限也无法完全重建，故只作触发生效的证据。
+
+## 防守手控弹的分支测试
+
+以我方两辆车都在场、其中一辆发射手控弹的历史局面为起点。只要导弹仍在，第一次距防守方至多 285 像素时分支。两车分别实时决策，进攻方保留主线的手控弹驾驶逻辑。其他车辆照历史动作继续，若还有第三辆存活，以原记录末步为上限。只剩两车时可继续到导弹结束。不给策略提供未来动作。重建双方跟踪信息，重新初始化驾驶和决策缓存，无法还原全部隐藏记忆。短片段不计入实战成绩。
+
+slip cad2c19c 增加一条提前量估计并减少已经飞过车身的弹头惩罚。bend 082816c4 考察拐角出口与之后的视线。先抽 parry A 的 30 次发射试跑，其中 25 次进入窗口，三版各阵亡 8 次。这 30 次已包含在开发组。
+
+|样本|发射 / 进入窗口|防守策略|阵亡|其中被该弹击中|救下 / 新增阵亡|防守方击杀|每次决策均值 ms|
+|---|---:|---|---:|---:|---:|---:|---:|
+|开发组|199 / 146|主线|71|70|—|15|6.55|
+|开发组|199 / 146|slip|72|71|2 / 3|18|7.00|
+|开发组|199 / 146|bend|66|65|9 / 4|13|6.97|
+|独立复测|222 / 153|主线|85|85|—|9|6.65|
+|独立复测|222 / 153|bend|87|87|4 / 6|9|7.07|
+
+开发组取 parry、spacing、quick，独立组取 edge、hub、fuseguard，每个版本都使用 A、B 两批。导弹离开、提前撞墙、目标出局等未进入窗口的记录均保留。独立组未重复开发组的改善，暂不采用两项改动。
+
+## 连射版验收与出口站位初筛
+
+salvo 0533ab78 在两批各 100 张不同新图的五车同场中为 44 比 37、45 比 44，合计 89 比 81。按其中一方获胜的 170 局做双侧二项检验，p 约为 0.59，未达到 1.5 倍胜局门槛。两版相互击杀 82 比 68，总击杀 320 比 273，自杀 3 比 5。候选在 195 局触发新分支，168 局能在公开动作流中找到至少一次四项控制吻合、同时区别于关闭调整的动作。
+
+|指标|连射版|主线|
+|---|---:|---:|
+|最后两车或直接存活|120|111|
+|三车时出局|35|42|
+|普通弹击杀 / 阵亡|210 / 57|166 / 69|
+|近距直击击杀 / 阵亡|65 / 29|64 / 22|
+|所有空弹时阵亡|17|10|
+|刷箱时双方存活的拾取|144|145|
+|拾取时双方存活的拾取|138|138|
+|决策次数 / 平均毫秒|347746 / 4.573|337064 / 4.530|
+|单局最大 P95 / P99 / 峰值毫秒|31 / 32 / 47|31 / 32 / 46|
+
+单挑另用 100 张新图轮换座位，结果 44 比 53，3 局无人得分。空弹步数占存活步数 5.23% 比 4.00%。这三批均无超时、重启或判负。五车同场击杀改善尚不能证明常规换版或单挑获益。保留主线，新增 crowd dcd1352f 只在至少三车时启用该调整，作为对照。relay fa90f94d 是组合实验预案。
+
+front 829a4479 两批各 25 张图的初筛为 15 比 4、7 比 13，方向相反。候选在 42 局使用新站位，其中 40 局能核对到不同的实际动作。刷新时两版均存活的 108 个箱子中，双方拿到 47 比 33。只取首箱时为 22 比 15。限定拾取时双方都还在场则为 45 比 29。两批初筛不并入之后的独立验收。
+
 ## 复查
 
 将本目录的脚本和公开表放在项目内 out/chatgpt-research/windows/close/。从仓库根目录运行，设置 PYTHONPATH 为项目根目录，PYTHONUTF8 为 1，使用 Python 3.12。先用项目的实验库拉取流程取得 lab-records。程序只用本队固定版本生成候选。以下命令不启动新比赛。
 
-    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front
+    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front crowd relay slip bend
     python -B out/chatgpt-research/windows/close/test_close.py
     python -B out/chatgpt-research/windows/close/test_race.py
     python -B out/chatgpt-research/windows/close/test_shots.py
@@ -194,5 +238,13 @@ front 829a4479 按公开地图、对方位置及可通行出口重估中立点�
     python -B duel.py late 100 salvo spread
     python -B stage_check.py 240 front
     python -B contest.py front
+
+    python -B witness.py front salvo --workers 2
+    python -B opportunities.py
+    python -B test_phase.py
+
+    python -B guided_react.py slip bend --sample pilot --workers 1
+    python -B guided_react.py slip bend --sample dev --workers 3
+    python -B guided_react.py bend --sample holdout --workers 3
 
 只有同场两批各 100 局均领先、合计胜局至少是主线 1.5 倍，并同时通过单挑、常规五车配对、尾部延迟与异常复核，才考虑更新个人主线。
