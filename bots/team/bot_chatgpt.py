@@ -12,7 +12,8 @@ from math import atan2, ceil, cos, floor, hypot, pi, sin, tau
 from time import perf_counter
 
 from tankarena_sdk import Walls, reflect_velocity, sweep_circle
-from _team_guard import serve_team
+from tankarena_sdk import serve
+from _team_guard import wrap_team_strategy
 
 
 EPS = 1e-8
@@ -211,6 +212,9 @@ class Physics:
         self.regen = bullet["regen_ticks"]
         self.reload = bullet["reload_ticks"]
         self.box_radius = items["box_radius"]
+        self.box_interval = items["box_interval_ticks"]
+        self.box_latest = items["box_interval_max_ticks"]
+        self.box_life = items["box_life_ticks"]
         self.maze = Maze(arena, self.radius)
 
     def step(self, pose, control, radius):
@@ -690,6 +694,12 @@ class Navigation:
         self.maze = physics.maze
         self.anchor = None
         self.flank = None
+        self.box_gap = physics.box_interval
+        self.box_life = physics.box_life
+        self.last_drop = 0
+        self.station = None
+        self.review_at = 0
+        self.drop_latest = physics.box_latest
 
     def target(self, pose, enemies, previous):
         def cost(enemy):
@@ -883,12 +893,88 @@ class Navigation:
             return Route(best, "flank")
         return None
 
+    def station_route(self, pose, enemies, tick):
+        """Wait near the exit serving the most evenly contested routes."""
+        maze = self.maze
+        center = maze.cell(*pose[:2])
+        if tick >= self.review_at or self.station is None:
+            cutoff = perf_counter() + 0.0028
+            self.review_at = tick + 26
+            home = maze.distances[center]
+            rivals = [maze.distances[maze.cell(*e.pose[:2])] for e in enemies]
+            sites = []
+            for i, links in enumerate(maze.links):
+                if len(links) < 2:
+                    continue
+                r = sorted(other[i] for other in rivals)
+                if not r[0]:
+                    continue
+                sites.append((i, r[0], r[1] if len(r) > 1 else 1000, r[-1]))
+            # Recalculate the public neutral-site ranking for each reachable
+            # junction. Use a coarse estimate, not a future drop or a seed.
+            candidates = sorted((d, node) for node, d in enumerate(home)
+                                if node == center or d <= 3 and len(maze.links[node]) > 1
+                                and min(o[node] for o in rivals) >= 2)
+            best, quality = pose[:2], -float("inf")
+            for travel, node in candidates:
+                if perf_counter() >= cutoff:
+                    break
+                scores = []
+                ours = maze.distances[node]
+                for i, first, second, far in sites:
+                    d = ours[i]
+                    if not d:
+                        continue
+                    gap = first - d if d <= first else min(second, d) - first
+                    low = min(d, first)
+                    cost = 60 * gap + 40 * (low <= 1) + 9 * (max(far, d) - low)
+                    scores.append((cost, i, first - d))
+                if not scores:
+                    continue
+                scores.sort()
+                bound = scores[0][0] + 30
+                span = min(len(scores), max(4, len(scores) // 5))
+                while span < len(scores) and scores[span][0] <= bound:
+                    span += 1
+                exits = {neighbor: 0.0 for neighbor in maze.links[node]}
+                value = 0.0
+                for _, i, margin in scores[:span]:
+                    value += 0.95 if margin > 0 else 0.33 if margin == 0 else 0.05 if margin == -1 else 0
+                    if abs(margin) > 1:
+                        continue
+                    for neighbor in exits:
+                        if maze.distances[neighbor][i] < ours[i]:
+                            exits[neighbor] += (0.4 if margin == 0 else 0.09) / (1 + 0.08 * ours[i])
+                if not exits:
+                    continue
+                side = max(exits, key=exits.get)
+                x, y = maze.centers[node]
+                a, b = maze.centers[side]
+                # Keep a buffer for braking before crossing into the next cell.
+                point = (x + 0.35 * (a - x), y + 0.35 * (b - y))
+                value = ((value + exits[side]) / span - 0.021 * travel
+                         - 0.0018 * self.danger(point, enemies) + 0.006 * min(3, len(exits)))
+                if value > quality:
+                    best, quality = point, value
+            self.station = best
+        return Route(self.waypoint(pose, self.station, enemies), "stage", 1.21)
+
     def plan(self, pose, me, enemies, obs):
         enemy, tick = enemies[0], obs["tick"]
         target = enemy.pose
         gap = distance(pose, target)
         direct = gap < 300 and self.maze.clear(*pose[:2], *target[:2], 0)
         shield = me["shield_ticks"] > 16 or me["item"] == "shield"
+        if obs["boxes"]:
+            b = obs["boxes"][0]
+            self.last_drop = tick - self.box_life + b["life_ticks"]
+            self.station = None
+        elif (not direct and not shield and not me["item"]
+              and not obs["guided_projectile"] and not obs["burst_projectile"]
+              and self.box_gap - 115 <= tick - self.last_drop <= self.drop_latest
+              and not any(e.track.item in ("guided", "burst", "laser")
+                          or distance(pose, e.pose) < 170 for e in enemies)):
+            return self.station_route(pose, enemies, tick)
         if not shield and me["item"] != "laser":
             escape = self.weapon_escape(pose, enemies, obs)
             if escape:
@@ -1771,8 +1857,43 @@ class Strategy:
 
 
 def build(init, rng):
-    return Strategy(init).decide
+    controller = Strategy(init)
+    guarded = wrap_team_strategy(lambda _init, _rng: controller.decide)(init, rng)
+    team = init.get("self_team")
+    if not team:
+        return guarded
+
+    def decide(obs):
+        action = guarded(obs)
+        if (not action["fire"] or obs["guided_projectile"] or obs["burst_projectile"]):
+            return action
+        me = next(t for t in obs["tanks"] if t["id"] == controller.seat)
+        if me["item"] != "guided":
+            return action
+        return guard_launch(controller.p, team, obs, me, action)
+
+    return decide
+
+
+def guard_launch(p, team, obs, me, action):
+    """Check the first missile step before the in-flight team guard takes over."""
+    pose = me["x"], me["y"], me["angle"]
+    post = p.step(pose, (action["move"], action["turn"]), p.radius)
+    start = p.muzzle(post, p.bullet_radius)
+    if start is not None:
+        angle = post[2] + action["missile_turn"] * p.missile_turn
+        dx, dy = p.missile_step * cos(angle), p.missile_step * sin(angle)
+        # An ally can change drive direction before the projectile is advanced.
+        margin = p.radius + p.bullet_radius + max(p.speed[1], -p.speed[-1])
+        for ally in obs["tanks"]:
+            if ally["id"] == me["id"] or ally.get("team") != team:
+                continue
+            if unit_clearance(*start, dx, dy, ally["x"], ally["y"]) <= margin ** 2:
+                break
+        else:
+            return action
+    return dict(action, fire=False, missile_turn=0, hold_ticks=1)
 
 
 if __name__ == "__main__":
-    serve_team(build)
+    serve(build)
