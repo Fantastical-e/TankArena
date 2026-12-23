@@ -156,7 +156,7 @@ function setupLab(lab) {
     };
     bar.append(pull);
   }
-  if (rows.some(row => row.kind === "paired")) {
+  if (source.get("mode") !== "team" && rows.some(row => row.kind === "paired")) {
     const link = el("a", "同图对照", "button small");
     const query = new URLSearchParams({db: "lab"});
     for (const key of ["owner", "batch"]) {

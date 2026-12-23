@@ -633,10 +633,55 @@ body:has(dialog[open]) { overflow: hidden; }
   #challenge-table tr:has(td[data-formation] ~ td[data-formation]) { display: flex; flex-wrap: wrap; }
   #challenge-table tr:has(td[data-formation] ~ td[data-formation]) td:nth-child(-n+2) { width: 50%; }
   #challenge-table td[data-formation] button { min-width: 82px; }
-  .archive .ver-list { flex-wrap: nowrap; }
   .diagnostics .bar-head > span:first-child { min-width: 60px; }
   #rank-scroll { max-height: 484px; }
 }
 @media (min-width: 591px) {
   #leaderboard-table .compact-rounds { display: none; }
+}
+
+.archive-mode, .archive-roster .ver-tag { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 1090px) {
+  #archive-table { display: block; }
+  #archive-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  #archive-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: var(--line);
+    gap: 1px;
+  }
+  #archive-body tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas:
+      "time rule status"
+      "mode mode mode"
+      "roster roster roster"
+      "rounds replays replays"
+      "actions actions actions";
+    grid-template-rows: auto auto 1fr auto auto;
+    align-items: center;
+    padding: 13px;
+    gap: 8px;
+    min-width: 0;
+    background: var(--surface);
+  }
+  #archive-body td { padding: 0; border: none; background: transparent; }
+  #archive-body .archive-time { grid-area: time; color: var(--muted); font-size: 12px; white-space: normal; }
+  .archive-status { grid-area: status; }
+  .archive-rule { grid-area: rule; font-size: 12px; color: var(--muted); }
+  .archive-mode { grid-area: mode; font-weight: 700; font-size: 14px; }
+  .archive-roster { grid-area: roster; min-width: 0; }
+  .archive-rounds, .archive-replays { font-size: 12px; color: var(--muted); }
+  #archive-body .archive-rounds { grid-area: rounds; text-align: left; }
+  .archive-rounds::before { content: "完成 "; }
+  .archive-rounds::after { content: " 局"; }
+  .archive-replays { grid-area: replays; }
+  .archive-replays::before { content: "可回放 "; }
+  .archive-actions { grid-area: actions; min-width: 0; }
+  #archive-body .row-ops { flex-wrap: wrap; gap: 6px; }
+  #archive-body .row-ops .button { flex: 1 0 auto; min-height: 36px; justify-content: center; }
+}
+@media (max-width: 690px) {
+  #archive-body { grid-template-columns: minmax(0, 1fr); }
 }

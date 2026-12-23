@@ -79,7 +79,7 @@ function renderTable() {
       ? [trial.owner, trial.batch, trial.arm, "#" + trial.case_no].filter(Boolean).join(" · ")
       : modeLabel(m.mode, m.practice);
     if (trial) tr.title = trial.note;
-    const verTd = document.createElement("td");
+    const verTd = el("td", "", "archive-roster");
     if (m.mode === "team" && m.team_matchup) {
       const wrap = el("div", "", "ver-list");
       const rTag = el("span", "", "ver-tag");
@@ -96,7 +96,9 @@ function renderTable() {
         const wrap = el("div", "", "ver-list");
         for (const name of tankNames) {
           const tag = el("span", "", "ver-tag");
-          if (MODEL_COLORS[name]) tag.append(teamDot(MODEL_COLORS[name]));
+          const versionColor = inLab ? {Current: "#0d7467", Candidate: "#c4571b"}[name] : null;
+          const color = versionColor || MODEL_COLORS[name];
+          if (color) tag.append(teamDot(color));
           tag.append(name);
           wrap.append(tag);
         }
@@ -106,10 +108,10 @@ function renderTable() {
       }
     }
 
-    const statusTd = document.createElement("td");
+    const statusTd = el("td", "", "center archive-status");
     statusTd.append(el("span", m.settled_at ? "已结算" : "未结算", m.settled_at ? "pill pill-muted" : "pill pill-warn"));
 
-    const opsTd = document.createElement("td");
+    const opsTd = el("td", "", "archive-actions");
     const ops = el("div", "", "row-ops");
     if (m.replay_rounds > 0) {
       const rpLink = el("a", "▶ 回放", "button small primary");
@@ -119,6 +121,13 @@ function renderTable() {
     const reviewLink = el("a", "复盘", "button small");
     reviewLink.href = dataUrl("/results?id=" + encodeURIComponent(m.id));
     ops.append(reviewLink);
+    if (inLab && trial?.kind === "paired") {
+      const compare = el("a", "同图对照", "button small");
+      const query = new URLSearchParams({db: "lab", lab_owner: trial.owner, lab_batch: trial.batch});
+      compare.href = "/compare?" + query + "#case=" + trial.case_no;
+      compare.setAttribute("aria-label", "同图对照 " + trial.batch + " 第 " + trial.case_no + " 图");
+      ops.append(compare);
+    }
     if (!m.settled_at && !inLab) {
       const contLink = el("a", "继续", "button small");
       contLink.href = "/battle?id=" + encodeURIComponent(m.id);
@@ -154,13 +163,14 @@ function renderTable() {
     opsTd.append(ops);
 
     tr.append(
-      el("td", fmtDate(m.started_at)),
-      el("td", m.player ? `${mode} · ${m.player}` : mode),
-      el("td", m.ruleset ? `v${m.ruleset}` : "—", m.ruleset ? "" : "missing"),
+      el("td", fmtDate(m.started_at), "archive-time"),
+      el("td", m.player ? `${mode} · ${m.player}` : mode, "archive-mode"),
+      el("td", m.ruleset ? `v${m.ruleset}` : "—", m.ruleset ? "archive-rule" : "archive-rule missing"),
       verTd,
-      el("td", String(m.completed_rounds), "num"),
-      el("td", m.replay_rounds > 0 ? `${m.replay_rounds} 局` : "—", m.replay_rounds > 0 ? "num" : "num missing"),
-      Object.assign(statusTd, {className: "center"}),
+      el("td", String(m.completed_rounds), "num archive-rounds"),
+      el("td", m.replay_rounds > 0 ? `${m.replay_rounds} 局` : "—",
+        m.replay_rounds > 0 ? "num archive-replays" : "num archive-replays missing"),
+      statusTd,
       opsTd,
     );
     tbody.append(tr);

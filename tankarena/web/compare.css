@@ -102,7 +102,9 @@
   .compare-page main.wrap { padding-top: 14px; }
   .compare-heading h1 { font-size: 24px; }
   .batch-picker, .case-picker { width: 100%; }
-  .case-picker select, .batch-picker select { flex: 1; width: 0; }
+  .case-picker select, .batch-picker select { flex: 1; width: 0; padding-inline: 6px; }
+  .case-picker { display: grid; grid-template-columns: minmax(0,1fr) 34px minmax(0,1.1fr) 34px; }
+  .compare-page .case-picker select { width: 100%; font-size: 12px; padding-inline: 4px; }
   .pair-summary { padding: 12px; gap: 10px 14px; }
   .summary-arm { align-items: start; gap: 5px; display: grid; grid-template-columns: 22px 1fr; }
   .summary-arm.side-b { grid-template-columns: 1fr 22px; }
@@ -126,4 +128,8 @@
   #play { min-width: 58px; padding-inline: 8px; }
   #tick { margin-left: auto; }
   .jump-controls button { flex: auto; }
+}
+@media (max-width: 405px) {
+  .case-picker { grid-template-columns: 35px minmax(0, 1fr) 35px; }
+  #origin { grid-column: 1 / -1; }
 }

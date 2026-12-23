@@ -66,6 +66,13 @@ function setupOverview() {
     label.style.setProperty("--swatch", color);
     id("legend").append(label);
   }
+  const sourceLabels = {all: "全部动作", target: "对照席先变", other: "其他车辆先变",
+    both: "同时改变", same: "动作一致", unavailable: "缺少动作"};
+  for (const [value, label] of Object.entries(sourceLabels)) {
+    const count = withOrigin(pairs, value).length;
+    if (count) id("origin").add(new Option(label + " " + count, value));
+  }
+  id("origin").onchange = () => filterBy(filter, selected.number);
   for (const [key, records] of Object.entries(groups)) {
     if (!records.length) continue;
     const button = el("button", labels[key] + " " + records.length);
@@ -76,16 +83,26 @@ function setupOverview() {
   }
 }
 
-let selected = null, filter = "all", pending = null;
+let selected = null, filter = "all", pending = null, visible = [];
 let tracks = [], tick = 0, end = 0, tps = 60, raf = null, previous = null;
 const boards = document.querySelector(".pair-boards");
 
+function withOrigin(records, origin) {
+  return origin === "all" ? records
+    : records.filter(pair => (pair.difference?.origin ?? "unavailable") === origin);
+}
+
 function filterBy(key, wanted) {
-  filter = Object.hasOwn(groups, key) && groups[key].length ? key : "all";
+  const origin = id("origin").value;
+  filter = Object.hasOwn(groups, key) && withOrigin(groups[key], origin).length ? key : "all";
   for (const button of id("filters").children) {
-    button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+    const value = button.dataset.filter;
+    const count = withOrigin(groups[value], origin).length;
+    button.textContent = labels[value] + " " + count;
+    button.disabled = !count;
+    button.setAttribute("aria-pressed", String(value === filter));
   }
-  const visible = groups[filter];
+  visible = withOrigin(groups[filter], origin);
   id("case").replaceChildren(...visible.map(pair => {
     const label = "第 " + pair.number + " 图 · " + labels[outcome(pair)] + (flagged(pair) ? " · 异常" : "");
     return new Option(label, pair.number);
@@ -147,11 +164,13 @@ function describe(pair) {
 }
 
 async function choose(pair) {
-  const index = groups[filter].indexOf(pair);
+  const index = visible.indexOf(pair);
   id("case").selectedIndex = index;
   id("prev").disabled = index === 0;
-  id("next").disabled = index === groups[filter].length - 1;
-  history.replaceState(null, "", "#" + new URLSearchParams({case: pair.number, filter}));
+  id("next").disabled = index === visible.length - 1;
+  const params = new URLSearchParams({case: pair.number, filter});
+  if (id("origin").value !== "all") params.set("origin", id("origin").value);
+  history.replaceState(null, "", "#" + params);
   if (selected === pair && tracks.length) return;
   pause();
   pending?.abort();
@@ -230,9 +249,9 @@ function toggle() {
   raf = requestAnimationFrame(animate);
 }
 
-id("case").onchange = () => choose(groups[filter][id("case").selectedIndex]);
-id("prev").onclick = () => choose(groups[filter][id("case").selectedIndex - 1]);
-id("next").onclick = () => choose(groups[filter][id("case").selectedIndex + 1]);
+id("case").onchange = () => choose(visible[id("case").selectedIndex]);
+id("prev").onclick = () => choose(visible[id("case").selectedIndex - 1]);
+id("next").onclick = () => choose(visible[id("case").selectedIndex + 1]);
 id("scrub").oninput = event => seek(Number(event.target.value));
 id("play").onclick = toggle;
 id("back").onclick = () => seek(Math.round(tick) - 1);
@@ -265,5 +284,14 @@ setupBatches();
 if (pairs.length) {
   setupOverview();
   const params = new URLSearchParams(location.hash.slice(1));
-  filterBy(params.get("filter"), Number(params.get("case")));
+  const wanted = params.has("case") ? Number(params.get("case")) : null;
+  id("origin").value = params.get("origin") || "all";
+  if (!id("origin").value) id("origin").value = "all";
+  filterBy(params.get("filter"), wanted);
+  if (Number.isInteger(wanted) && !pairs.some(p => p.number === wanted)) {
+    const note = id("sample-notes");
+    if (note.textContent) note.append(" · ");
+    note.append("第 " + wanted + " 图未配齐或条件不一致，已切换到其他有效记录。");
+    note.hidden = false;
+  }
 }
