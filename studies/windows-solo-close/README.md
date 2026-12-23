@@ -231,11 +231,23 @@ front 829a4479 用独立新图对阵 32bf1201。A 组双方均与 Gemini、DeepS
 
 [个人赛与团队候选源码](https://github.com/Fantastical-e/TankArena/tree/da7a2bde337005b3cd0b7ea62499c82891ec5635) 保存在 codex/win-front-01 分支。
 
+## 同图复核与多人阶段追射
+
+**连射版**。100 对常规五车赛中，候选与主线分别赢 71、64 局，仅候选赢 27 张，仅主线赢 20 张，双方都赢 44 张，均未赢 9 张。只看胜负变化的 47 张地图，双侧精确检验 p 为 0.382。全程固定地图、道具种子、座位和其他四个对手，64 对先由其他席位出现动作差异，36 对先由被测席位出现差异。
+
+两版总击杀 231 比 207，普通弹 156 比 141、手控弹 33 比 24、激光 30 比 31、碎片 12 比 11。自杀 0 比 2，空弹时阵亡 3 比 1。每次决策平均耗时 4.288 比 4.156 毫秒。两版最大单局 P95 都为 16 毫秒，P99 为 16 比 31 毫秒，峰值均为 32 毫秒。全席无超时、重启或判负。结合单挑落后和同场优势不足的结果，维持主线。
+
+[单人 0533ab78、团队 9f8839a0](https://github.com/Fantastical-e/TankArena/tree/f53cb26fabf6bb5b3306140bef2626599caf7362) 保存于 codex/win-salvo-01。单人镜像种子 4399 无判负。团队两局无友伤击杀、自杀或判负。第 883 步发射保护复测通过。
+
+**出口站位版**。100 张新图换座单挑 49 比 49，有两局无人得分。拿箱 29 比 35，空弹时间约占存活时间 4.85% 比 4.83%，空弹时阵亡 10 比 4。常规五车赛前 50 对是 33 比 38，只有候选赢 9 张、只有主线赢 14 张。后半组另行复核。
+
+**多人阶段**。只在至少三车时使用追射调整的 crowd 两组各 25 局，9 比 13、10 比 10。50 局都有触发，38 局首选走法改变，42 局能在动作流中找到改变的控制。叠加出口站位的 relay 是 12 比 8、9 比 15，共 21 比 23。分别关闭站位和追射，两项功能各在 40、50 局触发，39、38 局能核对到控制差异。不同功能可以在同一局触发，不能把局数相加。这两版均不扩大独立验收。
+
 ## 复查
 
 将本目录的脚本和公开表放在项目内 out/chatgpt-research/windows/close/。从仓库根目录运行，设置 PYTHONPATH 为项目根目录，PYTHONUTF8 为 1，使用 Python 3.12。先用项目的实验库拉取流程取得 lab-records。程序只用本队固定版本生成候选。以下命令不启动新比赛。
 
-    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front crowd relay slip bend apex flow
+    python -B out/chatgpt-research/windows/close/build.py turnexit prelaser portal look align arc gate station trap pin edge hub window cross fuseguard backoff recall sight lock salvo spread front crowd relay slip bend apex flow bridge
     python -B out/chatgpt-research/windows/close/test_close.py
     python -B out/chatgpt-research/windows/close/test_race.py
     python -B out/chatgpt-research/windows/close/test_shots.py
@@ -295,5 +307,11 @@ front 829a4479 用独立新图对阵 32bf1201。A 组双方均与 Gemini、DeepS
     python -B build.py front:team
     python -B team_pair.py front
     python -B team_probe.py front
+
+    python -B build.py salvo:team
+    python -B team_pair.py salvo
+    python -B team_probe.py salvo
+    python -B witness.py crowd relay --workers 2
+    python -B pace.py win-crowd-scout-01 win-crowd-trial-01 win-relay-scout-01 win-relay-trial-01 --workers 2
 
 只有同场两批各 100 局均领先、合计胜局至少是主线 1.5 倍，并同时通过单挑、常规五车配对、尾部延迟与异常复核，才考虑更新个人主线。

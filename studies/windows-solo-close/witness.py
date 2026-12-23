@@ -68,6 +68,7 @@ def command(a):
 def work(args):
     record,kind,row,rules,replay=args
     mod=import_module('solo_'+kind)
+    kind=record.get('mechanism',kind)
     seat=record['seat']
     streams,pens=unpack_replay(replay['action_blob'],replay['forfeits_json'])
     g=Game(arena_from_dict(row['arena']),rules_from_dict(rules),range(len(streams)),int(row['item_seed']))
@@ -89,7 +90,7 @@ def work(args):
             if possible and t>=due and eligible(kind,obs,seat,latest,drop):
                 bot.last_fire=latest
                 bot.last_angle=angle
-                if kind=='front':bot.navigation.last_drop=drop
+                if hasattr(bot.navigation,'last_drop'):bot.navigation.last_drop=drop
                 answer,shadow,changed=compare(kind,bot,obs)
                 stats['checks']+=1
                 due=t+answer['hold_ticks']
@@ -117,7 +118,7 @@ def work(args):
         if dead:break
     return dict(record,**stats)
 
-def jobs(h,kind,skip,sha):
+def jobs(h,kind,skip,sha,mechanism):
     with h.connection() as db:
         games=db.execute("""SELECT l.series_id,l.batch,l.case_no,s.seat,s.bot_sha FROM lab_series l
               JOIN round_stats s USING(series_id) JOIN series g ON l.series_id=g.id
@@ -128,7 +129,7 @@ def jobs(h,kind,skip,sha):
         if sid in skip:continue
         if sha!=finger:raise ValueError(batch)
         data=h.get_replay_bundle(sid,1)
-        yield dict(series_id=sid,batch=batch,case_no=n,seat=seat,sha=sha),kind,data['round'],data['series']['rules'],data['replay']
+        yield dict(series_id=sid,batch=batch,case_no=n,seat=seat,sha=sha,mechanism=mechanism),kind,data['round'],data['series']['rules'],data['replay']
 
 def report(items):
     group=defaultdict(list)
@@ -138,18 +139,22 @@ def report(items):
 
 if __name__=='__main__':
     a=ArgumentParser()
-    a.add_argument('names',nargs='+',choices=['front','salvo'])
+    a.add_argument('names',nargs='+',choices=['front','salvo','crowd','relay','bridge'])
     a.add_argument('--workers',type=int,default=2)
     args=a.parse_args()
-    for kind in args.names:
-        path=root/('witness-'+kind+'.jsonl')
+    probes={'front':['front'],'salvo':['salvo'],'crowd':['salvo'],
+            'relay':['front','salvo'],'bridge':['front','salvo']}
+    for kind,mechanism in ((k,m) for k in args.names for m in probes[k]):
+        key=kind if len(probes[kind])==1 else kind+'-'+mechanism
+        print('witness',key)
+        path=root/('witness-'+key+'.jsonl')
         stamp=sha256((root/('solo_'+kind+'.py')).read_bytes()).hexdigest()[:8]
         records=list(map(json.loads,path.read_bytes().splitlines())) if path.exists() else []
         assert all(x['sha']==stamp for x in records)
         seen={x['series_id'] for x in records}
         with LocalHistory(DEFAULT_DB,lab=True,keep_open=True) as h,path.open('a',encoding='utf8',newline='\n') as out:
             with ProcessPoolExecutor(max_workers=args.workers) as pool:
-                for r in pool.map(work,jobs(h,kind,seen,stamp)):
+                for r in pool.map(work,jobs(h,kind,seen,stamp,mechanism)):
                     print(json.dumps(r,separators=(',',':')),file=out,flush=True)
                     records.append(r)
         report(records)
