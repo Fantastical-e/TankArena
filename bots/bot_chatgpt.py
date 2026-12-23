@@ -1283,6 +1283,32 @@ class Gunnery:
             step = 1 if laser else impact_tick(self_hit)
         return ShotRating(value, step, danger, urgent)
 
+    def surviving_paths(self, obs, origin, enemy, deadline):
+        """Find drive choices still open after our most recent ordinary shot."""
+        tr, p = enemy.track, self.p
+        if (tr.shield or tr.guiding or distance(origin, enemy.pose) > 150
+                or perf_counter() >= deadline
+                or not p.maze.clear(*origin[:2], *enemy.pose[:2], p.bullet_radius)):
+            return None
+        trials = Enemy(enemy.seat, tr)
+        options = ((0, 0), (1, 0), (-1, 0), (1, -1), (-1, -1), (1, 1), (-1, 1))
+        for m, s in sorted(options, key=lambda c: (c[0] != tr.drive, c[1] != tr.turn)):
+            path = p.path(enemy.pose, (m, s), SHOT_TICKS + 8, p.radius, (10, (m, 0)))
+            trials.branches.append(Hypothesis(1.0, path))
+        covered = self.existing_coverage(obs, origin, [trials], deadline)
+        if perf_counter() >= deadline:
+            return None
+        safe = [b for idx, b in enumerate(trials.branches)
+                if covered.get((enemy.seat, idx), 99) > 23]
+        if not safe or len(safe) == len(options):
+            return None
+        # Preserve a mixture of nominal movement and immediate evasions.
+        lead = len(safe)
+        for j, b in enumerate(safe):
+            b.weight = 0.71 / lead + (0.09 if j == 0 else 0.0)
+        safe.extend(Hypothesis(b.weight * 0.20, b.path) for b in enemy.branches)
+        return safe
+
     def existing_coverage(self, obs, origin, enemies, deadline):
         p = self.p
         result = {}
@@ -1719,6 +1745,13 @@ class Strategy:
             self.target = target.seat
             enemies.sort(key=lambda e: (e.seat != self.target, distance(pose, e.pose)))
             self.opponents.predict(enemies, self.target, start + PREDICT_TIME)
+            if (kind is None and me["ammo"] and me["active_projectiles"]
+                    and 0 < tick - self.last_fire <= 20 and not guided and not burst):
+                escape = self.gunnery.surviving_paths(
+                    obs, pose, target, min(start + AIM_TIME, perf_counter() + 0.0018))
+                if escape:
+                    target.branches = escape
+                    self.gunnery.refresh_at = 0
             route = self.navigation.plan(pose, me, enemies, obs)
             if route.purpose == "press" and kind not in ("guided", "laser"):
                 aim = bearing(pose, target.pose)
