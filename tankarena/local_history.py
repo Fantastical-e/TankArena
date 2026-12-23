@@ -20,7 +20,6 @@ from .analytics import (
     TERRAIN_DETAIL_LABELS,
     TERRAIN_LABELS,
     WEAPON_LABELS,
-    cached_terrain_topology,
     classify_cause_detail,
     classify_death_phase,
     classify_postures,
@@ -29,6 +28,7 @@ from .analytics import (
 )
 from .insights import Insights, styles
 from .rating import compute_openskill_ratings
+from .review_terrain import review_topology
 from .rules import CELL_SIZE, COLORS
 from .standings import challenge_summary, personal_summary, score_history, select_rounds, solo_challenges, team_series
 
@@ -844,7 +844,7 @@ class LocalHistory:
                    WHERE series_id = ? ORDER BY number""", (series_id,)
             ):
                 rn = row["number"]
-                round_topos[rn] = cached_terrain_topology(row["arena_json"])
+                round_topos[rn] = review_topology(row["arena_json"])
                 rounds[rn] = {
                     "number": rn,
                     "map_seed": row["map_seed"],
@@ -1523,7 +1523,7 @@ class LocalHistory:
 
                 if compact:
                     continue
-                topo = cached_terrain_topology(round_arena_json.get(r_key))
+                topo = review_topology(round_arena_json.get(r_key))
                 t_det = classify_terrain_detail(
                     topo, el["death_x"], el["death_y"],
                     cell_degree=el["cell_degree"], dead_end_depth=el["dead_end_depth"],

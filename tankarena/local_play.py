@@ -15,7 +15,6 @@ from sys import platform
 from time import perf_counter, sleep
 from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
-from .review import ReviewCache, highlights
 
 from . import __version__
 from .analytics import ArenaTopology, CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS, classify_cause, classify_terrain
@@ -47,6 +46,7 @@ from .map_preview import TANK_SCRIPT
 from .match import plan_round, play_round
 from .protocol import Action, IDLE
 from .replay import encode_action, pack_replay, reconstruct_round, rules_from_dict
+from .review import ReviewCache, highlights
 from .rules import COLORS, PROTOCOL, RULESET, BulletRules, Rules
 from .runner import trusted_bot
 
@@ -786,6 +786,27 @@ def _parse_int(value, default):
         return default
 
 
+def _accepts_gzip(header):
+    """An explicit gzip preference overrides the wildcard, including q=0."""
+    weights = {}
+    for entry in header.lower().split(","):
+        name, *params = (part.strip() for part in entry.split(";"))
+        if name not in ("gzip", "identity", "*"):
+            continue
+        weight = 1.0
+        for param in params:
+            key, _, value = param.partition("=")
+            if key.strip() == "q":
+                try:
+                    weight = float(value)
+                except ValueError:
+                    weight = 0.0
+                break
+        weights[name] = weight if 0 < weight <= 1 else 0.0
+    gzip_weight = weights.get("gzip", weights.get("*", 0))
+    return gzip_weight > 0 and gzip_weight >= weights.get("identity", 0)
+
+
 class LocalHandler(BaseHTTPRequestHandler):
     def finish(self):
         try:
@@ -836,10 +857,12 @@ class LocalHandler(BaseHTTPRequestHandler):
         series_id = query.get("id", [""])[0]
         self.review_key = None
         cache = getattr(self.server, "review_cache", None)
-        if cache and url.path in ("/analytics", "/profile", "/diagnostics", "/api/highlights",
-                                  "/api/analytics", "/api/replay"):
-            key, hit = cache.lookup(
-                self.history.path, self.path, "gzip" in self.headers.get("Accept-Encoding", "").lower())
+        self.review_response = url.path in ("/analytics", "/profile", "/diagnostics", "/api/highlights",
+                                            "/api/analytics", "/api/replay")
+        self.gzip_allowed = self.review_response and _accepts_gzip(
+            ",".join(self.headers.get_all("Accept-Encoding", [])))
+        if cache and self.review_response:
+            key, hit = cache.lookup(self.history.path, self.path, self.gzip_allowed)
             if hit is not None:
                 body, mime, encoding = hit
                 self.send_data(body, mime, encoding=encoding)
@@ -1036,16 +1059,18 @@ class LocalHandler(BaseHTTPRequestHandler):
         page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 
-    def send_data(self, body, mime, status=200, *, filename=None, encoding=None):
+    def send_data(self, body, mime, status=200, *, filename=None, encoding=None, compress=False):
         key = getattr(self, "review_key", None)
         self.review_key = None
+        if not encoding and getattr(self, "gzip_allowed", False) and (compress or len(body) > 4096):
+            body, encoding = gzip.compress(body, compresslevel=3), "gzip"
         if key and status == 200 and mime in ("text/html", "application/json"):
-            if key[-1] and not encoding and len(body) > 4096:
-                body, encoding = gzip.compress(body, compresslevel=3), "gzip"
             self.server.review_cache.save(key, body, mime, encoding)
         self.send_response(status)
         self.send_header("Content-Type", mime if filename else mime + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if getattr(self, "review_response", False):
+            self.send_header("Vary", "Accept-Encoding")
         if encoding:
             self.send_header("Content-Encoding", encoding)
         self.send_header("Content-Length", str(len(body)))
@@ -1060,10 +1085,7 @@ class LocalHandler(BaseHTTPRequestHandler):
 
     def send_json(self, value, status=200, *, compress=False):
         raw = dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        if compress and "gzip" in self.headers.get("Accept-Encoding", "").lower():
-            self.send_data(gzip.compress(raw, compresslevel=5), "application/json", status, encoding="gzip")
-            return
-        self.send_data(raw, "application/json", status)
+        self.send_data(raw, "application/json", status, compress=compress)
 
     def send_event(self, kind, **payload):
         packet = dumps({"type": kind, **payload}, separators=(",", ":"), ensure_ascii=False)

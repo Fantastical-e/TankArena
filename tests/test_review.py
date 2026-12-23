@@ -1,13 +1,20 @@
 """Archive, start screen and HTTP cache regressions. No strategy processes."""
+import gzip
+from http.client import HTTPConnection
+from json import dumps
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Thread
 from unittest import TestCase
 from unittest.mock import patch
 
+from tankarena.analytics import TerrainTopology
 from tankarena.local_history import LocalHistory
 from tankarena.local_play import LocalServer, UI
+from tankarena.maps import ArenaMap
 from tankarena.match import plan_round
 from tankarena.review import ReviewCache, highlights
+from tankarena.review_terrain import review_topology
 from tankarena.rules import Rules
 
 
@@ -28,6 +35,29 @@ class ReviewTests(TestCase):
             self.assertEqual(data["rounds"], 0)
         self.assertEqual(data["kind"], "recent")
 
+    def test_archive_grid_matches_all_topology_fields(self):
+        for seed in range(12):
+            arena = plan_round(4399 + seed, 2 + seed % 4, 1, set()).arena
+            expected = vars(TerrainTopology(arena))
+            with patch.object(ArenaMap, "passages", side_effect=AssertionError):
+                self.assertEqual(vars(review_topology(dumps(arena.public()))), expected)
+
+    def test_archive_grid_legacy_and_irregular_walls(self):
+        self.assertIsNone(review_topology(None))
+        self.assertIsNone(review_topology("{}"))
+        self.assertIsNone(review_topology("incomplete"))
+        for walls in (
+            ((240, 480, 240, 80), (160, 320, 560, 320)),
+            ((119, 240, 119, 495),),
+            ((80, 80, 160, 240),),
+        ):
+            arena = ArenaMap(14, 8, walls, ())
+            payload = arena.public()
+            expected = vars(TerrainTopology(arena))
+            self.assertEqual(vars(review_topology(dumps(payload))), expected)
+            del payload["cell_size"]
+            self.assertEqual(vars(review_topology(dumps(payload))), expected)
+
     def test_menu_does_not_load_archive(self):
         menu = (UI / "menu.html").read_text(encoding="utf-8")
         self.assertEqual(menu.count('class="menu-art-text"'), 4)
@@ -36,6 +66,40 @@ class ReviewTests(TestCase):
         with LocalServer(("127.0.0.1", 0), seed=4399, db_path=self.path) as server:
             with patch.object(server.history, "db_stats", side_effect=AssertionError):
                 self.assertNotIn("archive_stats", server.menu())
+
+    def test_encoding_negotiation_on_cached_pages_and_json(self):
+        with LocalServer(("127.0.0.1", 0), seed=4399, db_path=self.path) as server:
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
+            thread.start()
+            try:
+                for route in ("/analytics", "/api/highlights"):
+                    baseline = None
+                    for header, expected in (
+                        ("gzip", "gzip"), ("gzip;q=0", None), ("not-gzip", None),
+                        ("gzip; q=0.00, *;q=1", None), ("identity", None),
+                        ("br, GZip ; Q=0.6", "gzip"), ("gzip; q=invalid", None),
+                        ("*", "gzip"), ("", None), ("gzip", "gzip"),
+                        ("identity;q=1, gzip;q=0.2", None), ("gzip;q=0.0,br", None),
+                    ):
+                        with self.subTest(route=route, header=header):
+                            conn = HTTPConnection(*server.server_address, timeout=5)
+                            try:
+                                conn.request("GET", route, headers={"Accept-Encoding": header})
+                                with conn.getresponse() as res:
+                                    self.assertEqual(res.status, 200)
+                                    self.assertEqual(res.getheader("Content-Encoding"), expected)
+                                    self.assertEqual(res.getheader("Vary"), "Accept-Encoding")
+                                    data = res.read()
+                                    self.assertEqual(int(res.getheader("Content-Length")), len(data))
+                                    raw = gzip.decompress(data) if expected else data
+                                    if baseline is None:
+                                        baseline = raw
+                                    self.assertEqual(raw, baseline)
+                            finally:
+                                conn.close()
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_archive_filters_and_one_enemy_kill_per_playable_round(self):
         roster = [{"name": name, "kind": "ai"} for name in "ABC"]
