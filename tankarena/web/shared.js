@@ -156,6 +156,16 @@ function setupLab(lab) {
     };
     bar.append(pull);
   }
+  if (rows.some(row => row.kind === "paired")) {
+    const link = el("a", "同图对照", "button small");
+    const query = new URLSearchParams({db: "lab"});
+    for (const key of ["owner", "batch"]) {
+      if (selected(key)) query.set("lab_" + key, selected(key));
+    }
+    link.href = "/compare?" + query;
+    link.title = "对比同一地图、同一座位的两个版本并同步回看";
+    bar.append(link);
+  }
   document.querySelector(".page-heading").after(bar);
 }
 
@@ -347,6 +357,8 @@ export function distinguishVersions(data) {
     const name = inLab ? r.name.replace(/-[a-f0-9]{8}$/i, "") : r.name;
     const i = seen.get(name) || 0;
     if (i) r.color = data.colors[r.key] = alt[(i - 1) % alt.length];
+    else if (inLab && name === "Current") r.color = data.colors[r.key] = "#0d7467";
+    else if (inLab && name === "Candidate") r.color = data.colors[r.key] = "#c4571b";
     else if (name !== r.name && MODEL_COLORS[name]) r.color = data.colors[r.key] = MODEL_COLORS[name];
     seen.set(name, i + 1);
   }

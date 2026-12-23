@@ -34,6 +34,55 @@ function sweepCircle(x, y, dx, dy, cx, cy, radius) {
   return (t >= -EPS && t <= 1 + EPS) ? Math.max(0, Math.min(1, t)) : null;
 }
 
+const effectTicks = {
+  bounce: 10, projectile_end: 18, laser: 18, burst_exploded: 24,
+  pickup: 38, used: 24, shield_blocked: 30, eliminated: 32,
+};
+const maxEffectTicks = Math.max(...Object.values(effectTicks));
+
+function upperBound(records, tick) {
+  let lo = 0, hi = records.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const entry = records[mid];
+    if ((entry.frame?.tick ?? entry.tick) <= tick) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+// Indexed playback for both single replays and the two synchronized lab views.
+export function createReplayTrack(canvas, replay, focus = null) {
+  const {arena, frames, colors, teams, tank, roster, ticks} = replay;
+  const names = roster.map(row => row.name);
+  const board = createArena(canvas, {arena, frame: frames[0].frame, colors, teams, tank, names, focus});
+  const effects = [];
+  for (const item of frames) {
+    for (const event of item.events || []) {
+      if (event.kind in effectTicks) effects.push(event);
+    }
+  }
+  effects.sort((a, b) => a.tick - b.tick);
+  let lastTick = null, current = null;
+  return {
+    eventsBetween(from, to) {
+      return effects.slice(upperBound(effects, from), upperBound(effects, to));
+    },
+    draw(time) {
+      const tick = Math.max(0, Math.min(time, ticks));
+      if (tick === lastTick) return current;
+      const i = Math.max(0, upperBound(frames, tick) - 1);
+      current = frames[i];
+      const next = frames[i + 1];
+      const marks = this.eventsBetween(tick - maxEffectTicks, tick)
+        .filter(event => tick - event.tick < effectTicks[event.kind]);
+      board.renderSnapshot(current.frame, next?.frame, next?.events, marks, tick);
+      lastTick = tick;
+      return current;
+    },
+  };
+}
+
 export function createArena(canvas, initial) {
   const {colors, tank, teams = null} = initial;
   const ctx = canvas.getContext("2d");
@@ -53,16 +102,6 @@ export function createArena(canvas, initial) {
     toggle.setAttribute("aria-pressed", String(!panel.hidden));
   };
   let wallRects = [], arenaDiag = 1300;
-  const effectTicks = {
-    bounce: 10,
-    projectile_end: 18,
-    laser: 18,
-    burst_exploded: 24,
-    pickup: 38,
-    used: 24,
-    shield_blocked: 30,
-    eliminated: 32,
-  };
 
   function teamColor(seat, fallback = "#20202a") {
     return seat != null && colors[seat] ? colors[seat] : fallback;
@@ -773,6 +812,23 @@ export function createArena(canvas, initial) {
     for (const vehicle of state.tanks) {
       const {id,x,y,angle} = vehicle;
       const held = state.items?.[id];
+      if (initial.focus?.seat === id) {
+        ctx.save();
+        ctx.translate(x, y);
+        const r = tank.radius + 7;
+        ctx.strokeStyle = initial.focus.color;
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        for (let corner = 0; corner < 4; corner++) {
+          ctx.beginPath();
+          ctx.moveTo(r - 9, r);
+          ctx.lineTo(r, r);
+          ctx.lineTo(r, r - 9);
+          ctx.stroke();
+          ctx.rotate(Math.PI / 2);
+        }
+        ctx.restore();
+      }
       drawTank(ctx, x, y, angle, colors[id], tank);
       if (vehicle.shield_ticks > 0) {
         drawShieldDome(x, y, vehicle.shield_ticks, shieldMax, tick);
@@ -787,7 +843,11 @@ export function createArena(canvas, initial) {
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#e7e6e2";
       ctx.fillStyle = "#25262e";
-      const labelY = y - tank.radius - (vehicle.shield_ticks > 0 ? 15 : 9);
+      if (initial.focus?.seat === id) {
+        ctx.fillStyle = initial.focus.color;
+        ctx.font = "bold 18px system-ui";
+      }
+      const labelY = y - tank.radius - (vehicle.shield_ticks > 0 || initial.focus?.seat === id ? 15 : 9);
       ctx.strokeText(names[id], x, labelY);
       ctx.fillText(names[id], x, labelY);
     }
@@ -862,9 +922,14 @@ export function createArena(canvas, initial) {
     }
     return {...a, tanks, projectiles};
   }
+  let animationFrame = null;
   function animate(now) {
-    requestAnimationFrame(animate);
-    if (!running || !buffer.length) return;
+    if (!running) {
+      animationFrame = null;
+      return;
+    }
+    animationFrame = requestAnimationFrame(animate);
+    if (!buffer.length) return;
     const latest = buffer.at(-1).frame.tick;
     if (previousTime === null) {
       if (latest-renderTick < lead) return;
@@ -890,7 +955,6 @@ export function createArena(canvas, initial) {
 
   setArena(initial.arena);
   draw(initial.frame, 0);
-  requestAnimationFrame(animate);
 
   return {
     start(arena, frame, roster) {
@@ -906,6 +970,7 @@ export function createArena(canvas, initial) {
       draws = maxGap = 0;
       if (panel) panel.textContent = "正在测量…";
       running = true;
+      if (animationFrame === null) animationFrame = requestAnimationFrame(animate);
       draw(frame, renderTick);
     },
     update(frame, events) {

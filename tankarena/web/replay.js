@@ -1,4 +1,4 @@
-import {createArena} from "/arena.js";
+import {createReplayTrack} from "/arena.js";
 import {audio, mountAudioControl} from "/audio.js";
 import {initialState, dataUrl, forfeitLabel, standbyLabel, ITEM_NAMES, REASONS, el, fmtBytes, fmtDuration, syncHeaderLinks} from "/shared.js";
 
@@ -29,21 +29,11 @@ document.querySelector("#back-results").href = resultsHref;
 document.querySelector("#empty-back-results").href = resultsHref;
 syncHeaderLinks();
 
-const EFFECT_LIFE = {
-  bounce: 10,
-  projectile_end: 18,
-  laser: 18,
-  burst_exploded: 24,
-  pickup: 38,
-  used: 24,
-  shield_blocked: 30,
-  eliminated: 32,
-};
-
 let replayData = null;
-let arena = null;
+let track = null;
 let cards = [];
-let fxEvents = [];
+let animationFrame = null;
+let roundRequest = null;
 let currentTick = 0;
 let lastAudioTick = -1;
 let playing = false;
@@ -108,43 +98,6 @@ function buildRosterCards(roster, colors, tankSpec, ammoCap) {
   });
 }
 
-function findFrameIndex(tick) {
-  const frames = replayData.frames;
-  let lo = 0, hi = frames.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (frames[mid].frame.tick <= tick) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo;
-}
-
-function activeMarksAt(tick) {
-  if (!fxEvents.length) return [];
-  // Find rightmost index with ev.tick <= tick
-  let lo = 0, hi = fxEvents.length - 1, right = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (fxEvents[mid].tick <= tick) {
-      right = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  const active = [];
-  for (let i = right; i >= 0; i--) {
-    const ev = fxEvents[i];
-    const age = tick - ev.tick;
-    if (age > 40) break;
-    if (age >= 0 && age <= (EFFECT_LIFE[ev.kind] || 20)) {
-      active.push(ev);
-    }
-  }
-  active.reverse();
-  return active;
-}
-
 function syncCards(entry) {
   const frame = entry.frame;
   const tps = replayData.ticks_per_second || 60;
@@ -180,15 +133,10 @@ function syncCards(entry) {
 }
 
 function renderTick(tick) {
-  if (!replayData || !arena) return;
+  if (!replayData || !track) return;
   const maxTick = replayData.ticks || 1;
   currentTick = Math.max(0, Math.min(maxTick, tick));
-  const idx = findFrameIndex(currentTick);
-  const cur = replayData.frames[idx];
-  const next = replayData.frames[idx + 1] || null;
-  const marks = activeMarksAt(currentTick);
-  arena.renderSnapshot(cur.frame, next ? next.frame : null, next ? next.events : [], marks, currentTick);
-  syncCards(cur);
+  syncCards(track.draw(currentTick));
   scrubber.value = String(Math.round(currentTick));
   const tps = replayData.ticks_per_second || 60;
   timeReadout.textContent = `${fmtDuration(currentTick, tps, true)} / ${fmtDuration(maxTick, tps, true)}`;
@@ -196,6 +144,8 @@ function renderTick(tick) {
 
 function setPlaying(nextState) {
   playing = nextState;
+  if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+  animationFrame = playing ? requestAnimationFrame(loop) : null;
   lastRaf = null;
   lastAudioTick = currentTick;
   playBtn.textContent = playing ? "暂停 (Space)" : "播放 (Space)";
@@ -303,6 +253,9 @@ function buildMarkersAndFeed() {
 
 async function loadRound(roundNumber, startTick = 0) {
   setPlaying(false);
+  roundRequest?.abort();
+  const request = roundRequest = new AbortController();
+  replayData = track = null;
   emptyState.hidden = true;
   document.querySelector("#replay-main").hidden = false;
   controlsGroup.hidden = false;
@@ -319,31 +272,13 @@ async function loadRound(roundNumber, startTick = 0) {
   updateRoundNav();
 
   try {
-    const res = await fetch(dataUrl(`/api/replay?id=${encodeURIComponent(initial.series_id)}&round=${roundNumber}`));
+    const res = await fetch(dataUrl(`/api/replay?id=${encodeURIComponent(initial.series_id)}&round=${roundNumber}`), {signal: request.signal});
+    if (res.status === 422) throw Error("回放记录损坏或格式不兼容，无法重建。");
     if (!res.ok) throw Error("未找到该局的无损回放记录（历史旧局在升级前未录制动作流）。");
-    replayData = await res.json();
-
-    fxEvents = [];
-    for (const item of replayData.frames) {
-      for (const ev of item.events || []) {
-        if (ev.kind in EFFECT_LIFE) fxEvents.push(ev);
-      }
-    }
-    fxEvents.sort((a, b) => a.tick - b.tick);
-
-    const names = replayData.roster.map(r => r.name);
-    if (!arena) {
-      arena = createArena(canvas, {
-        arena: replayData.arena,
-        frame: replayData.frames[0].frame,
-        colors: replayData.colors,
-        teams: replayData.teams || null,
-        tank: replayData.tank,
-        names,
-      });
-    } else {
-      arena.setBoard(replayData.arena, names);
-    }
+    const data = await res.json();
+    if (request.signal.aborted) return;
+    replayData = data;
+    track = createReplayTrack(canvas, replayData);
 
     buildRosterCards(replayData.roster, replayData.colors, replayData.tank, replayData.ammo_capacity || 8);
     scrubber.max = String(replayData.ticks || 1);
@@ -366,6 +301,7 @@ async function loadRound(roundNumber, startTick = 0) {
     renderTick(startTick);
     setPlaying(true);
   } catch (err) {
+    if (request.signal.aborted) return;
     document.querySelector("#replay-main").hidden = true;
     errorBox.textContent = err.message || "回放加载失败。";
     emptyState.hidden = false;
@@ -379,8 +315,8 @@ async function loadRound(roundNumber, startTick = 0) {
 }
 
 function loop(now) {
-  requestAnimationFrame(loop);
   if (!playing || !replayData) return;
+  animationFrame = requestAnimationFrame(loop);
   if (lastRaf === null) {
     lastRaf = now;
     return;
@@ -395,18 +331,13 @@ function loop(now) {
   } else {
     renderTick(nextTick);
     // Play subtle SFX during normal/slow replay speeds (skip at 4x fast-forward)
-    if (speed <= 2 && fxEvents.length && nextTick > lastAudioTick) {
-      const triggered = [];
-      for (const ev of fxEvents) {
-        if (ev.tick > lastAudioTick && ev.tick <= nextTick) triggered.push(ev);
-        else if (ev.tick > nextTick) break;
-      }
+    if (speed <= 2 && nextTick > lastAudioTick) {
+      const triggered = track.eventsBetween(lastAudioTick, nextTick);
       if (triggered.length) audio.playEvents(triggered);
     }
     lastAudioTick = nextTick;
   }
 }
-requestAnimationFrame(loop);
 
 playBtn.onclick = () => {
   if (!replayData) return;

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/compare.css">
+<title>同图对照 · TankArena 实验库</title>
+</head>
+<body class="dc-page compare-page">
+__SITE_HEADER__
+<main class="wrap">
+  <header class="compare-heading">
+    <div>
+      <h1>同图对照</h1>
+      <p class="hint" id="sample-size">实验库</p>
+    </div>
+    <label class="batch-picker">实验批次<select id="batch"></select></label>
+  </header>
+  <p id="empty-batch" role="status" hidden></p>
+  <section class="pair-summary" id="pair-summary" aria-label="整批胜局统计" hidden>
+    <div class="summary-arm side-a">
+      <span class="arm-tag">A</span>
+      <div><strong id="a-name"></strong><code id="a-sha"></code></div>
+      <strong class="arm-wins" id="a-wins"></strong>
+    </div>
+    <div class="outcomes">
+      <div class="delta" id="result-delta"></div>
+      <div class="breakdown" id="breakdown" aria-hidden="true"></div>
+      <div id="legend"></div>
+    </div>
+    <div class="summary-arm side-b">
+      <span class="arm-tag">B</span>
+      <div><strong id="b-name"></strong><code id="b-sha"></code></div>
+      <strong class="arm-wins" id="b-wins"></strong>
+    </div>
+  </section>
+  <p id="sample-notes" class="hint" hidden></p>
+  <section id="review" aria-label="同步回看" hidden>
+    <div class="pickers">
+      <div class="outcome-filter" role="group" aria-label="按胜负筛选" id="filters"></div>
+      <div class="case-picker">
+        <button id="prev" type="button" aria-label="上一张地图">‹</button>
+        <select id="case" aria-label="对照地图"></select>
+        <button id="next" type="button" aria-label="下一张地图">›</button>
+      </div>
+    </div>
+    <div class="case-desc">
+      <span id="map-label"></span>
+      <span id="diff-label"></span>
+    </div>
+    <div class="pair-boards">
+      <article class="pair-board side-a">
+        <header><span class="arm-tag">A</span><strong id="a-result"></strong>
+          <span id="a-stats"></span><a id="a-link">单独回看 ↗</a></header>
+        <canvas id="a-board" width="1120" height="640" aria-label="A 组回放"></canvas>
+      </article>
+      <article class="pair-board side-b">
+        <header><span class="arm-tag">B</span><strong id="b-result"></strong>
+          <span id="b-stats"></span><a id="b-link">单独回看 ↗</a></header>
+        <canvas id="b-board" width="1120" height="640" aria-label="B 组回放"></canvas>
+      </article>
+    </div>
+    <p id="compare-message" role="status" hidden></p>
+    <fieldset class="transport" id="controls" disabled>
+      <legend>同步播放控制</legend>
+      <div class="timeline">
+        <input id="scrub" type="range" aria-label="两局共同时间轴" min="0" max="1" value="0">
+        <output id="time" for="scrub"></output>
+      </div>
+      <div class="play-row">
+        <div class="primary-controls">
+          <button type="button" id="play" class="button primary">播放</button>
+          <button type="button" id="back" title="后退一物理步" aria-label="后退一步">−1</button>
+          <button type="button" id="forward" title="前进一物理步" aria-label="前进一步">+1</button>
+          <select id="speed" aria-label="播放速度">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+            <option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
+          </select>
+          <span id="tick"></span>
+        </div>
+        <div class="jump-controls">
+          <button type="button" id="begin">开局</button>
+          <button type="button" id="first-diff">首次分歧</button>
+          <button type="button" id="a-death">A 出局</button>
+          <button type="button" id="b-death">B 出局</button>
+        </div>
+      </div>
+    </fieldset>
+    <details>
+      <summary>配对规则与操作</summary>
+      <p>同批次、同编号的 A 与 B 须使用相同的地图、道具及选手随机种子、规则和对手座位，只更换一席。彩色角标圈出这一席。胜局统计包含响应异常的完整配对，列表筛选不改变总览。</p>
+      <p>首次分歧比较双方动作记录的共同区间。其他车辆也可能先改变动作，单图胜负不能直接归因于换版。两局按相同步数播放，先结束的一侧会停在终局。</p>
+      <p>空格播放或暂停，方向键逐步查看。出局按钮会跳到相应事件前两秒。</p>
+    </details>
+  </section>
+</main>
+<script type="application/json" id="initial">__INITIAL_STATE__</script>
+<script src="/tank_render.js"></script>
+<script type="module" src="/compare.js"></script>
+</body>
+</html>

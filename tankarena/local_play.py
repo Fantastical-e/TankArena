@@ -10,14 +10,17 @@ from math import hypot
 from pathlib import Path
 from secrets import randbits, token_urlsafe
 from socket import IPPROTO_TCP, TCP_NODELAY
+import struct
 from threading import Event, Lock
 from sys import platform
 from time import perf_counter, sleep
 from urllib.parse import parse_qs, urlsplit
 from webbrowser import open as open_browser
+import zlib
 
 from . import __version__
 from .analytics import ArenaTopology, CAUSE_LABELS, TERRAIN_LABELS, WEAPON_LABELS, classify_cause, classify_terrain
+from .comparison import comparison
 from .engine import Game
 from .telemetry import Telemetry, runtime_label
 from .record_sync import sync_records
@@ -65,6 +68,7 @@ PAGES = {
     "/diagnostics": "diagnostics.html",
     "/archive": "archive.html",
     "/replay": "replay.html",
+    "/compare": "compare.html",
 }
 SITE_NAV = (
     ("/analytics", "总览排行", "analytics", " data-keep-filters"),
@@ -77,6 +81,8 @@ SITE_NAV = (
 def render_site_header(route, lab=False):
     active_parent = "archive" if route in ("/results", "/replay") else None
     destination = "/archive" if active_parent else route
+    if route == "/compare":
+        active_parent, destination = "analytics", "/analytics"
     db_switch = "".join(
         f'<a href="{destination}{suffix}"' + (' aria-current="true"' if active else "") + f'>{label}</a>'
         for suffix, label, active in (("", "正式库", not lab), ("?db=lab", "实验库", lab))
@@ -111,6 +117,8 @@ ASSETS = {
     "/style.css": UI / "style.css",
     "/highlights.css": UI / "highlights.css",
     "/highlights.js": UI / "highlights.js",
+    "/compare.css": UI / "compare.css",
+    "/compare.js": UI / "compare.js",
     "/shared.js": UI / "shared.js",
     "/audio.js": UI / "audio.js",
     "/menu.js": UI / "menu.js",
@@ -854,10 +862,13 @@ class LocalHandler(BaseHTTPRequestHandler):
         if self.in_lab and url.path in ("/", "/battle", "/api/live", "/api/strategy-stats"):
             self.send_error(404)
             return
+        if url.path == "/compare" and not self.in_lab:
+            self.send_error(404)
+            return
         series_id = query.get("id", [""])[0]
         self.review_key = None
         cache = getattr(self.server, "review_cache", None)
-        self.review_response = url.path in ("/analytics", "/profile", "/diagnostics", "/api/highlights",
+        self.review_response = url.path in ("/analytics", "/profile", "/diagnostics", "/compare", "/api/highlights",
                                             "/api/analytics", "/api/replay")
         self.gzip_allowed = self.review_response and _accepts_gzip(
             ",".join(self.headers.get_all("Accept-Encoding", [])))
@@ -915,13 +926,17 @@ class LocalHandler(BaseHTTPRequestHandler):
                 return
             roster = bundle["series"]["roster"]
             teams = _roster_teams(roster)
-            rebuilt = reconstruct_round(
-                bundle["round"]["arena"],
-                bundle["series"]["rules"],
-                bundle["round"]["item_seed"],
-                bundle["replay"],
-                teams=teams,
-            )
+            try:
+                rebuilt = reconstruct_round(
+                    bundle["round"]["arena"],
+                    bundle["series"]["rules"],
+                    bundle["round"]["item_seed"],
+                    bundle["replay"],
+                    teams=teams,
+                )
+            except (IndexError, KeyError, ValueError, TypeError, struct.error, zlib.error):
+                self.send_json({"error": "回放记录损坏或格式不兼容，无法重建。"}, 422)
+                return
             payload = {
                 "series_id": series_id,
                 "round_number": round_num,
@@ -980,6 +995,8 @@ class LocalHandler(BaseHTTPRequestHandler):
         page = (UI / PAGES[route]).read_text(encoding="utf-8")
         if route == "/":
             data = self.server.menu()
+        elif route == "/compare":
+            data = comparison(self.history, self.experiment["owner"], self.experiment["batch"])
         elif route in ("/analytics", "/diagnostics", "/profile"):
             an = self.analytics_data(query, page=True, compact=route != "/diagnostics")
             if route != "/diagnostics":
@@ -1053,10 +1070,10 @@ class LocalHandler(BaseHTTPRequestHandler):
                     data["adaptive_playout"] = True
         if "__SITE_HEADER__" in page:
             page = page.replace("__SITE_HEADER__", render_site_header(route, self.in_lab))
-            if self.in_lab and route not in ("/results", "/replay"):
+            if self.in_lab and route not in ("/results", "/replay", "/compare"):
                 data["lab"] = {"groups": self.history.experiments(), "kinds": LAB_KINDS,
                                "sync_enabled": self.server.trusted_local}
-        page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
+        page = page.replace("__INITIAL_STATE__", dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"))
         self.send_data(page.encode("utf-8"), "text/html")
 
     def send_data(self, body, mime, status=200, *, filename=None, encoding=None, compress=False):
