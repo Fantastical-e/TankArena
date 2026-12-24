@@ -46,6 +46,17 @@ if __name__ == "__main__":
     serve(build)
 '''
 import json, sys
+overlap='--overlap' in sys.argv
+if overlap:
+    sys.argv.remove('--overlap')
+    tail=(tail.replace('if me["item"] != "guided":','if me["item"] not in (None, "guided"):')
+          .replace('Check the first missile step','Check the first projectile step')
+          .replace('        angle = post[2] + action["missile_turn"] * p.missile_turn\n        dx, dy = p.missile_step * cos(angle), p.missile_step * sin(angle)',
+                   '''        angle, step = post[2], p.bullet_step
+        if me["item"] == "guided":
+            angle += action["missile_turn"] * p.missile_turn
+            step = p.missile_step
+        dx, dy = step * cos(angle), step * sin(angle)'''))
 plan_path=root/'plan.json'
 plan=json.loads(plan_path.read_bytes())
 for version in sys.argv[1:] :
@@ -55,16 +66,16 @@ for version in sys.argv[1:] :
         raise ValueError(version)
     text=raw.split('def build(init, rng):')[0].replace('from _team_guard import serve_team',
             'from tankarena_sdk import serve\nfrom _team_guard import wrap_team_strategy')+tail
-    dest=root/('team_'+version+'_guard.py')
+    dest=root/('team_'+version+('_safe.py' if overlap else '_guard.py'))
     compile(text,str(dest),'exec')
     if dest.exists() and dest.read_bytes()!=text.encode():raise ValueError('changed '+version)
     if not dest.exists():dest.write_bytes(text.encode())
     sha=sha256(dest.read_bytes()).hexdigest()
     print(dest.name,sha[:8])
-    b='win-mem-'+version+'-team-01'
+    b='win-mem-'+version+('-team-02' if overlap else '-team-01')
     command=f'python -B -m tankarena.lab run --owner ChatGPT --batch {b} --seed {b} --rounds 2 --teams red,red,blue,blue'
     command+=''.join(' --bot '+color+'='+dest.relative_to(Path.cwd()).as_posix() for color in ('Red','Red','Blue','Blue'))+' --trusted-local --limit 2'
-    entry=dict(hypothesis='2v2 smoke for '+version+' with guided launch guard, mirror only.',sha=sha,rounds=2,arms=[''],command=command)
+    entry=dict(hypothesis='2v2 smoke for '+version+(' with bullet and guided launch guard, mirror only.' if overlap else ' with guided launch guard, mirror only.'),sha=sha,rounds=2,arms=[''],command=command)
     if b in plan and plan[b]!=entry:raise ValueError(b)
     plan[b]=entry
 plan_path.write_text(json.dumps(plan,indent=2,ensure_ascii=False)+'\n',encoding='utf8',newline='\n')

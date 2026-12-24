@@ -142,5 +142,77 @@
       ""
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pointer-b-01 --seed win-memory-017-pointer-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pointer.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-ledger-scout-01": {
+    "hypothesis": "在可见实际位置上核对既往走法，按包含墙体碰撞的预测误差，校准原五条轨迹的权重。",
+    "sha": "87fb8213bba418e442f9fde713d74b561d8ce183aef84dbfe2e707b393fb35d0",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-ledger-scout-01 --seed win-memory-017-ledger-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_ledger.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-ledger-trial-01": {
+    "hypothesis": "在可见实际位置上核对既往走法，按包含墙体碰撞的预测误差，校准原五条轨迹的权重。",
+    "sha": "87fb8213bba418e442f9fde713d74b561d8ce183aef84dbfe2e707b393fb35d0",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-ledger-trial-01 --seed win-memory-017-ledger-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_ledger.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-trace-scout-01": {
+    "hypothesis": "对比固定概率版，依据当前局该对手先前真实落点与五条预测路径的偏差，校准走法概率。",
+    "sha": "2fc65dd4a582e5158c6db824b58ef1b2ec287622dac68e7bda3d15f5b7d5ac68",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-trace-scout-01 --seed win-memory-017-trace-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_trace.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-trace-trial-01": {
+    "hypothesis": "对比固定概率版，依据当前局该对手先前真实落点与五条预测路径的偏差，校准走法概率。",
+    "sha": "2fc65dd4a582e5158c6db824b58ef1b2ec287622dac68e7bda3d15f5b7d5ac68",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-trace-trial-01 --seed win-memory-017-trace-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_trace.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-temper-a-01": {
+    "hypothesis": "学习各席位有开火机会时出弹的频率，仅调整现有枪线的规避权重。",
+    "sha": "6bbb615666eff3f92449b3e9249ad047413205bb2046828fdf15b49f97ad110f",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-a-01 --seed win-memory-017-temper-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_temper.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-temper-b-01": {
+    "hypothesis": "学习各席位有开火机会时出弹的频率，仅调整现有枪线的规避权重。",
+    "sha": "6bbb615666eff3f92449b3e9249ad047413205bb2046828fdf15b49f97ad110f",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-b-01 --seed win-memory-017-temper-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_temper.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-temper-team-01": {
+    "hypothesis": "2v2 smoke for temper with guided launch guard, mirror only.",
+    "sha": "0a21bc13ecbad697aef306206bdd65a314cf36c9015fd79b29addd61783ba11d",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-team-01 --seed win-mem-temper-team-01 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/memory/team_temper_guard.py --bot Red=out/chatgpt-research/windows/memory/team_temper_guard.py --bot Blue=out/chatgpt-research/windows/memory/team_temper_guard.py --bot Blue=out/chatgpt-research/windows/memory/team_temper_guard.py --trusted-local --limit 2"
+  },
+  "win-mem-temper-team-02": {
+    "hypothesis": "2v2 smoke for temper with bullet and guided launch guard, mirror only.",
+    "sha": "ff716519cc4ba37095d02d44749ab4602f4036d8f02931eb73a8ef9757ea6b0a",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-team-02 --seed win-mem-temper-team-02 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/memory/team_temper_safe.py --bot Red=out/chatgpt-research/windows/memory/team_temper_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_temper_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_temper_safe.py --trusted-local --limit 2"
   }
 }

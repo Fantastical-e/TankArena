@@ -1,0 +1,584 @@
+{
+ "learn": {
+  "echo-prior": {
+   "lead16": {
+    "rounds": 80,
+    "lower": 59,
+    "higher": 21,
+    "diff": -2.377147,
+    "ci": [
+     -3.12633,
+     -1.648743
+    ]
+   },
+   "energy16": {
+    "rounds": 80,
+    "lower": 44,
+    "higher": 36,
+    "diff": -0.19892,
+    "ci": [
+     -0.372555,
+     -0.030181
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 35,
+    "higher": 44,
+    "diff": 0.00068,
+    "ci": [
+     -0.0004,
+     0.001808
+    ]
+   }
+  },
+  "pointer-main": {
+   "lead16": {
+    "rounds": 80,
+    "lower": 65,
+    "higher": 15,
+    "diff": -3.100727,
+    "ci": [
+     -3.714497,
+     -2.447679
+    ]
+   },
+   "energy16": {
+    "rounds": 80,
+    "lower": 0,
+    "higher": 0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 0,
+    "higher": 0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "ledger-main": {
+   "lead16": {
+    "rounds": 80,
+    "lower": 34,
+    "higher": 14,
+    "diff": -0.8962,
+    "ci": [
+     -1.284737,
+     -0.526065
+    ]
+   },
+   "energy16": {
+    "rounds": 80,
+    "lower": 63,
+    "higher": 17,
+    "diff": -0.492785,
+    "ci": [
+     -0.613206,
+     -0.381104
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 61,
+    "higher": 17,
+    "diff": -0.003703,
+    "ci": [
+     -0.004544,
+     -0.002769
+    ]
+   }
+  },
+  "trace-main": {
+   "lead16": {
+    "rounds": 80,
+    "lower": 66,
+    "higher": 13,
+    "diff": -2.485951,
+    "ci": [
+     -3.068015,
+     -1.949015
+    ]
+   },
+   "energy16": {
+    "rounds": 80,
+    "lower": 76,
+    "higher": 4,
+    "diff": -1.175657,
+    "ci": [
+     -1.300769,
+     -1.054214
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 61,
+    "higher": 18,
+    "diff": -0.008525,
+    "ci": [
+     -0.011038,
+     -0.005909
+    ]
+   }
+  },
+  "trace-prior": {
+   "lead16": {
+    "rounds": 80,
+    "lower": 44,
+    "higher": 25,
+    "diff": -1.617401,
+    "ci": [
+     -2.333838,
+     -0.979984
+    ]
+   },
+   "energy16": {
+    "rounds": 80,
+    "lower": 51,
+    "higher": 29,
+    "diff": -0.218404,
+    "ci": [
+     -0.322557,
+     -0.123403
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 54,
+    "higher": 24,
+    "diff": -0.002631,
+    "ci": [
+     -0.003686,
+     -0.001646
+    ]
+   }
+  },
+  "trace-echo": {
+   "lead16": {
+    "rounds": 80,
+    "lower": 27,
+    "higher": 53,
+    "diff": 0.759746,
+    "ci": [
+     0.251156,
+     1.306229
+    ]
+   },
+   "energy16": {
+    "rounds": 80,
+    "lower": 44,
+    "higher": 36,
+    "diff": -0.019484,
+    "ci": [
+     -0.162083,
+     0.136673
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 56,
+    "higher": 23,
+    "diff": -0.00331,
+    "ci": [
+     -0.004445,
+     -0.002185
+    ]
+   }
+  }
+ },
+ "check": {
+  "echo-prior": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 61,
+    "higher": 18,
+    "diff": -2.335026,
+    "ci": [
+     -2.980367,
+     -1.739966
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 45,
+    "higher": 34,
+    "diff": -0.145427,
+    "ci": [
+     -0.267608,
+     -0.02549
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 33,
+    "higher": 46,
+    "diff": 0.0009,
+    "ci": [
+     -0.000187,
+     0.001918
+    ]
+   }
+  },
+  "pointer-main": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 71,
+    "higher": 8,
+    "diff": -3.490363,
+    "ci": [
+     -4.053729,
+     -2.944917
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 0,
+    "higher": 0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 0,
+    "higher": 0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "ledger-main": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 35,
+    "higher": 21,
+    "diff": -0.743313,
+    "ci": [
+     -1.110608,
+     -0.409564
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 69,
+    "higher": 10,
+    "diff": -0.527822,
+    "ci": [
+     -0.643699,
+     -0.420243
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 69,
+    "higher": 10,
+    "diff": -0.004143,
+    "ci": [
+     -0.005046,
+     -0.003275
+    ]
+   }
+  },
+  "trace-main": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 71,
+    "higher": 8,
+    "diff": -2.591158,
+    "ci": [
+     -3.058635,
+     -2.131725
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 78,
+    "higher": 1,
+    "diff": -1.322227,
+    "ci": [
+     -1.468939,
+     -1.186671
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 73,
+    "higher": 6,
+    "diff": -0.01325,
+    "ci": [
+     -0.015794,
+     -0.010818
+    ]
+   }
+  },
+  "trace-prior": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 50,
+    "higher": 24,
+    "diff": -1.274669,
+    "ci": [
+     -1.79337,
+     -0.791526
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 59,
+    "higher": 20,
+    "diff": -0.234333,
+    "ci": [
+     -0.323891,
+     -0.153696
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 61,
+    "higher": 18,
+    "diff": -0.002352,
+    "ci": [
+     -0.003153,
+     -0.001597
+    ]
+   }
+  },
+  "trace-echo": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 28,
+    "higher": 51,
+    "diff": 1.060357,
+    "ci": [
+     0.638718,
+     1.493299
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 44,
+    "higher": 35,
+    "diff": -0.088906,
+    "ci": [
+     -0.195481,
+     0.01806
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 60,
+    "higher": 19,
+    "diff": -0.003252,
+    "ci": [
+     -0.004196,
+     -0.002313
+    ]
+   }
+  }
+ },
+ "duel": {
+  "echo-prior": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 51,
+    "higher": 19,
+    "diff": -1.819772,
+    "ci": [
+     -2.454731,
+     -1.217894
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 46,
+    "higher": 32,
+    "diff": -0.153427,
+    "ci": [
+     -0.280921,
+     -0.039653
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 40,
+    "higher": 39,
+    "diff": -0.000424,
+    "ci": [
+     -0.001565,
+     0.00081
+    ]
+   }
+  },
+  "pointer-main": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 64,
+    "higher": 9,
+    "diff": -2.769854,
+    "ci": [
+     -3.223406,
+     -2.337947
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 0,
+    "higher": 0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 0,
+    "higher": 0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "ledger-main": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 36,
+    "higher": 13,
+    "diff": -1.338393,
+    "ci": [
+     -1.87023,
+     -0.83372
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 62,
+    "higher": 11,
+    "diff": -0.722335,
+    "ci": [
+     -0.857551,
+     -0.592644
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 62,
+    "higher": 12,
+    "diff": -0.007049,
+    "ci": [
+     -0.008316,
+     -0.00568
+    ]
+   }
+  },
+  "trace-main": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 67,
+    "higher": 10,
+    "diff": -3.326994,
+    "ci": [
+     -3.919031,
+     -2.778187
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 72,
+    "higher": 7,
+    "diff": -1.251291,
+    "ci": [
+     -1.378584,
+     -1.131568
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 56,
+    "higher": 23,
+    "diff": -0.008635,
+    "ci": [
+     -0.010833,
+     -0.006398
+    ]
+   }
+  },
+  "trace-prior": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 43,
+    "higher": 17,
+    "diff": -2.062838,
+    "ci": [
+     -2.809299,
+     -1.382971
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 54,
+    "higher": 19,
+    "diff": -0.355403,
+    "ci": [
+     -0.464387,
+     -0.255006
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 52,
+    "higher": 22,
+    "diff": -0.003109,
+    "ci": [
+     -0.004113,
+     -0.002121
+    ]
+   }
+  },
+  "trace-echo": {
+   "lead16": {
+    "rounds": 79,
+    "lower": 37,
+    "higher": 33,
+    "diff": -0.243067,
+    "ci": [
+     -0.748411,
+     0.305062
+    ]
+   },
+   "energy16": {
+    "rounds": 79,
+    "lower": 49,
+    "higher": 29,
+    "diff": -0.201976,
+    "ci": [
+     -0.286615,
+     -0.108105
+    ]
+   },
+   "brier": {
+    "rounds": 79,
+    "lower": 56,
+    "higher": 23,
+    "diff": -0.002685,
+    "ci": [
+     -0.003703,
+     -0.001738
+    ]
+   }
+  }
+ }
+}

@@ -1,7 +1,7 @@
 """Out-of-sample position and probability scoring. Future frames are scoring targets only."""
 from records import *
 from importlib import import_module
-import time,csv
+import os,time,csv
 from collections import Counter
 from math import hypot
 
@@ -77,6 +77,6 @@ def report(data,labels):
 if __name__=='__main__':
     labels=sys.argv[2:] or ['main','prior','echo']
     part=sys.argv[1]
-    data=list(itertools.chain.from_iterable(maps(work,((r,labels) for r in subjects(part)))))
+    data=list(itertools.chain.from_iterable(maps(work,((r,labels) for r in subjects(part)),n=int(os.environ.get("TA_FORECAST_WORKERS",1)))))
     report(data,labels)
     write_csv('positions-'+part+'-'+labels[-1],data)

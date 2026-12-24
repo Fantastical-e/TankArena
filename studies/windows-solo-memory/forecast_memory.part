@@ -1,0 +1,43 @@
+class ForecastMemory:
+    """Revisit old predictions against later public positions of one opponent."""
+
+    def __init__(self):
+        self.last = -10
+        self.pending = deque(maxlen=5)
+        self.scores = {}
+
+    def settle(self, track):
+        while self.pending and self.pending[0][0] <= track.tick:
+            due, start, key, paths = self.pending.popleft()
+            if track.tick - due > 4:
+                continue
+            # Compare paths after wall collisions and sliding, not raw drive signs.
+            age = track.tick - start
+            errors = [distance(path[age], track.pose) for path in paths]
+            nearest = min(errors)
+            spread = max(errors) - nearest
+            if spread < 5 or nearest > 42:
+                continue
+            # Credit near ties proportionally. Little evidence if every model
+            # missed, or if a narrow passage forced the same move on all paths.
+            support = [1 / (1 + ((e - nearest) / 10) ** 2) for e in errors]
+            strength = min(1, spread / 20) * (1 - nearest / 48) / sum(support)
+            grades = self.scores.setdefault(key, [0.0] * 5)
+            for i, raw in enumerate(support):
+                grades[i] = 0.95 * grades[i] + strength * raw
+
+    def apply(self, track, branches, horizon):
+        if len(branches) != 5:
+            return
+        key = bool(track.drive), bool(track.turn)
+        if track.tick - self.last >= 5:
+            self.last = track.tick
+            self.pending.append((track.tick + horizon, track.tick, key,
+                                 [b.path[:horizon + 5] for b in branches]))
+        grades = self.scores.get(key)
+        if not grades:
+            return
+        norm = 6 + sum(grades)
+        for b, grade in zip(branches, grades):
+            b.weight = (6 * b.weight + grade) / norm
+        branches.sort(key=lambda b: b.weight, reverse=True)

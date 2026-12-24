@@ -1,0 +1,27 @@
+{
+ "win-mem-temper-team-01": {
+  "version": "0a21bc13",
+  "rounds": [
+   {
+    "series_id": "lab-1d935e1f3bdace37161df411e3fec97abbee270df3074f2d3331e330a50439f3",
+    "case_no": 1,
+    "duration_ticks": 1922,
+    "friendly": 1,
+    "forfeits": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "peak": 16.0
+   },
+   {
+    "series_id": "lab-24732ca589caf268843b86f20b01d292c6c5c99d014c0a846c86cac8b5c26244",
+    "case_no": 2,
+    "duration_ticks": 1145,
+    "friendly": 0,
+    "forfeits": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "peak": 32.0
+   }
+  ]
+ }
+}

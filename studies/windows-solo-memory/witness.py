@@ -21,6 +21,9 @@ def setup(module,bot,compare_to):
             book.alternatives=MethodType(book_type.alternatives,book)
     elif compare_to=='no_lead':
         bot.gunnery.lead=MethodType(base.Gunnery.lead,bot.gunnery)
+    elif compare_to=='uncalibrated':
+        for memory in bot.opponents.memory.values():
+            memory.apply=lambda *_: None
     elif compare_to=='lanes':
         bot.driving.lanes=MethodType(base.Driving.lanes,bot.driving)
     else:raise KeyError(compare_to)
