@@ -8250,6 +8250,5319 @@
   ]
  },
  {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-3a50805aad0f7c2ed810de9d17f960f5749bd9046c406d03923efd966f8ce191",
+  "case_no": 1,
+  "arm": "",
+  "seed": "3286483676862414",
+  "map_seed": "15031019074695948925",
+  "item_seed": "14111810289208509701",
+  "started_at": "2026-12-24T14:03:13+00:00",
+  "settled_at": "2026-12-24T14:03:34+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-33c1bea418d59f1afed049adc7b9849fab262cecaa66fb434d8cdfb62c1d30e9",
+  "case_no": 2,
+  "arm": "",
+  "seed": "3454948984358337",
+  "map_seed": "7685323655358207081",
+  "item_seed": "87297889216999214",
+  "started_at": "2026-12-24T14:03:32+00:00",
+  "settled_at": "2026-12-24T14:04:10+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-a6a3ec0019d59d59ebf71ed17753f974e8eae351e2a2f17f569a599788e09861",
+  "case_no": 3,
+  "arm": "",
+  "seed": "1846225240392525",
+  "map_seed": "8900491654988760447",
+  "item_seed": "16981159931789313711",
+  "started_at": "2026-12-24T14:04:10+00:00",
+  "settled_at": "2026-12-24T14:04:43+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-ee445f6dab96d7e29635dff532be5e3a79095d235d62aabac74d31f6150faa71",
+  "case_no": 4,
+  "arm": "",
+  "seed": "351539639583499",
+  "map_seed": "9971010387978458553",
+  "item_seed": "17479999471648788044",
+  "started_at": "2026-12-24T14:05:06+00:00",
+  "settled_at": "2026-12-24T14:05:17+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-aba3ebaa41c3b731bf3641e66ced0f0bf9ce66647d3f5aa63463ed54255d01b9",
+  "case_no": 5,
+  "arm": "",
+  "seed": "1986328211004961",
+  "map_seed": "10078713087780234483",
+  "item_seed": "15635158068239333925",
+  "started_at": "2026-12-24T14:05:56+00:00",
+  "settled_at": "2026-12-24T14:06:25+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-4349834b5cd8bfbb98d97da322c399457af82573ea50622c8abd955b7134b409",
+  "case_no": 6,
+  "arm": "",
+  "seed": "191784225350127",
+  "map_seed": "17687256051117548971",
+  "item_seed": "4625443411373052014",
+  "started_at": "2026-12-24T14:06:25+00:00",
+  "settled_at": "2026-12-24T14:06:53+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-4b12082a89a57421c4e75aa4632086744ef7979f2c0c1edbcdc517a821994176",
+  "case_no": 7,
+  "arm": "",
+  "seed": "1411778012626134",
+  "map_seed": "2512568953823767060",
+  "item_seed": "8289258589346722639",
+  "started_at": "2026-12-24T14:07:14+00:00",
+  "settled_at": "2026-12-24T14:07:44+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-99788fce41b928a6534ef1e142b7c5508c8f93d65d7f53afc91e15d316af6d4a",
+  "case_no": 8,
+  "arm": "",
+  "seed": "1811820702432555",
+  "map_seed": "12440547020091972718",
+  "item_seed": "12598918682452413894",
+  "started_at": "2026-12-24T14:07:50+00:00",
+  "settled_at": "2026-12-24T14:08:07+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-df5ba7332209e3db4879f71f704b4063543d4e6ab5685816108555ed1999eea8",
+  "case_no": 9,
+  "arm": "",
+  "seed": "4058132254205103",
+  "map_seed": "3442882205343889283",
+  "item_seed": "5772309954744975712",
+  "started_at": "2026-12-24T14:08:35+00:00",
+  "settled_at": "2026-12-24T14:08:50+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-7048aad96d7c8c595c737bf2f5509945c650668290a68562e949ccd3418355e3",
+  "case_no": 10,
+  "arm": "",
+  "seed": "2449779569042132",
+  "map_seed": "16348000370044722667",
+  "item_seed": "7693878596813189477",
+  "started_at": "2026-12-24T14:09:19+00:00",
+  "settled_at": "2026-12-24T14:09:44+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-f640dc117af480b356f91469b7b54629d9167e1f4a08f6380814cb9eb36c5b92",
+  "case_no": 11,
+  "arm": "",
+  "seed": "900637269602321",
+  "map_seed": "15369197341638404963",
+  "item_seed": "14037099264918243081",
+  "started_at": "2026-12-24T14:10:11+00:00",
+  "settled_at": "2026-12-24T14:10:55+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-b02d0ff932f64206f00d1b21c81bae9496bd69fa1d484da3ed434dee5d579333",
+  "case_no": 12,
+  "arm": "",
+  "seed": "400996459807556",
+  "map_seed": "10720278606712404511",
+  "item_seed": "16658109783483286567",
+  "started_at": "2026-12-24T14:10:55+00:00",
+  "settled_at": "2026-12-24T14:11:52+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-899e3e8b77743c4966889793ac8afbe5ee713a50f4eda8f669a740a22a9e314d",
+  "case_no": 13,
+  "arm": "",
+  "seed": "3388122560293194",
+  "map_seed": "7137444797745900596",
+  "item_seed": "18188728656715712957",
+  "started_at": "2026-12-24T14:11:37+00:00",
+  "settled_at": "2026-12-24T14:12:17+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-74cb3b0a949d456323ce3990f7091cc32478d05561bf6e153fb1a31c9a5fa34c",
+  "case_no": 14,
+  "arm": "",
+  "seed": "4469201287414856",
+  "map_seed": "43128910438013798",
+  "item_seed": "5344267573922842011",
+  "started_at": "2026-12-24T14:12:17+00:00",
+  "settled_at": "2026-12-24T14:12:34+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-b5867a9a96539827c557535d0b05ac8a45f730114c9fcf1be42268f5781860fd",
+  "case_no": 15,
+  "arm": "",
+  "seed": "3986520681144803",
+  "map_seed": "11179723967384358066",
+  "item_seed": "5829757763147742317",
+  "started_at": "2026-12-24T14:12:42+00:00",
+  "settled_at": "2026-12-24T14:13:13+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-8ba67108a29ca0662ce198e9376dfa1cc2ff65354efbf6d5768b4a4cfac58a2f",
+  "case_no": 16,
+  "arm": "",
+  "seed": "2447842310356224",
+  "map_seed": "8991897034645397106",
+  "item_seed": "311234710331818050",
+  "started_at": "2026-12-24T14:13:22+00:00",
+  "settled_at": "2026-12-24T14:14:15+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-86440476bf4f9e904c403405db63e0d6f05b0b731776288b668e3064087928c2",
+  "case_no": 17,
+  "arm": "",
+  "seed": "3010154241886007",
+  "map_seed": "6603904386402215251",
+  "item_seed": "12155431224392221161",
+  "started_at": "2026-12-24T14:17:01+00:00",
+  "settled_at": "2026-12-24T14:17:38+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-f93c79ac86c23b21fccf1855f80b6cd9ec078d3337f8b9df47a30df6c2e21ea5",
+  "case_no": 18,
+  "arm": "",
+  "seed": "3352145650987556",
+  "map_seed": "1063773812871515937",
+  "item_seed": "15820433504009273332",
+  "started_at": "2026-12-24T14:17:38+00:00",
+  "settled_at": "2026-12-24T14:18:25+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-b634199c9f01a945deca75a104928243dddaef52c5c0012524bca98be5b53a5f",
+  "case_no": 19,
+  "arm": "",
+  "seed": "1803197544255057",
+  "map_seed": "5940407473504316815",
+  "item_seed": "3866518666567813037",
+  "started_at": "2026-12-24T14:18:30+00:00",
+  "settled_at": "2026-12-24T14:19:17+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-256a8090ca2ce80f878d9e4b51fe91faf63cfda339a04f792ed88f4042271655",
+  "case_no": 20,
+  "arm": "",
+  "seed": "401625524630550",
+  "map_seed": "9347407340686224380",
+  "item_seed": "16491555750287128111",
+  "started_at": "2026-12-24T14:19:13+00:00",
+  "settled_at": "2026-12-24T14:20:36+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-0168166272067f62bc7e6dd72a26662d53b7f9775a53a5ea8e0e2f489dc7818a",
+  "case_no": 21,
+  "arm": "",
+  "seed": "261284197569872",
+  "map_seed": "9067842893500447885",
+  "item_seed": "7176175374619646425",
+  "started_at": "2026-12-24T14:20:09+00:00",
+  "settled_at": "2026-12-24T14:20:52+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-95cb60591cdfc17ce7fc2b2b7e4f7714d8c318ee2ef1d523dce11af2e53a50be",
+  "case_no": 22,
+  "arm": "",
+  "seed": "4278278777026365",
+  "map_seed": "4533596410567350315",
+  "item_seed": "5151381432816106132",
+  "started_at": "2026-12-24T14:20:52+00:00",
+  "settled_at": "2026-12-24T14:21:08+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-24eb5111cb30f6fd1a1774bcb914cef83dbc977ee6a1f54a0a458ca5ff6cd34d",
+  "case_no": 23,
+  "arm": "",
+  "seed": "2352410519621634",
+  "map_seed": "1431194374541791272",
+  "item_seed": "12584434371409303673",
+  "started_at": "2026-12-24T14:21:40+00:00",
+  "settled_at": "2026-12-24T14:21:54+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-84261e5ce77e59f79555c881f323e79ba88ec8b8b365c9c600ee71c4326933ba",
+  "case_no": 24,
+  "arm": "",
+  "seed": "1878488643495811",
+  "map_seed": "463498253886730535",
+  "item_seed": "2488073352258653829",
+  "started_at": "2026-12-24T14:21:59+00:00",
+  "settled_at": "2026-12-24T14:22:35+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-2e44e7c1f796a2225e7f4e22546b225ffbc2dcaee23626dd0077004e8ffb1319",
+  "case_no": 25,
+  "arm": "",
+  "seed": "1071529138814083",
+  "map_seed": "4601474630108198597",
+  "item_seed": "6363406543616407298",
+  "started_at": "2026-12-24T14:22:49+00:00",
+  "settled_at": "2026-12-24T14:23:17+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-43ba843537e46dbbd6edc5ae1cb1a90774fc83d0a28b673e75656032b055cb32",
+  "case_no": 26,
+  "arm": "",
+  "seed": "2156317208677760",
+  "map_seed": "15073017373935878844",
+  "item_seed": "16404198417635140270",
+  "started_at": "2026-12-24T14:23:41+00:00",
+  "settled_at": "2026-12-24T14:24:19+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-a-01",
+  "series_id": "lab-d397976f279d161a6678becdf8564d20d9b4e8d3e0f3880836e0a0f2b731f873",
+  "case_no": 27,
+  "arm": "",
+  "seed": "103940822732806",
+  "map_seed": "14764944040354626947",
+  "item_seed": "16948868419827283745",
+  "started_at": "2026-12-24T14:24:36+00:00",
+  "settled_at": "2026-12-24T14:25:28+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-176c3087dd5ad30e82077b6ac4d8b51a1bb8169200379b1a45bfc0934f2beb1c",
+  "case_no": 1,
+  "arm": "",
+  "seed": "3013798724969028",
+  "map_seed": "10546233318958121594",
+  "item_seed": "4038272003751357570",
+  "started_at": "2026-12-24T14:03:13+00:00",
+  "settled_at": "2026-12-24T14:03:30+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-38aff982b7300194158a4d6b4ba2e34219c52c7beae1bab979107bc024d2c073",
+  "case_no": 2,
+  "arm": "",
+  "seed": "3507627480969302",
+  "map_seed": "12257245142143168793",
+  "item_seed": "15801847345030571425",
+  "started_at": "2026-12-24T14:03:34+00:00",
+  "settled_at": "2026-12-24T14:03:48+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-9f5e9ec8577788c65f9913e230e686ec72f34a360ddbb1b0ad119b587b9b628d",
+  "case_no": 3,
+  "arm": "",
+  "seed": "4278844760092080",
+  "map_seed": "3323180179697416334",
+  "item_seed": "2926805900320626124",
+  "started_at": "2026-12-24T14:04:20+00:00",
+  "settled_at": "2026-12-24T14:05:09+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-7024c2351e0d7a1df0c7ce17980db56e73e030fd0142f03eb3aa9ed1141b5771",
+  "case_no": 4,
+  "arm": "",
+  "seed": "867852848850741",
+  "map_seed": "16610687907423497330",
+  "item_seed": "13545617134509925301",
+  "started_at": "2026-12-24T14:05:09+00:00",
+  "settled_at": "2026-12-24T14:05:34+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-23cff6e90889a0fa16ab2a16696608d53f583c8e7d77425525b9e137115caf76",
+  "case_no": 5,
+  "arm": "",
+  "seed": "2286961215136568",
+  "map_seed": "8733007044813945053",
+  "item_seed": "9315699442042893482",
+  "started_at": "2026-12-24T14:05:57+00:00",
+  "settled_at": "2026-12-24T14:06:15+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-e277e79ee29b7ae7eb22e306a0b0e2c94e9ffba9531b88895fc375ee1769c4a4",
+  "case_no": 6,
+  "arm": "",
+  "seed": "53832449471917",
+  "map_seed": "10846969630849668906",
+  "item_seed": "9660377662186557517",
+  "started_at": "2026-12-24T14:06:38+00:00",
+  "settled_at": "2026-12-24T14:06:54+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-640990c9d855db3691b621b22972dbf09c89b18b4577d9a9014e784f2340a80a",
+  "case_no": 7,
+  "arm": "",
+  "seed": "3322773130076155",
+  "map_seed": "17994305913942548535",
+  "item_seed": "5764788687554629612",
+  "started_at": "2026-12-24T14:07:24+00:00",
+  "settled_at": "2026-12-24T14:07:43+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-c78f0d3637439a0415494af80e7593fae8189db27e7c84b7e023484d8e6e8992",
+  "case_no": 8,
+  "arm": "",
+  "seed": "3513690411615429",
+  "map_seed": "2193459379629297703",
+  "item_seed": "6583991259385821739",
+  "started_at": "2026-12-24T14:08:00+00:00",
+  "settled_at": "2026-12-24T14:08:35+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-ead3b8a875597ccbd07ab43f7322e278a4427fe015519b346261ad2198692512",
+  "case_no": 9,
+  "arm": "",
+  "seed": "4103919294144583",
+  "map_seed": "2061823409717125512",
+  "item_seed": "7538082976583952312",
+  "started_at": "2026-12-24T14:08:46+00:00",
+  "settled_at": "2026-12-24T14:08:53+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-d61371f186a96c17b6f7b5246764c5238b5d1175eb4ec64c8ce87d3f6f808c4c",
+  "case_no": 10,
+  "arm": "",
+  "seed": "3462655096510281",
+  "map_seed": "12983425108187778109",
+  "item_seed": "14530589060161919755",
+  "started_at": "2026-12-24T14:09:20+00:00",
+  "settled_at": "2026-12-24T14:09:50+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-17007b0e8bbc553edca0b12d32de462f044130dff6b1a5fc798aada083484b22",
+  "case_no": 11,
+  "arm": "",
+  "seed": "146904846129694",
+  "map_seed": "6912002303833442540",
+  "item_seed": "11379795145055455734",
+  "started_at": "2026-12-24T14:10:12+00:00",
+  "settled_at": "2026-12-24T14:10:34+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-6007d85023c2b2c0f24167c36a3a96656fea7d6f0fde4522ccf96335b99d01c7",
+  "case_no": 12,
+  "arm": "",
+  "seed": "3970362839364100",
+  "map_seed": "13466975364023658239",
+  "item_seed": "7752929795206214003",
+  "started_at": "2026-12-24T14:11:01+00:00",
+  "settled_at": "2026-12-24T14:11:51+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-1a0baaee682a6c6b144d3926ebf9a1a6ef426cb78da1401c34a393ff70f6c171",
+  "case_no": 13,
+  "arm": "",
+  "seed": "3917658256516404",
+  "map_seed": "12137495538148362200",
+  "item_seed": "14002706061622587642",
+  "started_at": "2026-12-24T14:11:38+00:00",
+  "settled_at": "2026-12-24T14:12:22+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-c8d5d82ddce2a9659377c567e7181cafa6a198538618d9e5a2972bbe3470a46d",
+  "case_no": 14,
+  "arm": "",
+  "seed": "2866958039511572",
+  "map_seed": "15058690265337399766",
+  "item_seed": "12584020576965824038",
+  "started_at": "2026-12-24T14:12:22+00:00",
+  "settled_at": "2026-12-24T14:12:42+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-217338cf350b5fa9197da616fd43a2351bc16c8e809ab6637c3a5ba77906c36a",
+  "case_no": 15,
+  "arm": "",
+  "seed": "3761019970198110",
+  "map_seed": "3694986113391839631",
+  "item_seed": "16638004551804864380",
+  "started_at": "2026-12-24T14:12:43+00:00",
+  "settled_at": "2026-12-24T14:13:04+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-1c2ed3a88c5b36843188ae7094ef1560827b56fb2ed2073a0ef1a6dfbfce0ebe",
+  "case_no": 16,
+  "arm": "",
+  "seed": "1236257841532279",
+  "map_seed": "11095200716062907742",
+  "item_seed": "15912327700069410673",
+  "started_at": "2026-12-24T14:16:44+00:00",
+  "settled_at": "2026-12-24T14:17:07+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-d734aae5506608e1bada5834802d85d02b07f2856764aa86881e587008535db2",
+  "case_no": 17,
+  "arm": "",
+  "seed": "3799428846252321",
+  "map_seed": "7411141961089221435",
+  "item_seed": "8890969602708077822",
+  "started_at": "2026-12-24T14:17:07+00:00",
+  "settled_at": "2026-12-24T14:17:29+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-ce8179fb2988a188145705aa693ff008299b80e34be8946bddb15c921eee73a6",
+  "case_no": 18,
+  "arm": "",
+  "seed": "3622287392371237",
+  "map_seed": "7574922102302558588",
+  "item_seed": "7737065171278613402",
+  "started_at": "2026-12-24T14:17:47+00:00",
+  "settled_at": "2026-12-24T14:18:30+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-2f78d00a8c6ce2bb71abb6833cef6adc5d6fff09cc85d182fbd5056d65a61c37",
+  "case_no": 19,
+  "arm": "",
+  "seed": "4132466727567254",
+  "map_seed": "12347555969002470660",
+  "item_seed": "11821523895416879196",
+  "started_at": "2026-12-24T14:18:33+00:00",
+  "settled_at": "2026-12-24T14:18:57+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-1f74852d64a1520af3567d51b4e85cecc688784fd68a4ade33f5383315ffe2b5",
+  "case_no": 20,
+  "arm": "",
+  "seed": "3087416548996498",
+  "map_seed": "3415124498613623068",
+  "item_seed": "5172917951383974279",
+  "started_at": "2026-12-24T14:19:17+00:00",
+  "settled_at": "2026-12-24T14:20:17+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-8c852a35ccb37ff8c01966750700a1ad42ee20b40b421ca1162532a512f210a5",
+  "case_no": 21,
+  "arm": "",
+  "seed": "1975466870635464",
+  "map_seed": "10306158349559209075",
+  "item_seed": "2781874294671725795",
+  "started_at": "2026-12-24T14:20:17+00:00",
+  "settled_at": "2026-12-24T14:20:37+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-6150bdc81752739a40dc2c705bfc365e9632d3057a1591d1538cd33cd65f39e8",
+  "case_no": 22,
+  "arm": "",
+  "seed": "1721158684797766",
+  "map_seed": "17568359896819008923",
+  "item_seed": "1193401240270222098",
+  "started_at": "2026-12-24T14:20:56+00:00",
+  "settled_at": "2026-12-24T14:21:45+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-ffe9973daaf4627111d297bac2e346a30bc1195e34c008fc19149f51ad8aacc5",
+  "case_no": 23,
+  "arm": "",
+  "seed": "2150347393643109",
+  "map_seed": "7820537886420674466",
+  "item_seed": "9469207839169934742",
+  "started_at": "2026-12-24T14:21:43+00:00",
+  "settled_at": "2026-12-24T14:21:59+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-52e5afd0b9cc6e216638958aad7472628a0bfa44965165a22e7221b42699c351",
+  "case_no": 24,
+  "arm": "",
+  "seed": "2167921535064901",
+  "map_seed": "8956705351915675371",
+  "item_seed": "9510585055338041011",
+  "started_at": "2026-12-24T14:22:19+00:00",
+  "settled_at": "2026-12-24T14:23:19+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-e88800668334a794d97cbea4e2a128956865b9f6b517bc9fb48878966dfd7e18",
+  "case_no": 25,
+  "arm": "",
+  "seed": "3034768865447816",
+  "map_seed": "12688892999178440243",
+  "item_seed": "3094205639636992258",
+  "started_at": "2026-12-24T14:22:54+00:00",
+  "settled_at": "2026-12-24T14:23:57+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-dcfb703984a7b6bb351e32f27391117873eb30d4c846e45eacdfdcb3dec64f36",
+  "case_no": 26,
+  "arm": "",
+  "seed": "1841639728229153",
+  "map_seed": "13254102398893943228",
+  "item_seed": "1295705344005565929",
+  "started_at": "2026-12-24T14:23:50+00:00",
+  "settled_at": "2026-12-24T14:24:36+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-echo-b-01",
+  "series_id": "lab-e13d9a56ba45cba248254bd89c7dad24e11e4c3ddac6a50cf832589dde3e0210",
+  "case_no": 27,
+  "arm": "",
+  "seed": "3721479475553434",
+  "map_seed": "1638655959698029614",
+  "item_seed": "5182773610382355732",
+  "started_at": "2026-12-24T14:24:41+00:00",
+  "settled_at": "2026-12-24T14:25:15+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-bc4b9a68f3eeced1a2c69e3db0e28e0611907a553188a2bd12c64a5961845e79",
+  "case_no": 1,
+  "arm": "",
+  "seed": "4475413907731892",
+  "map_seed": "18145043512558202552",
+  "item_seed": "4451973199784277734",
+  "started_at": "2026-12-24T14:03:13+00:00",
+  "settled_at": "2026-12-24T14:03:32+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-bb360f485339ee411f7dff2d41dd513ff57329a7de67ab3d16abe835e5d991fc",
+  "case_no": 2,
+  "arm": "",
+  "seed": "4493122645433467",
+  "map_seed": "9718984250575884543",
+  "item_seed": "7053016210580367238",
+  "started_at": "2026-12-24T14:03:44+00:00",
+  "settled_at": "2026-12-24T14:05:01+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-8905079dc935bcd5d89be6551dcb202298a8d9f78313bd15bb8a131d7292c066",
+  "case_no": 3,
+  "arm": "",
+  "seed": "236575353026811",
+  "map_seed": "10122371808154503965",
+  "item_seed": "11111001221448733389",
+  "started_at": "2026-12-24T14:04:27+00:00",
+  "settled_at": "2026-12-24T14:05:18+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-6bf73064056a5e9f920126b1bf77dd53df7249436f59f38aad1184fc810e709a",
+  "case_no": 4,
+  "arm": "",
+  "seed": "38240546573594",
+  "map_seed": "13468561142548610635",
+  "item_seed": "18246418979391183488",
+  "started_at": "2026-12-24T14:05:17+00:00",
+  "settled_at": "2026-12-24T14:05:57+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-2450eaa5282fd17f49afe899d030626f55c23b6233734a9a8edaa202262c194d",
+  "case_no": 5,
+  "arm": "",
+  "seed": "2125301650020584",
+  "map_seed": "9305392682720367704",
+  "item_seed": "3965117936265054819",
+  "started_at": "2026-12-24T14:06:01+00:00",
+  "settled_at": "2026-12-24T14:06:42+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-9a0d55fced8697c4976a3b259c0c900ea8e7d96dcc04d70c2595c0b913302138",
+  "case_no": 6,
+  "arm": "",
+  "seed": "3256099313747792",
+  "map_seed": "11312277071066008523",
+  "item_seed": "9498617693925535786",
+  "started_at": "2026-12-24T14:06:42+00:00",
+  "settled_at": "2026-12-24T14:07:24+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-25aa99e3163d881b29bdb675ca06cedc80252325a81675be4bec75e6832a2780",
+  "case_no": 7,
+  "arm": "",
+  "seed": "778862891716018",
+  "map_seed": "1368669565093915433",
+  "item_seed": "10540153198325799039",
+  "started_at": "2026-12-24T14:07:24+00:00",
+  "settled_at": "2026-12-24T14:08:07+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-ea97cc36b4c952ba1796da83450d4c1dc0d354e087e96f04ceabb8f5c6d98e35",
+  "case_no": 8,
+  "arm": "",
+  "seed": "4315572609548161",
+  "map_seed": "7194837501830908009",
+  "item_seed": "4084704234710694885",
+  "started_at": "2026-12-24T14:08:07+00:00",
+  "settled_at": "2026-12-24T14:08:30+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-e27d9bc7df0a8107298d1fb1d850b9d45ce209dbc7543fe9aab85e3d5114bcbc",
+  "case_no": 9,
+  "arm": "",
+  "seed": "3005986076484023",
+  "map_seed": "13553684217117613672",
+  "item_seed": "15424000377904328549",
+  "started_at": "2026-12-24T14:08:50+00:00",
+  "settled_at": "2026-12-24T14:09:19+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-aea7c2772efe676137cdf8dd34cc8172e776886abe64493d460785537ae335b1",
+  "case_no": 10,
+  "arm": "",
+  "seed": "741306912072167",
+  "map_seed": "8666320322363273770",
+  "item_seed": "13057487817989063844",
+  "started_at": "2026-12-24T14:09:28+00:00",
+  "settled_at": "2026-12-24T14:10:11+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-f1251f8956dd9f08c3a136542f951f110d8723212913baf1feb1f67028b38fa2",
+  "case_no": 11,
+  "arm": "",
+  "seed": "4394158696152703",
+  "map_seed": "15246824209093584031",
+  "item_seed": "7683252595322950451",
+  "started_at": "2026-12-24T14:10:27+00:00",
+  "settled_at": "2026-12-24T14:11:11+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-219c8aa449ed6632350529d6fd1413e6c7aed9e50c0ebcb2126bf46af2132af3",
+  "case_no": 12,
+  "arm": "",
+  "seed": "2632011521031573",
+  "map_seed": "11367270440543034177",
+  "item_seed": "6056400263627079949",
+  "started_at": "2026-12-24T14:11:01+00:00",
+  "settled_at": "2026-12-24T14:11:13+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-6c0bfc238ddc910d94bf8787a60afa00a2dbfeb1d2bbaf827a9189d6d900d6c2",
+  "case_no": 13,
+  "arm": "",
+  "seed": "4013997361452402",
+  "map_seed": "5479695321101242510",
+  "item_seed": "8044936595403734399",
+  "started_at": "2026-12-24T14:11:51+00:00",
+  "settled_at": "2026-12-24T14:12:12+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-684e5cdf46f0a6ab73f62fbdb2e804eb5a12e638bb6768fc248c8d33b08273b7",
+  "case_no": 14,
+  "arm": "",
+  "seed": "4255766872029325",
+  "map_seed": "4787243832207566778",
+  "item_seed": "5546208983880798089",
+  "started_at": "2026-12-24T14:12:27+00:00",
+  "settled_at": "2026-12-24T14:12:36+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-da5d37fec785853ceb6445f958c7b427b97bbdb017c441428fcba1769c58c2c8",
+  "case_no": 15,
+  "arm": "",
+  "seed": "2896814113133914",
+  "map_seed": "16010955108136331540",
+  "item_seed": "6391972375339382514",
+  "started_at": "2026-12-24T14:13:04+00:00",
+  "settled_at": "2026-12-24T14:13:51+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-ae0a4e3a42d48c194c595775a5cbac0eba892b451658ee88e452d04620d12b88",
+  "case_no": 16,
+  "arm": "",
+  "seed": "4256741545318342",
+  "map_seed": "16602740833184131421",
+  "item_seed": "261001910918808819",
+  "started_at": "2026-12-24T14:16:44+00:00",
+  "settled_at": "2026-12-24T14:17:20+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-1c97d2a3e10f88c818badd3cc97393191cc3de05d6d790c545a5357bd3baa659",
+  "case_no": 17,
+  "arm": "",
+  "seed": "804188114423453",
+  "map_seed": "13358511880939770718",
+  "item_seed": "15373365829779490004",
+  "started_at": "2026-12-24T14:17:08+00:00",
+  "settled_at": "2026-12-24T14:17:47+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-c448098bc2b553aa457468f8bbf65a957ea13ba01e249985f5ec7ce7e12a4486",
+  "case_no": 18,
+  "arm": "",
+  "seed": "2235913214883108",
+  "map_seed": "1634763918041138601",
+  "item_seed": "7156811253457477343",
+  "started_at": "2026-12-24T14:17:49+00:00",
+  "settled_at": "2026-12-24T14:18:33+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-78f4597993e5526fc478c2f5ce37669ea0ec66bb917768a78826af332b32c1ff",
+  "case_no": 19,
+  "arm": "",
+  "seed": "2050314858715356",
+  "map_seed": "17134644083333492642",
+  "item_seed": "5562461628735224503",
+  "started_at": "2026-12-24T14:18:38+00:00",
+  "settled_at": "2026-12-24T14:19:44+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-f1e57b10f99a8c0a40f187d4cc15e7cdbf00e975afda8d2b82d5ce1da22a8556",
+  "case_no": 20,
+  "arm": "",
+  "seed": "4200539410091398",
+  "map_seed": "397343939134226867",
+  "item_seed": "8252941290369991122",
+  "started_at": "2026-12-24T14:19:30+00:00",
+  "settled_at": "2026-12-24T14:20:09+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-878a7aa0acddfe66cc2b1c6eb452099e4ab6ceba596b4aa065a99ca8f3fb7497",
+  "case_no": 21,
+  "arm": "",
+  "seed": "2889985538512169",
+  "map_seed": "17522070083826396418",
+  "item_seed": "4851927376946817678",
+  "started_at": "2026-12-24T14:20:23+00:00",
+  "settled_at": "2026-12-24T14:21:21+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-171f8a3bbf8fb05ffa7cbba4df28e2dc740109724335f4c8af2c5990601fe2a7",
+  "case_no": 22,
+  "arm": "",
+  "seed": "3580635216282545",
+  "map_seed": "3805174181535119495",
+  "item_seed": "15524992733755105728",
+  "started_at": "2026-12-24T14:21:01+00:00",
+  "settled_at": "2026-12-24T14:21:59+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-b9490024708df112b2f3ecfbdec6ad4d01650401a7d14c1af8715aa078c6ed57",
+  "case_no": 23,
+  "arm": "",
+  "seed": "3808830750251402",
+  "map_seed": "12953884239981214463",
+  "item_seed": "9221679670434040059",
+  "started_at": "2026-12-24T14:21:45+00:00",
+  "settled_at": "2026-12-24T14:21:59+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-0da4183535d8c713175c02020e38d0a429751112ba6ed1732a2b704bf9fee8fd",
+  "case_no": 24,
+  "arm": "",
+  "seed": "2275372725585907",
+  "map_seed": "12022544530929797865",
+  "item_seed": "10402570458696064104",
+  "started_at": "2026-12-24T14:22:25+00:00",
+  "settled_at": "2026-12-24T14:22:49+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-164b43908be4a3a2634e755faaa5ef8412c3812008388ce85609180e0c429b45",
+  "case_no": 25,
+  "arm": "",
+  "seed": "1960931617230214",
+  "map_seed": "15429827730505987609",
+  "item_seed": "1597951926417735843",
+  "started_at": "2026-12-24T14:23:12+00:00",
+  "settled_at": "2026-12-24T14:23:41+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-57dace8e53c438e754af04fdc82125cab0b6781aa5f1bc7b42535e342091b89e",
+  "case_no": 26,
+  "arm": "",
+  "seed": "894055385469232",
+  "map_seed": "5127457510286766755",
+  "item_seed": "15943371401244356994",
+  "started_at": "2026-12-24T14:23:57+00:00",
+  "settled_at": "2026-12-24T14:24:31+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-a-01",
+  "series_id": "lab-2d37b88482ec66add2641faca0885360171f51f8b9d3cfdb056ee5cdc0b7d0d8",
+  "case_no": 27,
+  "arm": "",
+  "seed": "2876624261091345",
+  "map_seed": "6446407291266727098",
+  "item_seed": "5056299767612403433",
+  "started_at": "2026-12-24T14:24:54+00:00",
+  "settled_at": "2026-12-24T14:25:25+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-095bd8deef1bd8328d2ee891b7d58a7b2774934bd0ece1ab126b50c149104112",
+  "case_no": 1,
+  "arm": "",
+  "seed": "3618797654424971",
+  "map_seed": "2942888360555536888",
+  "item_seed": "13181629785870311520",
+  "started_at": "2026-12-24T14:03:13+00:00",
+  "settled_at": "2026-12-24T14:03:44+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-823c09d03b36f55004a43ff36536f06e373539172a937492421472fdbdf927ba",
+  "case_no": 2,
+  "arm": "",
+  "seed": "3893061060845275",
+  "map_seed": "3772528466924065962",
+  "item_seed": "11419990898371537162",
+  "started_at": "2026-12-24T14:03:48+00:00",
+  "settled_at": "2026-12-24T14:04:10+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-04f82bfbc49a252d0792992a5370672c96ed3e619706a7c3cb601f22988a41b8",
+  "case_no": 3,
+  "arm": "",
+  "seed": "4474670909574886",
+  "map_seed": "4692870236385016909",
+  "item_seed": "5140432419106533342",
+  "started_at": "2026-12-24T14:04:42+00:00",
+  "settled_at": "2026-12-24T14:05:06+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-bc5ad4ac7564f5d30e16a6f8310c9507ce4c635443e62c3e57e8f1709c74daa7",
+  "case_no": 4,
+  "arm": "",
+  "seed": "3145294305441337",
+  "map_seed": "10619339007284011427",
+  "item_seed": "1899942760304133113",
+  "started_at": "2026-12-24T14:05:18+00:00",
+  "settled_at": "2026-12-24T14:05:56+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-8b994f14baf027a94ec2280bc783a5748b58241179bd7b856fd096c68b619d6b",
+  "case_no": 5,
+  "arm": "",
+  "seed": "2201102254546950",
+  "map_seed": "4646138453502897405",
+  "item_seed": "2351181688549795769",
+  "started_at": "2026-12-24T14:06:05+00:00",
+  "settled_at": "2026-12-24T14:07:14+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-240da44e6822e8ebf2c5c15d38e6ea967f41e2317bd616268af7fb686f404c26",
+  "case_no": 6,
+  "arm": "",
+  "seed": "2476986132360647",
+  "map_seed": "3173318898893551215",
+  "item_seed": "17553194133668227668",
+  "started_at": "2026-12-24T14:06:50+00:00",
+  "settled_at": "2026-12-24T14:07:50+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-0d4d8e67acfa4df42280df469f54e22f64abab33c5976db3e5174b1be279c63d",
+  "case_no": 7,
+  "arm": "",
+  "seed": "2526383819394256",
+  "map_seed": "12550388406544719024",
+  "item_seed": "1803215957952376797",
+  "started_at": "2026-12-24T14:07:31+00:00",
+  "settled_at": "2026-12-24T14:08:14+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-a5501195a8facf450b3898212142f8a74866cdade85dc6111ca22679e9cf02d1",
+  "case_no": 8,
+  "arm": "",
+  "seed": "700562813950919",
+  "map_seed": "2331461705947567307",
+  "item_seed": "5776369340831370232",
+  "started_at": "2026-12-24T14:08:07+00:00",
+  "settled_at": "2026-12-24T14:09:07+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-d1176ba5e0ae0e54ba164ed9918197569eba044c3678336df4126f6dcbcf2836",
+  "case_no": 9,
+  "arm": "",
+  "seed": "1365790596024984",
+  "map_seed": "396807921898648178",
+  "item_seed": "4256459583975613483",
+  "started_at": "2026-12-24T14:08:53+00:00",
+  "settled_at": "2026-12-24T14:09:28+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-7ad593674c4e65f839c71ea2fffb4e990cb2be980bf2a69f7b295bbc42d688a1",
+  "case_no": 10,
+  "arm": "",
+  "seed": "3899540328382318",
+  "map_seed": "6433528970799684202",
+  "item_seed": "7007395602121979080",
+  "started_at": "2026-12-24T14:09:44+00:00",
+  "settled_at": "2026-12-24T14:10:00+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-0023e766d97e1ad0999de5245afd67368d901c5ceca032fdcbd4513afdc952c9",
+  "case_no": 11,
+  "arm": "",
+  "seed": "3577385816917164",
+  "map_seed": "15385288294191202613",
+  "item_seed": "5665700733882493614",
+  "started_at": "2026-12-24T14:10:29+00:00",
+  "settled_at": "2026-12-24T14:11:01+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-c2050ad2e5c003011fec3d1c069174b583ab61fbd273552efbd3937c335516a7",
+  "case_no": 12,
+  "arm": "",
+  "seed": "44122567926319",
+  "map_seed": "14081315152995473182",
+  "item_seed": "8290341389980114148",
+  "started_at": "2026-12-24T14:11:11+00:00",
+  "settled_at": "2026-12-24T14:11:37+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-af5f19c98a8cab75dabae94680c24d3b8c024e22eecce5d1208ebc40e3ac3e23",
+  "case_no": 13,
+  "arm": "",
+  "seed": "4142039939501568",
+  "map_seed": "16776738056770280288",
+  "item_seed": "15891911974985886906",
+  "started_at": "2026-12-24T14:11:52+00:00",
+  "settled_at": "2026-12-24T14:12:30+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-54566fc753c9c0bb7819111c2ccb74277072b9b41d86c576973debab23194c2c",
+  "case_no": 14,
+  "arm": "",
+  "seed": "2427666556910818",
+  "map_seed": "16800160927293979405",
+  "item_seed": "14628685537338708429",
+  "started_at": "2026-12-24T14:12:30+00:00",
+  "settled_at": "2026-12-24T14:13:52+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-80fe65d5573f8986f9827dd8f383dc6e065b49b5c02328e9cdc75c035a6cfb02",
+  "case_no": 15,
+  "arm": "",
+  "seed": "192949084545056",
+  "map_seed": "17323663613097153023",
+  "item_seed": "1168389055553196861",
+  "started_at": "2026-12-24T14:13:05+00:00",
+  "settled_at": "2026-12-24T14:13:22+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-b6f156e464307342259e359f43685b3a06e8ed5fc59742b308d7cf5de8e94025",
+  "case_no": 16,
+  "arm": "",
+  "seed": "2477113742715837",
+  "map_seed": "8061072463449655224",
+  "item_seed": "13758240916398494015",
+  "started_at": "2026-12-24T14:16:44+00:00",
+  "settled_at": "2026-12-24T14:17:14+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-c0888449be141f2207f9572eee77788ecedde80219bea066af0a9d0682c39c12",
+  "case_no": 17,
+  "arm": "",
+  "seed": "1487193849037687",
+  "map_seed": "4079824032222446687",
+  "item_seed": "46289872942425718",
+  "started_at": "2026-12-24T14:17:14+00:00",
+  "settled_at": "2026-12-24T14:18:15+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-704b9f5f87acd31dc6e47e4c42f1d605074ed6de4c875c803bb806c3b60bd9f3",
+  "case_no": 18,
+  "arm": "",
+  "seed": "1707417604894884",
+  "map_seed": "3697492002620854505",
+  "item_seed": "5031077545747689028",
+  "started_at": "2026-12-24T14:18:10+00:00",
+  "settled_at": "2026-12-24T14:19:06+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-b35cc6024e96be1db1cc090fe349318f1e044f8aae5ed47aef24d49a5d4084e0",
+  "case_no": 19,
+  "arm": "",
+  "seed": "866042153319865",
+  "map_seed": "3605696100673091957",
+  "item_seed": "904144469185249570",
+  "started_at": "2026-12-24T14:18:56+00:00",
+  "settled_at": "2026-12-24T14:19:13+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-8f2810ff9a5a6ba2e05687581783f5b07c8ab360ebe9014d811d393f9287d937",
+  "case_no": 20,
+  "arm": "",
+  "seed": "3883860408537410",
+  "map_seed": "12356051171322941807",
+  "item_seed": "3222097999182170157",
+  "started_at": "2026-12-24T14:19:31+00:00",
+  "settled_at": "2026-12-24T14:20:00+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-4ac33ee0d3066217c0fc07d9fcdc50b2a819b9f20cb720928eb2c4259abd1a03",
+  "case_no": 21,
+  "arm": "",
+  "seed": "946231821870947",
+  "map_seed": "15269577280194638384",
+  "item_seed": "18033130240824883023",
+  "started_at": "2026-12-24T14:20:31+00:00",
+  "settled_at": "2026-12-24T14:21:01+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-46ea26a96911207acd6cf1c739181014c3c3f4edbf508060302ce65653a1bd05",
+  "case_no": 22,
+  "arm": "",
+  "seed": "3998637176877775",
+  "map_seed": "8203530496094628780",
+  "item_seed": "1813607625420824572",
+  "started_at": "2026-12-24T14:21:08+00:00",
+  "settled_at": "2026-12-24T14:21:43+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-e10130abfc552c09de5aaca71f99296d99109810d9b5ea82cc11d83fa3f8c2a3",
+  "case_no": 23,
+  "arm": "",
+  "seed": "4433840053834677",
+  "map_seed": "11439871507049549448",
+  "item_seed": "1973688179062045916",
+  "started_at": "2026-12-24T14:21:54+00:00",
+  "settled_at": "2026-12-24T14:22:25+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-beb9fdb7528fe09f3200069ec698e74fcecd3227eb96220868fcca44daee8e9f",
+  "case_no": 24,
+  "arm": "",
+  "seed": "1360381466175451",
+  "map_seed": "10972498299473718516",
+  "item_seed": "18079908125496071190",
+  "started_at": "2026-12-24T14:22:25+00:00",
+  "settled_at": "2026-12-24T14:22:49+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-6221c9b59079a095ecb62ddbe10057fdbb5a2999bdc637b28bef242565eebdfe",
+  "case_no": 25,
+  "arm": "",
+  "seed": "558439134613639",
+  "map_seed": "10547412629675325202",
+  "item_seed": "16949443954239025234",
+  "started_at": "2026-12-24T14:23:17+00:00",
+  "settled_at": "2026-12-24T14:24:10+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-d27163bac65e187bee40c499793bfa29946d430cfed320b9a8743c66d925a5ac",
+  "case_no": 26,
+  "arm": "",
+  "seed": "3750296200624115",
+  "map_seed": "1617270612259906367",
+  "item_seed": "804443092902262992",
+  "started_at": "2026-12-24T14:24:10+00:00",
+  "settled_at": "2026-12-24T14:24:54+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-prior-b-01",
+  "series_id": "lab-373ae2a05ee8ab39500a06fba1c165381ed4487306712dd6294dbf936dc50cc0",
+  "case_no": 27,
+  "arm": "",
+  "seed": "3155154345804602",
+  "map_seed": "1488038758951134310",
+  "item_seed": "11674378182773451650",
+  "started_at": "2026-12-24T14:24:55+00:00",
+  "settled_at": "2026-12-24T14:25:24+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-d2566efe2311bcb1a632095198279b3852f3c6d26998e39d935a8cc31e9794ba",
+  "case_no": 1,
+  "arm": "",
+  "seed": "2156279693662845",
+  "map_seed": "10675628944774956238",
+  "item_seed": "7566423553533644011",
+  "started_at": "2026-12-24T14:03:13+00:00",
+  "settled_at": "2026-12-24T14:03:50+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-649c44b7495eb935340aba9cc2e6a7960ce82c5585e249f55f576e022dad7b24",
+  "case_no": 2,
+  "arm": "",
+  "seed": "3257084367261347",
+  "map_seed": "14336177988278947810",
+  "item_seed": "13230551758167779211",
+  "started_at": "2026-12-24T14:03:50+00:00",
+  "settled_at": "2026-12-24T14:04:20+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-02d812a6e0d099a6798f1042f28b09eaf9a3e29288c63f34e4bd97f18e442388",
+  "case_no": 3,
+  "arm": "",
+  "seed": "1125722592807033",
+  "map_seed": "6975788213744157667",
+  "item_seed": "15065137947633246754",
+  "started_at": "2026-12-24T14:04:43+00:00",
+  "settled_at": "2026-12-24T14:05:40+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-bcfa32a4eb70e5564f68d2727da81130b2f14b4d01c3dd2d60d3ae31f5348ca2",
+  "case_no": 4,
+  "arm": "",
+  "seed": "101513531066359",
+  "map_seed": "15830658916848452412",
+  "item_seed": "9103555108773522065",
+  "started_at": "2026-12-24T14:05:34+00:00",
+  "settled_at": "2026-12-24T14:06:08+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-b3fb701ed92bf1d3b26feb63e2498cfa74a82e9f6d92b18943a1a71974a4c296",
+  "case_no": 5,
+  "arm": "",
+  "seed": "2051760068374715",
+  "map_seed": "9939162353446937480",
+  "item_seed": "6380911616367219215",
+  "started_at": "2026-12-24T14:06:08+00:00",
+  "settled_at": "2026-12-24T14:06:38+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-f8c806906ab0fcc062df83c519b0c2939aa0e8853272594145bbc2c593f8a111",
+  "case_no": 6,
+  "arm": "",
+  "seed": "2564393675021341",
+  "map_seed": "11542210396999145652",
+  "item_seed": "10860203796510332910",
+  "started_at": "2026-12-24T14:06:53+00:00",
+  "settled_at": "2026-12-24T14:07:31+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-af32df96a42dd5b4b0429140e4842a3ab1ceb8fc4a9c9e280267f9234dc8c31c",
+  "case_no": 7,
+  "arm": "",
+  "seed": "2152686311979122",
+  "map_seed": "12193114792522668990",
+  "item_seed": "11895833644614898633",
+  "started_at": "2026-12-24T14:07:43+00:00",
+  "settled_at": "2026-12-24T14:08:46+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-1aac697adbc207379468445f27c3c2dd5a2fc770307b7449b03dde84595bec26",
+  "case_no": 8,
+  "arm": "",
+  "seed": "2944101116486595",
+  "map_seed": "5989303653562585820",
+  "item_seed": "11010087284859008610",
+  "started_at": "2026-12-24T14:08:14+00:00",
+  "settled_at": "2026-12-24T14:09:17+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-42cad8880579ddbcd10ccdd4777b1841d6b8640f2f0ef25eeedb47e73ad48174",
+  "case_no": 9,
+  "arm": "",
+  "seed": "3913612303627019",
+  "map_seed": "16930460929379502804",
+  "item_seed": "6557107476224287193",
+  "started_at": "2026-12-24T14:09:07+00:00",
+  "settled_at": "2026-12-24T14:10:27+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-ab06a8a905764be0e84eef36b50c39f75ee27ff1325bfe5035b0ab4e347243f8",
+  "case_no": 10,
+  "arm": "",
+  "seed": "3310244501801162",
+  "map_seed": "10254708693980286220",
+  "item_seed": "9569088565954814565",
+  "started_at": "2026-12-24T14:09:50+00:00",
+  "settled_at": "2026-12-24T14:10:43+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-cacba7f7e3dc0401dd073cec2907ac422d56feff2e5e9d67756e1cccdcd07b4c",
+  "case_no": 11,
+  "arm": "",
+  "seed": "69429221876300",
+  "map_seed": "13991921998036080420",
+  "item_seed": "2399215271426240776",
+  "started_at": "2026-12-24T14:10:34+00:00",
+  "settled_at": "2026-12-24T14:11:01+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-7246cbfc84256ceae8b874faea6a1f54dabe60851f326288fddf73271c5a715e",
+  "case_no": 12,
+  "arm": "",
+  "seed": "3029385110723907",
+  "map_seed": "18135738052457326041",
+  "item_seed": "9781269021024155751",
+  "started_at": "2026-12-24T14:11:13+00:00",
+  "settled_at": "2026-12-24T14:11:58+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-e1469d967a15e58bea180f41958774fa451af0354b1b92acc6aefe3069051e75",
+  "case_no": 13,
+  "arm": "",
+  "seed": "965346227655177",
+  "map_seed": "11242441537102578922",
+  "item_seed": "5899380927131631158",
+  "started_at": "2026-12-24T14:11:58+00:00",
+  "settled_at": "2026-12-24T14:12:43+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-8ce2317e74bb24ffbee4d403d9342c643fbcc7c74d049912bf4186b4e2e2706c",
+  "case_no": 14,
+  "arm": "",
+  "seed": "3040968584525824",
+  "map_seed": "16872246485584580686",
+  "item_seed": "15015446218466323507",
+  "started_at": "2026-12-24T14:12:34+00:00",
+  "settled_at": "2026-12-24T14:13:19+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-0e17a11cf53ada6af9ff9cd9768e579a12a01adfeb7cfe7e24efa66352bea139",
+  "case_no": 15,
+  "arm": "",
+  "seed": "537216430280583",
+  "map_seed": "85280167883196540",
+  "item_seed": "10924751149099187941",
+  "started_at": "2026-12-24T14:13:13+00:00",
+  "settled_at": "2026-12-24T14:13:49+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-bd12a19d69234a10f225e00d0bbebb849fb57e65ac9b6e98562d8d41e29fd749",
+  "case_no": 16,
+  "arm": "",
+  "seed": "4328396852040814",
+  "map_seed": "6620086882891983211",
+  "item_seed": "15317571598561014723",
+  "started_at": "2026-12-24T14:16:44+00:00",
+  "settled_at": "2026-12-24T14:17:01+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-11f509865e00e5b3a3c4c0be9ae8e5137a8a1dee37156e24589479895af8ad38",
+  "case_no": 17,
+  "arm": "",
+  "seed": "2329152832437997",
+  "map_seed": "3404000607896165945",
+  "item_seed": "16447645170723074800",
+  "started_at": "2026-12-24T14:17:20+00:00",
+  "settled_at": "2026-12-24T14:18:10+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-c5e4df5ea00adbb01420a84cf61b317890ef3a506e0a2cbe073705e88ba0c360",
+  "case_no": 18,
+  "arm": "",
+  "seed": "2172735139814048",
+  "map_seed": "2302521128416238194",
+  "item_seed": "3093141360973545309",
+  "started_at": "2026-12-24T14:18:15+00:00",
+  "settled_at": "2026-12-24T14:18:56+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-146ea631b836471037f0774bc970d22fe10114988ac71476bc276e1ba660c072",
+  "case_no": 19,
+  "arm": "",
+  "seed": "39032744643067",
+  "map_seed": "7148524523441574246",
+  "item_seed": "5718530413473492524",
+  "started_at": "2026-12-24T14:18:57+00:00",
+  "settled_at": "2026-12-24T14:19:30+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-dce1bbce82039a5c13983fa63e010de5ff2d3b340aff7d228c32ca32dababd67",
+  "case_no": 20,
+  "arm": "",
+  "seed": "53820716414799",
+  "map_seed": "16216968715828671006",
+  "item_seed": "5568732755874213744",
+  "started_at": "2026-12-24T14:19:44+00:00",
+  "settled_at": "2026-12-24T14:20:31+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-cd547f5bfbee75c07a174659941b61189ebd667623e5c63b761313ec9445adf6",
+  "case_no": 21,
+  "arm": "",
+  "seed": "1457562692459531",
+  "map_seed": "16256949907996533526",
+  "item_seed": "14546166020348123127",
+  "started_at": "2026-12-24T14:20:36+00:00",
+  "settled_at": "2026-12-24T14:21:29+00:00",
+  "seats": [
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-957f3e27597447283bb890ff61fb17258e99f38c74e0938b95ba06003e717b8a",
+  "case_no": 22,
+  "arm": "",
+  "seed": "205075221181783",
+  "map_seed": "13989532866968759692",
+  "item_seed": "13823916965978452927",
+  "started_at": "2026-12-24T14:21:21+00:00",
+  "settled_at": "2026-12-24T14:22:19+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-74e13439b0f1856e770c43646c1316f1afb23cfadc49a62f57be42f6fef51c57",
+  "case_no": 23,
+  "arm": "",
+  "seed": "1779825285495416",
+  "map_seed": "10467731135492837384",
+  "item_seed": "734438866498084776",
+  "started_at": "2026-12-24T14:21:59+00:00",
+  "settled_at": "2026-12-24T14:22:54+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-ffd00abd039cc65c2f20a11d25b2467656730c01a816f48962837bb45cd5e6cc",
+  "case_no": 24,
+  "arm": "",
+  "seed": "3431746570843321",
+  "map_seed": "11055438260785848810",
+  "item_seed": "3518505889722721659",
+  "started_at": "2026-12-24T14:22:35+00:00",
+  "settled_at": "2026-12-24T14:23:32+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-152a798a4ebabccd89db77d7adbf7957aa482025cb39f04adf864b7400a4ea01",
+  "case_no": 25,
+  "arm": "",
+  "seed": "4484809557468893",
+  "map_seed": "5883237965157930946",
+  "item_seed": "3951829353266792040",
+  "started_at": "2026-12-24T14:23:19+00:00",
+  "settled_at": "2026-12-24T14:23:50+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-7b6414ca4521369194653099ac43e4875397e0d3f5e3b901417190f28c03332f",
+  "case_no": 26,
+  "arm": "",
+  "seed": "4365344209058347",
+  "map_seed": "2775084605296672413",
+  "item_seed": "6607526057459793362",
+  "started_at": "2026-12-24T14:24:19+00:00",
+  "settled_at": "2026-12-24T14:24:41+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-a-01",
+  "series_id": "lab-b5bd20b77b439f1f3771c547dd0f2bb22629c43300a9ca15e5f243959de70f5b",
+  "case_no": 27,
+  "arm": "",
+  "seed": "4073073929140915",
+  "map_seed": "17523447230525807715",
+  "item_seed": "1798629850894295608",
+  "started_at": "2026-12-24T14:25:01+00:00",
+  "settled_at": "2026-12-24T14:25:25+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Claude",
+    "8f89bc555d74bdb61eeaf91dd6da7920769e2b2355f2f56e2409dc8222279d0a"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-34deaf4ead667bd4f6c26c109de12520bdfe3a09fac8cbfb49f3b0ae146d3caf",
+  "case_no": 1,
+  "arm": "",
+  "seed": "2415393212236394",
+  "map_seed": "15196463063080931365",
+  "item_seed": "7617023700420242589",
+  "started_at": "2026-12-24T14:03:30+00:00",
+  "settled_at": "2026-12-24T14:04:42+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-a58ce1baea4ea38a4dc2b083bcf195fbee4b5151a2b1ba111b1d6a2cbb232c0e",
+  "case_no": 2,
+  "arm": "",
+  "seed": "866745333562510",
+  "map_seed": "11688054162833232488",
+  "item_seed": "15531733485058883193",
+  "started_at": "2026-12-24T14:04:10+00:00",
+  "settled_at": "2026-12-24T14:04:27+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-48787055555e4c7eddd548fcfc6611ca4f88336d9c71eb7f2314be334d7b5560",
+  "case_no": 3,
+  "arm": "",
+  "seed": "2125553134916544",
+  "map_seed": "15806732077992158947",
+  "item_seed": "9328912067994033855",
+  "started_at": "2026-12-24T14:05:01+00:00",
+  "settled_at": "2026-12-24T14:06:01+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-a4a702f4d60b07059973b8fc1f5cbf85e9677fab8641bf486ab4a655411dc651",
+  "case_no": 4,
+  "arm": "",
+  "seed": "1840184324760619",
+  "map_seed": "5735516881605266520",
+  "item_seed": "17539053564286964897",
+  "started_at": "2026-12-24T14:05:40+00:00",
+  "settled_at": "2026-12-24T14:06:05+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-0eb2acc42ec68d9ee2d637db8a3360efaf11adf3494a8a043a9f7ab86d934410",
+  "case_no": 5,
+  "arm": "",
+  "seed": "2055435589443417",
+  "map_seed": "3836303431275449499",
+  "item_seed": "15381418070808521907",
+  "started_at": "2026-12-24T14:06:15+00:00",
+  "settled_at": "2026-12-24T14:06:50+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-9f2f3f36c9b19d3247c7162d9b542d9c1a3d302372b5dc3f4f615fe9027c64a6",
+  "case_no": 6,
+  "arm": "",
+  "seed": "2542634035011777",
+  "map_seed": "3262916068874276383",
+  "item_seed": "8387470960863901201",
+  "started_at": "2026-12-24T14:06:54+00:00",
+  "settled_at": "2026-12-24T14:07:24+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-92418a3c679fd37db4ed6c6d51db366e0c49c96d37798aeba7a2a81ff1760909",
+  "case_no": 7,
+  "arm": "",
+  "seed": "3763561716401502",
+  "map_seed": "2428567718046746270",
+  "item_seed": "16546601829287955456",
+  "started_at": "2026-12-24T14:07:44+00:00",
+  "settled_at": "2026-12-24T14:08:00+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-0c464fdcb484838d5cd62517d1240a38bb435437f9a7c8b997bb03cb7c0e267c",
+  "case_no": 8,
+  "arm": "",
+  "seed": "160225635568398",
+  "map_seed": "12865258927530024518",
+  "item_seed": "18158671345163923013",
+  "started_at": "2026-12-24T14:08:30+00:00",
+  "settled_at": "2026-12-24T14:09:20+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-8e937d7fe9d644b2434379e35d1816ab55f50aec47296aa038fd2eac35850a8a",
+  "case_no": 9,
+  "arm": "",
+  "seed": "3137820523383086",
+  "map_seed": "7353014549845319835",
+  "item_seed": "11823285455255981901",
+  "started_at": "2026-12-24T14:09:17+00:00",
+  "settled_at": "2026-12-24T14:10:12+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-7086e71be8d57ff21f3a65f25e557f9e883e0cc11d5e72f979a60ffb988371fb",
+  "case_no": 10,
+  "arm": "",
+  "seed": "1576179870152250",
+  "map_seed": "16864696090878488116",
+  "item_seed": "3652516058064039798",
+  "started_at": "2026-12-24T14:10:00+00:00",
+  "settled_at": "2026-12-24T14:10:29+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-1ea6bb01deba9f93775217d3b43842070f92d53052cecab00eed3e98fb3a4b7d",
+  "case_no": 11,
+  "arm": "",
+  "seed": "3114096715282426",
+  "map_seed": "17653327100476991436",
+  "item_seed": "12401372813396362440",
+  "started_at": "2026-12-24T14:10:43+00:00",
+  "settled_at": "2026-12-24T14:11:16+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-fb732c4174fc0ab6ba651689471384b063150b0522fe008431ebbbd6c8cd3b5e",
+  "case_no": 12,
+  "arm": "",
+  "seed": "1974608482231977",
+  "map_seed": "17435215360516970869",
+  "item_seed": "9763352339130166754",
+  "started_at": "2026-12-24T14:11:16+00:00",
+  "settled_at": "2026-12-24T14:11:38+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-b7db9b9f8a0dde1e429c69138852cbbb05c86ee6efe93e8603b5603d7095e0c2",
+  "case_no": 13,
+  "arm": "",
+  "seed": "3271762834251512",
+  "map_seed": "13323901216337823675",
+  "item_seed": "9928347910972725636",
+  "started_at": "2026-12-24T14:12:12+00:00",
+  "settled_at": "2026-12-24T14:12:27+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-928e66b63d2905b14f70fac05f05da309bbe70268a0304396a05bae960b0d4c8",
+  "case_no": 14,
+  "arm": "",
+  "seed": "1093159499694882",
+  "map_seed": "7939094908669355573",
+  "item_seed": "7895401888542584012",
+  "started_at": "2026-12-24T14:12:36+00:00",
+  "settled_at": "2026-12-24T14:13:05+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-f3c42f12a0cdda6fcca194a690464dc61a46844c23cdf530984a6eb8ee6ebe0c",
+  "case_no": 15,
+  "arm": "",
+  "seed": "2115611779330793",
+  "map_seed": "7102200693351094968",
+  "item_seed": "9371367897573093768",
+  "started_at": "2026-12-24T14:13:19+00:00",
+  "settled_at": "2026-12-24T14:13:46+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-b6e9e1c3a10c78182cc617eb46a3df2fe3dda2079a59d39e907d1ea85c1c7ea6",
+  "case_no": 16,
+  "arm": "",
+  "seed": "2700878979248733",
+  "map_seed": "15321113888523323",
+  "item_seed": "6182170204569057798",
+  "started_at": "2026-12-24T14:16:44+00:00",
+  "settled_at": "2026-12-24T14:17:08+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-2b97d86a7503b984b9b7909235b14e280ea32ce185262a90cfe0518d0edcab28",
+  "case_no": 17,
+  "arm": "",
+  "seed": "2712056798277449",
+  "map_seed": "12096195375854098992",
+  "item_seed": "11143104973576655980",
+  "started_at": "2026-12-24T14:17:29+00:00",
+  "settled_at": "2026-12-24T14:17:49+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-96020f2e60160caa4725b990c9342079e98ddbbf4460867fe9f282d5213b85e9",
+  "case_no": 18,
+  "arm": "",
+  "seed": "888009795192795",
+  "map_seed": "5709080310882081231",
+  "item_seed": "15108532093673725459",
+  "started_at": "2026-12-24T14:18:25+00:00",
+  "settled_at": "2026-12-24T14:18:38+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-235e8729b48c480d612aabb6128abdf3dbcb5d4f1e23e55477275088ba9fe861",
+  "case_no": 19,
+  "arm": "",
+  "seed": "1970759947483388",
+  "map_seed": "8735455227890547904",
+  "item_seed": "5297495568953049963",
+  "started_at": "2026-12-24T14:19:06+00:00",
+  "settled_at": "2026-12-24T14:19:31+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-48ea10854c917abaa21fc71ce21088b31c05591c8b0e98b0faede655c6b22656",
+  "case_no": 20,
+  "arm": "",
+  "seed": "2451252679395054",
+  "map_seed": "6512066017109815568",
+  "item_seed": "11105442967498509333",
+  "started_at": "2026-12-24T14:20:00+00:00",
+  "settled_at": "2026-12-24T14:20:23+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-c3fa43bceed79529add33971f7904fc87f9bbc63bcdbec47e95e2934e67f70c1",
+  "case_no": 21,
+  "arm": "",
+  "seed": "1445809375561308",
+  "map_seed": "686113961973350932",
+  "item_seed": "4419626473027888691",
+  "started_at": "2026-12-24T14:20:37+00:00",
+  "settled_at": "2026-12-24T14:20:56+00:00",
+  "seats": [
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-f29522309df8c803233c22b01aef1842854040319d1718b542c1c940bdc8f015",
+  "case_no": 22,
+  "arm": "",
+  "seed": "3734338290024510",
+  "map_seed": "9624511335673355256",
+  "item_seed": "7841223198734614068",
+  "started_at": "2026-12-24T14:21:29+00:00",
+  "settled_at": "2026-12-24T14:21:40+00:00",
+  "seats": [
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-56c83b4f4d18d53756d2453a9f746c58315445326896e62910793220bead2a94",
+  "case_no": 23,
+  "arm": "",
+  "seed": "1722283777970700",
+  "map_seed": "17472327677991394162",
+  "item_seed": "3494710822703880875",
+  "started_at": "2026-12-24T14:21:59+00:00",
+  "settled_at": "2026-12-24T14:22:25+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-06a9efc441cb06deceaded77e70df1aadbc3c3eefa09aff73661783da766da29",
+  "case_no": 24,
+  "arm": "",
+  "seed": "987956972010808",
+  "map_seed": "5883296323897224068",
+  "item_seed": "12914834339884575408",
+  "started_at": "2026-12-24T14:22:49+00:00",
+  "settled_at": "2026-12-24T14:23:12+00:00",
+  "seats": [
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-0e410a49bb4a3c418417c0638b0a3271ad49edc59c906dfd59b171d703c4c1b0",
+  "case_no": 25,
+  "arm": "",
+  "seed": "2214796127289627",
+  "map_seed": "13465190696945053907",
+  "item_seed": "6788815582319408125",
+  "started_at": "2026-12-24T14:23:32+00:00",
+  "settled_at": "2026-12-24T14:24:55+00:00",
+  "seats": [
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
+  "batch": "win-mem-pointer-b-01",
+  "series_id": "lab-df93c9ab51b6610448318662119fed1671eeb9878f89d6914cbe780da3f0c8ec",
+  "case_no": 26,
+  "arm": "",
+  "seed": "374300109407462",
+  "map_seed": "13525785443388376871",
+  "item_seed": "7195687931236619998",
+  "started_at": "2026-12-24T14:24:31+00:00",
+  "settled_at": "2026-12-24T14:25:01+00:00",
+  "seats": [
+   [
+    "Gemini",
+    "30758d7d77bc7d7a748a3a8acc1d5966ff01ac81880cf657d1f5d6aad93c33cd"
+   ],
+   [
+    "MiniMax",
+    "7ac73ae047d8b23798e79871789add9a75586737ab693eef26fd80c83f20a094"
+   ],
+   [
+    "Current",
+    "32bf12012c5b6f15be6e14484850b1a34e8daf94352559c6aba1fe79bbf279cf"
+   ],
+   [
+    "DeepSeek",
+    "6a08c5fa3c4b2d1b883674ddf76717a6d95ab567d7fb6855e9ea2d41fa0b0988"
+   ],
+   [
+    "Candidate",
+    "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0"
+   ]
+  ]
+ },
+ {
   "batch": "win-mem-ledger-scout-01",
   "series_id": "lab-db717ed14e32a19e2e6c930dc990dcb57a05a825e4ce7822394c3ef8fedac93f",
   "case_no": 1,
