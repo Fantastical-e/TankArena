@@ -7,12 +7,14 @@ the physics model are ticks, except laser rays whose parameter is distance.
 """
 
 from collections import deque
+from functools import lru_cache
 from dataclasses import dataclass, field
 from math import atan2, ceil, cos, floor, hypot, pi, sin, tau
 from time import perf_counter
 
 from tankarena_sdk import Walls, reflect_velocity, sweep_circle
-from _team_guard import serve_team
+from tankarena_sdk import serve
+from _team_guard import wrap_team_strategy
 
 
 EPS = 1e-8
@@ -90,6 +92,7 @@ class Maze:
                 yield nearby
         self.local = list(windows(48))
         self.medium = list(windows(136))
+        self.clear = lru_cache(maxsize=768)(self.clear)
         self.faces = []
         for left, top, right, bottom in self.walls.rectangles:
             if right - left >= bottom - top:
@@ -212,6 +215,7 @@ class Physics:
         self.reload = bullet["reload_ticks"]
         self.box_radius = items["box_radius"]
         self.maze = Maze(arena, self.radius)
+        self.step = lru_cache(maxsize=2048)(self.step)
 
     def step(self, pose, control, radius):
         x, y, angle = pose
@@ -1155,6 +1159,7 @@ class Gunnery:
         self.aim = None
         self.aim_target = None
         self.aim_laser = False
+        self.ray = lru_cache(maxsize=128)(self.ray)
         self.refresh_at = 0
 
     def hit_time(self, leg, path, radius, delay=0):
@@ -1183,10 +1188,16 @@ class Gunnery:
             if (abs(xx - leg.x - offset * leg.vx) > reach + half * abs(leg.vx)
                     or abs(yy - leg.y - offset * leg.vy) > reach + half * abs(leg.vy)):
                 continue
+            # The actual leg can occupy only a subset of this tick. Skip a
+            # disk outside the entire untrimmed segment's bounding rectangle.
+            rx, ry = radius + abs(leg.vx) * 0.5 + EPS, radius + abs(leg.vy) * 0.5 + EPS
             for step in range(block, end + 1):
+                xx, yy, _ = path[delay + step]
+                offset = step - 0.5 - leg.start
+                if abs(xx-leg.x-offset*leg.vx) > rx or abs(yy-leg.y-offset*leg.vy) > ry:
+                    continue
                 t0, t1 = max(leg.start, step - 1), min(leg.end, step)
                 x, y, dx, dy = leg.segment(t0, t1)
-                xx, yy = path[delay + step][:2]
                 fraction = sweep_circle(x, y, dx, dy, xx, yy, radius)
                 if before_wall(fraction, leg.wall and t1 >= leg.end - EPS):
                     return t0 + fraction * (t1 - t0)
@@ -1771,8 +1782,46 @@ class Strategy:
 
 
 def build(init, rng):
-    return Strategy(init).decide
+    controller = Strategy(init)
+    guarded = wrap_team_strategy(lambda _init, _rng: controller.decide)(init, rng)
+    team = init.get("self_team")
+    if not team:
+        return guarded
+
+    def decide(obs):
+        action = guarded(obs)
+        if (not action["fire"] or obs["guided_projectile"] or obs["burst_projectile"]):
+            return action
+        me = next(t for t in obs["tanks"] if t["id"] == controller.seat)
+        if me["item"] not in (None, "guided"):
+            return action
+        return guard_launch(controller.p, team, obs, me, action)
+
+    return decide
+
+
+def guard_launch(p, team, obs, me, action):
+    """Check the first projectile step before the in-flight team guard takes over."""
+    pose = me["x"], me["y"], me["angle"]
+    post = p.step(pose, (action["move"], action["turn"]), p.radius)
+    start = p.muzzle(post, p.bullet_radius)
+    if start is not None:
+        angle, step = post[2], p.bullet_step
+        if me["item"] == "guided":
+            angle += action["missile_turn"] * p.missile_turn
+            step = p.missile_step
+        dx, dy = step * cos(angle), step * sin(angle)
+        # An ally can change drive direction before the projectile is advanced.
+        margin = p.radius + p.bullet_radius + max(p.speed[1], -p.speed[-1])
+        for ally in obs["tanks"]:
+            if ally["id"] == me["id"] or ally.get("team") != team:
+                continue
+            if unit_clearance(*start, dx, dy, ally["x"], ally["y"]) <= margin ** 2:
+                break
+        else:
+            return action
+    return dict(action, fire=False, missile_turn=0, hold_ticks=1)
 
 
 if __name__ == "__main__":
-    serve_team(build)
+    serve(build)
