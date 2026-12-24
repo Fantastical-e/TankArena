@@ -24,6 +24,10 @@ def setup(module,bot,compare_to):
     elif compare_to=='uncalibrated':
         for memory in bot.opponents.memory.values():
             memory.apply=lambda *_: None
+    elif compare_to=='no_followup':
+        bot.driving.followup=lambda *_: []
+    elif compare_to=='fixed_interval':
+        bot.driving.followup=MethodType(import_module("solo_wake").Driving.followup,bot.driving)
     elif compare_to=='lanes':
         bot.driving.lanes=MethodType(base.Driving.lanes,bot.driving)
     else:raise KeyError(compare_to)
@@ -54,10 +58,19 @@ def sample(bot,obs):
         return result
     bot.opponents.predict=predict
     bot.driving.plan=drive
+    if hasattr(bot.driving,'followup'):
+        previous=bot.driving.followup
+        def mark(*args):
+            tracers=previous(*args)
+            trace['followup']=tracers
+            return tracers
+        bot.driving.followup=mark
     bot.driving.lanes=lines
     bot.gunnery.lead=aim
     a=bot.decide(obs)
     del bot.opponents.predict,bot.driving.plan,bot.driving.lanes,bot.gunnery.lead
+    if 'followup' in bot.driving.__dict__:
+        del bot.driving.followup
     return (a['move'],a['turn'],a['fire'],a['missile_turn']),trace,a['hold_ticks']
 
 def work(args):
@@ -92,7 +105,7 @@ def work(args):
                 b,plain,_=sample(other,obs)
                 due=t+hold
                 stats['checks']+=1
-                field={'no_lead':'lead','lanes':'lines'}.get(ablation,'branches')
+                field={'no_lead':'lead','lanes':'lines','fixed_interval':'followup','no_followup':'followup'}.get(ablation,'branches')
                 if trace.get(field)!=plain.get(field):
                     stats['active']+=1
                     if 'first' not in stats:stats['first']=t

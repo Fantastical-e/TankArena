@@ -36,7 +36,15 @@ def evaluate(mod,rec,src,streams,pen,init,frames,event):
         ref=base.Driving.lanes(bot.driving,pose,enemies)
         if ref!=lanes:trigger[0]=True
         return lanes
-    bot.driving.lanes=mark
+    if hasattr(bot.driving,'followup'):
+        follow=bot.driving.followup
+        def track(*args):
+            shots=follow(*args)
+            if shots:trigger[0]=True
+            return shots
+        bot.driving.followup=track
+    else:
+        bot.driving.lanes=mark
     while not g.reason and g.tick<event['tick']+10:
         t=g.tick
         a=controls(streams,t)

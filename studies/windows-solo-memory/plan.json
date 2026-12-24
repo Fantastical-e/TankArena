@@ -214,5 +214,95 @@
       ""
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-team-02 --seed win-mem-temper-team-02 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/memory/team_temper_safe.py --bot Red=out/chatgpt-research/windows/memory/team_temper_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_temper_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_temper_safe.py --trusted-local --limit 2"
+  },
+  "win-mem-ledger-a-01": {
+    "hypothesis": "在可见实际位置上核对既往走法，按包含墙体碰撞的预测误差，校准原五条轨迹的权重。",
+    "sha": "87fb8213bba418e442f9fde713d74b561d8ce183aef84dbfe2e707b393fb35d0",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-ledger-a-01 --seed win-memory-017-ledger-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_ledger.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-ledger-b-01": {
+    "hypothesis": "在可见实际位置上核对既往走法，按包含墙体碰撞的预测误差，校准原五条轨迹的权重。",
+    "sha": "87fb8213bba418e442f9fde713d74b561d8ce183aef84dbfe2e707b393fb35d0",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-ledger-b-01 --seed win-memory-017-ledger-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_ledger.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-caddy-scout-01": {
+    "hypothesis": "按公开格距、可前往的出口、近敌和切换代价评估中立候选点，提前 115 步选择等候位置。",
+    "sha": "322ed644ca9f15119a2e6267a17f6c1cb996179d2a5a66d18df34dd93af25849",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-caddy-scout-01 --seed win-memory-017-caddy-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_caddy.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-caddy-trial-01": {
+    "hypothesis": "按公开格距、可前往的出口、近敌和切换代价评估中立候选点，提前 115 步选择等候位置。",
+    "sha": "322ed644ca9f15119a2e6267a17f6c1cb996179d2a5a66d18df34dd93af25849",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-caddy-trial-01 --seed win-memory-017-caddy-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_caddy.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-reserve-scout-01": {
+    "hypothesis": "对照 caddy 的相同站位评估，提前 250 步开始准备，检查首箱和后续生存。",
+    "sha": "a2aaa69b65e38ab3323fd869c4a75a70690699f8c9a8dfc5a031e964c7f5e141",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-scout-01 --seed win-memory-017-reserve-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_reserve.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-reserve-trial-01": {
+    "hypothesis": "对照 caddy 的相同站位评估，提前 250 步开始准备，检查首箱和后续生存。",
+    "sha": "a2aaa69b65e38ab3323fd869c4a75a70690699f8c9a8dfc5a031e964c7f5e141",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-trial-01 --seed win-memory-017-reserve-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_reserve.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-wake-scout-01": {
+    "hypothesis": "对近战中刚开过火的对手，按五步连射间隔评估下一发的可能弹路，给退路留余量。",
+    "sha": "c2252c46430279c14b1dd04ae5b2445e2a9ff13f904e8c7e8354b1d1d24df7fa",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-wake-scout-01 --seed win-memory-017-wake-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_wake.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-wake-trial-01": {
+    "hypothesis": "对近战中刚开过火的对手，按五步连射间隔评估下一发的可能弹路，给退路留余量。",
+    "sha": "c2252c46430279c14b1dd04ae5b2445e2a9ff13f904e8c7e8354b1d1d24df7fa",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-wake-trial-01 --seed win-memory-017-wake-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_wake.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-pulse-scout-01": {
+    "hypothesis": "在同一退路评分上，按对手学习公开观测到的短连射间隔，估算下一发时机。",
+    "sha": "3bf6ee790f9d8585b2acfe4669663270470c277dfd6f428977e1377713460e6d",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pulse-scout-01 --seed win-memory-017-pulse-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pulse.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-pulse-trial-01": {
+    "hypothesis": "在同一退路评分上，按对手学习公开观测到的短连射间隔，估算下一发时机。",
+    "sha": "3bf6ee790f9d8585b2acfe4669663270470c277dfd6f428977e1377713460e6d",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pulse-trial-01 --seed win-memory-017-pulse-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pulse.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
   }
 }

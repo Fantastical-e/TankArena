@@ -2,13 +2,15 @@
 import sys,subprocess
 from pathlib import Path
 from builder import root,team
-import echo,timing,grade
+import echo,timing,grade,supply,pulse
 
 def strategy(name):
     if name=='pointer':return echo.lead_only()
     if name in ('echo','prior'):return echo.changes(name)
     if name in ('tempo','temper'):return timing.edits(name)
     if name in ('trace','ledger'):return grade.edits(name)
+    if name in ('caddy','reserve'):return supply.edits(name)
+    if name in ('wake','pulse'):return pulse.edits(name)
     raise ValueError(name)
 
 if __name__=='__main__':
