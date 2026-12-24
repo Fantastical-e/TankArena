@@ -304,5 +304,78 @@
       ""
     ],
     "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pulse-trial-01 --seed win-memory-017-pulse-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pulse.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-swift-team-02": {
+    "hypothesis": "2v2 smoke for swift with bullet and guided launch guard, mirror only.",
+    "sha": "0e0d57ab22b20b9d9a052888b18fb598f836313c7ad3a9f1cd874f85ffc51734",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-swift-team-02 --seed win-mem-swift-team-02 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/memory/team_swift_safe.py --bot Red=out/chatgpt-research/windows/memory/team_swift_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_swift_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_swift_safe.py --trusted-local --limit 2"
+  },
+  "win-mem-swift-a-01": {
+    "hypothesis": "只缓存本局静态几何结果，先用保守包围盒过滤不可能相交的弹段。主要检查决策等价、速度和尾部延迟。",
+    "sha": "b0cae2b668d1fd5f2577235a596df18542544f2b44ff45b5d790378268a1425b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-swift-a-01 --seed win-memory-017-swift-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_swift.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-swift-b-01": {
+    "hypothesis": "只缓存本局静态几何结果，先用保守包围盒过滤不可能相交的弹段。主要检查决策等价、速度和尾部延迟。",
+    "sha": "b0cae2b668d1fd5f2577235a596df18542544f2b44ff45b5d790378268a1425b",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-swift-b-01 --seed win-memory-017-swift-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_swift.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-reserve-a-01": {
+    "hypothesis": "对照 caddy 的相同站位评估，提前 250 步开始准备，检查首箱和后续生存。",
+    "sha": "a2aaa69b65e38ab3323fd869c4a75a70690699f8c9a8dfc5a031e964c7f5e141",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-a-01 --seed win-memory-017-reserve-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_reserve.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-reserve-b-01": {
+    "hypothesis": "对照 caddy 的相同站位评估，提前 250 步开始准备，检查首箱和后续生存。",
+    "sha": "a2aaa69b65e38ab3323fd869c4a75a70690699f8c9a8dfc5a031e964c7f5e141",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-b-01 --seed win-memory-017-reserve-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_reserve.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-reserve-team-02": {
+    "hypothesis": "2v2 smoke for reserve with bullet and guided launch guard, mirror only.",
+    "sha": "12b5784e908126eca231050065e94ae09eb1b5d7bef2f31ff3076419ca2e0ae7",
+    "rounds": 2,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-team-02 --seed win-mem-reserve-team-02 --rounds 2 --teams red,red,blue,blue --bot Red=out/chatgpt-research/windows/memory/team_reserve_safe.py --bot Red=out/chatgpt-research/windows/memory/team_reserve_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_reserve_safe.py --bot Blue=out/chatgpt-research/windows/memory/team_reserve_safe.py --trusted-local --limit 2"
+  },
+  "win-mem-reserve-duel-01": {
+    "hypothesis": "对照 caddy 的相同站位评估，提前 250 步开始准备，检查首箱和后续生存。",
+    "sha": "a2aaa69b65e38ab3323fd869c4a75a70690699f8c9a8dfc5a031e964c7f5e141",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-duel-01 --seed win-memory-017-reserve-duel-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_reserve.py --trusted-local --limit 100"
+  },
+  "win-mem-reserve-paired-01": {
+    "hypothesis": "对照 caddy 的相同站位评估，提前 250 步开始准备，检查首箱和后续生存。",
+    "sha": "a2aaa69b65e38ab3323fd869c4a75a70690699f8c9a8dfc5a031e964c7f5e141",
+    "rounds": 100,
+    "arms": [
+      "A",
+      "B"
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-reserve-paired-01 --seed win-memory-017-reserve-paired-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --bot MiniMax=bots/bot_minimax.py --swap Candidate=out/chatgpt-research/windows/memory/solo_reserve.py --trusted-local --limit 200"
   }
 }

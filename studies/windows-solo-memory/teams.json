@@ -48,5 +48,55 @@
     "peak": 32.0
    }
   ]
+ },
+ "win-mem-swift-team-02": {
+  "version": "0e0d57ab",
+  "rounds": [
+   {
+    "series_id": "lab-903b06047a89907fadfafbc7e5996e5cd80d7f5815004a1a663dab59b98c11bd",
+    "case_no": 1,
+    "duration_ticks": 940,
+    "friendly": 0,
+    "forfeits": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "peak": 31.0
+   },
+   {
+    "series_id": "lab-6733b62395d1168b05e21ec87fee2307f98e03e28cc1c302dfd8c0b2928f237c",
+    "case_no": 2,
+    "duration_ticks": 1472,
+    "friendly": 0,
+    "forfeits": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "peak": 32.0
+   }
+  ]
+ },
+ "win-mem-reserve-team-02": {
+  "version": "12b5784e",
+  "rounds": [
+   {
+    "series_id": "lab-5c1491099ec7ee2141b34d84a4665d65a0c53cfe1ab81b4b21b168f32b3db215",
+    "case_no": 1,
+    "duration_ticks": 746,
+    "friendly": 0,
+    "forfeits": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "peak": 16.0
+   },
+   {
+    "series_id": "lab-06cc99c9d6dece66e491226be0804d53ca76a51a464e91f62341d0bbe968252f",
+    "case_no": 2,
+    "duration_ticks": 2151,
+    "friendly": 0,
+    "forfeits": 0,
+    "timeouts": 0,
+    "restarts": 0,
+    "peak": 32.0
+   }
+  ]
  }
 }

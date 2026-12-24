@@ -77,8 +77,10 @@ def evaluate(r):
                 winner=hit['seat'] if hit else -1,pick_time=hit['tick']-tick if hit else -1,**result)
 
 def show(data):
-    for group,g in itertools.groupby(sorted([v for v in data if 'reason' not in v],key=lambda v:v['batch'].split('-')[-3]),
-                                     key=lambda v:v['batch'].split('-')[-3]):
+    def stage(v):
+        _,name,kind,n=v['batch'].rsplit('-',3)
+        return name+('-validation' if kind in ('a','b') else '-pilot')+'-'+n
+    for group,g in itertools.groupby(sorted([v for v in data if 'reason' not in v],key=stage),key=stage):
         v=list(g)
         def counts(k):return round(sum(float(x[k]) for x in v),1)
         def picked(k):return sum(x[k]==x['winner'] for x in v)
