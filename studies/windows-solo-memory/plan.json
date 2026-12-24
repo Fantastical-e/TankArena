@@ -1,0 +1,146 @@
+{
+  "win-mem-echo-scout-01": {
+    "hypothesis": "按席位滚动学习移动、停下、反向和转弯，调整近战的预测分支和开火概率。",
+    "sha": "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-echo-scout-01 --seed win-memory-017-echo-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_echo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-echo-trial-01": {
+    "hypothesis": "按席位滚动学习移动、停下、反向和转弯，调整近战的预测分支和开火概率。",
+    "sha": "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-echo-trial-01 --seed win-memory-017-echo-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_echo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-prior-scout-01": {
+    "hypothesis": "使用相同的新走法和固定权重，不使用既往对手表现调整概率。",
+    "sha": "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-prior-scout-01 --seed win-memory-017-prior-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_prior.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-prior-trial-01": {
+    "hypothesis": "使用相同的新走法和固定权重，不使用既往对手表现调整概率。",
+    "sha": "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-prior-trial-01 --seed win-memory-017-prior-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_prior.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-pointer-scout-01": {
+    "hypothesis": "只用个人习惯调整普通弹的提前瞄准，保留原有开火估值。",
+    "sha": "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pointer-scout-01 --seed win-memory-017-pointer-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pointer.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-pointer-trial-01": {
+    "hypothesis": "只用个人习惯调整普通弹的提前瞄准，保留原有开火估值。",
+    "sha": "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pointer-trial-01 --seed win-memory-017-pointer-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pointer.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-tempo-scout-01": {
+    "hypothesis": "依据各席位近期转向和可开火时的出弹记录，给即将扫过的枪线额外权重。",
+    "sha": "03ee0d80fc85c8e1bf081eb55315bb2564e6cc2cdb3940c7e11f4d1ed3c4f76a",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-tempo-scout-01 --seed win-memory-017-tempo-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_tempo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-tempo-trial-01": {
+    "hypothesis": "依据各席位近期转向和可开火时的出弹记录，给即将扫过的枪线额外权重。",
+    "sha": "03ee0d80fc85c8e1bf081eb55315bb2564e6cc2cdb3940c7e11f4d1ed3c4f76a",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-tempo-trial-01 --seed win-memory-017-tempo-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_tempo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-temper-scout-01": {
+    "hypothesis": "学习各席位有开火机会时出弹的频率，仅调整现有枪线的规避权重。",
+    "sha": "6bbb615666eff3f92449b3e9249ad047413205bb2046828fdf15b49f97ad110f",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-scout-01 --seed win-memory-017-temper-scout-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_temper.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 25"
+  },
+  "win-mem-temper-trial-01": {
+    "hypothesis": "学习各席位有开火机会时出弹的频率，仅调整现有枪线的规避权重。",
+    "sha": "6bbb615666eff3f92449b3e9249ad047413205bb2046828fdf15b49f97ad110f",
+    "rounds": 25,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-temper-trial-01 --seed win-memory-017-temper-trial-01 --rounds 25 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_temper.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 25"
+  },
+  "win-mem-echo-a-01": {
+    "hypothesis": "按席位滚动学习移动、停下、反向和转弯，调整近战的预测分支和开火概率。",
+    "sha": "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-echo-a-01 --seed win-memory-017-echo-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_echo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-echo-b-01": {
+    "hypothesis": "按席位滚动学习移动、停下、反向和转弯，调整近战的预测分支和开火概率。",
+    "sha": "49f173a6169f5fef2cd91deecfaf3974555870fa4d72e06a4482b5647e22ca27",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-echo-b-01 --seed win-memory-017-echo-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_echo.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-prior-a-01": {
+    "hypothesis": "使用相同的新走法和固定权重，不使用既往对手表现调整概率。",
+    "sha": "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-prior-a-01 --seed win-memory-017-prior-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_prior.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-prior-b-01": {
+    "hypothesis": "使用相同的新走法和固定权重，不使用既往对手表现调整概率。",
+    "sha": "cfcf92b1710b5bba0baab6eacfe0d78d7173206073ee3052798d3ee3759c9c63",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-prior-b-01 --seed win-memory-017-prior-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_prior.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  },
+  "win-mem-pointer-a-01": {
+    "hypothesis": "只用个人习惯调整普通弹的提前瞄准，保留原有开火估值。",
+    "sha": "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pointer-a-01 --seed win-memory-017-pointer-a-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pointer.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot Claude=bots/bot_claude.py --trusted-local --limit 100"
+  },
+  "win-mem-pointer-b-01": {
+    "hypothesis": "只用个人习惯调整普通弹的提前瞄准，保留原有开火估值。",
+    "sha": "e47efdaad62f0b91f9999d9194060c5805f49fd9e2a407c42c24b2c86d31d1c0",
+    "rounds": 100,
+    "arms": [
+      ""
+    ],
+    "command": "python -B -m tankarena.lab run --owner ChatGPT --batch win-mem-pointer-b-01 --seed win-memory-017-pointer-b-01 --rounds 100 --bot Current=bots/bot_chatgpt.py --bot Candidate=out/chatgpt-research/windows/memory/solo_pointer.py --bot Gemini=bots/bot_gemini.py --bot DeepSeek=bots/bot_deepseek.py --bot MiniMax=bots/bot_minimax.py --trusted-local --limit 100"
+  }
+}

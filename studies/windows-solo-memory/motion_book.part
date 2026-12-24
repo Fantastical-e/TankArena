@@ -1,0 +1,75 @@
+class MotionBook:
+    """One opponent, one round. Grade past forecasts only after the observation arrives."""
+
+    def __init__(self):
+        self.pending = deque(maxlen=5)
+        self.bins = {}
+        self.next_sample = 0
+
+    @staticmethod
+    def context(track, close):
+        return track.drive, bool(track.turn), close
+
+    def update(self, track, p, close):
+        tick = track.tick
+        while self.pending and tick - self.pending[0][0] >= 14:
+            start, key, (x, y, heading), turn = self.pending.popleft()
+            age = tick - start
+            if age > 18:
+                continue
+            # Normalize displacement in the original travel frame, reflecting
+            # right and left turns so that equal maneuvers share evidence.
+            drive = key[0]
+            dx, dy = track.pose[0] - x, track.pose[1] - y
+            scale = (drive or 1) / (p.speed[1] * age)
+            along = (dx * cos(heading) + dy * sin(heading)) * scale
+            across = (dy * cos(heading) - dx * sin(heading)) * scale * (turn or 1)
+            if drive:
+                if along < -0.22:
+                    label = 2
+                elif abs(across) > 0.30 and along > 0.12:
+                    label = 3 if across > 0 else 4
+                elif along > 0.55:
+                    label = 0
+                else:
+                    label = 1
+            elif abs(along) < 0.24 and abs(across) < 0.22:
+                label = 0
+            else:
+                label = (1 if along < 0 else 2) + (2 if abs(across) > 0.24 else 0)
+            counts = self.bins.setdefault(key, [0.0] * 5)
+            for i in range(5):
+                counts[i] *= 0.94
+            counts[label] += 1
+        if tick >= self.next_sample:
+            self.pending.append((tick, self.context(track, close), track.pose, track.turn))
+            self.next_sample = tick + 5
+
+    def alternatives(self, track, close):
+        drive, turn = track.drive, track.turn
+        if drive:
+            priors = (0.33, 0.27, 0.14, 0.22, 0.04) if turn else (0.49, 0.27, 0.14, 0.05, 0.05)
+            bend = turn or 1
+            choices = (
+                ((drive, turn), 3, (drive, 0)),
+                ((drive, turn), 4, (0, 0)),
+                ((drive, 0), 3, (-drive, 0)),
+                ((drive, bend), 12, (drive, 0)),
+                ((drive, -bend), 12, (drive, 0)),
+            )
+        else:
+            priors = (0.55, 0.18, 0.13, 0.07, 0.07) if turn else (0.60, 0.21, 0.15, 0.02, 0.02)
+            side = turn or (1 if track.turn_bias >= 0 else -1)
+            choices = (
+                ((0, turn), 5, (0, 0)),
+                ((0, turn), 3, (-1, 0)),
+                ((0, turn), 3, (1, 0)),
+                ((-1, side), 10, (-1, 0)),
+                ((1, side), 10, (1, 0)),
+            )
+        counts = self.bins.get(self.context(track, close))
+        weights = [8 * prior + (counts[i] if counts else 0) for i, prior in enumerate(priors)]
+        # Most likely paths come first, including when the time budget only
+        # allows a subset of the usual trajectories.
+        order = sorted(range(5), key=weights.__getitem__, reverse=True)
+        return [(weights[i], *choices[i]) for i in order]
